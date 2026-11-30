@@ -18,7 +18,7 @@ Fixes the findings (`F1`) and simplification leads (`S1`) of a review you supply
 
 ## Invoke
 
-- Claude Code: `/hawk-fix-review-findings`
+- Claude Code / Antigravity: `/hawk-fix-review-findings`
 - Codex: `$hawk-fix-review-findings Fix the findings from the preceding review`
 
 The full workflow is in [SKILL.md](../../skills/hawk-fix-review-findings/SKILL.md).

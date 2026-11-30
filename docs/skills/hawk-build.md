@@ -25,7 +25,7 @@ Plans and carries out a feature, fix, refactor or technical investigation, and k
 
 ## Invoke
 
-- Claude Code: `/hawk-build Add account rate limiting`
+- Claude Code / Antigravity: `/hawk-build Add account rate limiting`
 - Codex: `$hawk-build Research, plan, and build account rate limiting`
 
 The full workflow is in [SKILL.md](../../skills/hawk-build/SKILL.md).

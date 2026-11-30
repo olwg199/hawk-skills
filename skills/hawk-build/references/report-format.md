@@ -2,9 +2,10 @@
 
 # Report and question format
 
-Shared by every Hawk skill that reports results or asks the user something. It applies the same way in Claude Code and
-Codex. A skill's own output template sets which sections and lines appear; this file sets how they are written. Where a
-skill template shows a one-line finding that breaks something, write the full finding block below instead.
+Shared by every Hawk skill that reports results or asks the user something. It applies the same way in Claude Code,
+Codex and Antigravity. A skill's own output template sets which sections and lines appear; this file sets how they are
+written. Where a skill template shows a one-line finding that breaks something, write the full finding block below
+instead.
 
 ## Language
 
@@ -83,8 +84,8 @@ write the choice in this shape, as short blocks rather than running prose:
 - **Recommendation:** the option you recommend and why, in one line.
 
 Then ask through the host's structured question tool when it has one (Claude Code: `AskUserQuestion`; Codex: its
-structured user-input tool), with 2–4 options per question, the recommended ones first, and room for a free-form answer
-for the user's comments. Ask with multi-select by default; use single choice only when the options exclude each other,
+structured user-input tool; Antigravity: `ask_question`), with 2–4 options per question, the recommended ones first, and
+room for a free-form answer for the user's comments. Ask with multi-select by default; use single choice only when the options exclude each other,
 and say so in the question. With two or more items, first ask one single-choice question: all of them, one by one, or
 none. After "one by one", ask multi-select questions with one option per item, grouped by topic (up to 4 items per
 question, as many questions as the tool takes in one call, then further rounds). A single item gets two options: do it,

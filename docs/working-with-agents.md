@@ -1,18 +1,20 @@
-# Working with Codex and Claude Code
+# Working with Codex, Claude Code and Antigravity
 
-Use both tools with the same essential project instructions. Keep concise,
-always-applicable rules directly in [AGENTS.md](../AGENTS.md), shared through
-[CLAUDE.md](../CLAUDE.md)'s actual `@AGENTS.md` import. Detailed area-specific
-procedures live under `docs/`, with read conditions in `AGENTS.md`.
-The [shared specification](agent-instruction-layout.md) governs this layout
-and record migration. `CODEX.md` is optional and is not required here.
+Use all three tools with the same essential project instructions. Keep concise,
+always-applicable rules directly in [AGENTS.md](../AGENTS.md) (under 24 KB so
+Antigravity loads it in full), shared through [CLAUDE.md](../CLAUDE.md)'s actual
+`@AGENTS.md` import. Detailed area-specific procedures live under `docs/`, with
+read conditions in `AGENTS.md`. The [shared specification](agent-instruction-layout.md)
+governs this layout and record migration. `CODEX.md` and `GEMINI.md` are optional
+and are not required here.
 
 ## Knowledge and Codex/Claude compatibility
 
 - **Startup rules:** important permissions, deployment boundaries, and critical
-  conventions stay directly in `AGENTS.md`. Do not replace them with an instruction
-  to open a docs file later. Keep the Claude import working and preserve scoped
-  overrides and host-specific conditions.
+  conventions stay directly in `AGENTS.md` (kept under 24 KB). Do not replace them
+  with an instruction to open a docs file later. Keep the Claude import working
+  and preserve scoped overrides and host-specific conditions; if `GEMINI.md` is
+  present, move shared rules into `AGENTS.md`.
 - **Area guidance:** read [authoring conventions](project-rules.md) for skill and
   README changes. Link other focused procedures with explicit read conditions.
   On-demand docs are useful context; they do not substitute for essential rules.
@@ -20,8 +22,9 @@ and record migration. `CODEX.md` is optional and is not required here.
   `docs/generated/<skill>/`. Existing legacy records remain discoverable and
   active until a requested migration. Do not create competing copies by accident.
 - **Skill usage:** source lives under `skills/hawk-*/`. Use this repository's
-  installer on each machine. Knowledge Transfer is explicit-only: invoke
-  `$hawk-knowledge-transfer` in Codex or `/hawk-knowledge-transfer` in Claude.
+  installer on each machine (it detects installed agents automatically). Knowledge
+  Transfer is explicit-only: invoke `$hawk-knowledge-transfer` in Codex or
+  `/hawk-knowledge-transfer` in Claude and Antigravity.
 - **Handoff:** keep working status, unresolved issues, and next actions in their
   owning project plan or task record, accessible from the repository. When a
   project plan owns build steps, the record links to it instead of repeating
@@ -32,18 +35,18 @@ and record migration. `CODEX.md` is optional and is not required here.
 - **Concurrent work:** give each agent exclusive paths for code; if paths
   overlap, work one after another or ask the user. One coordinator owns shared
   docs, records, and instruction updates.
-- **Review:** Quick Review always assesses both tools and current knowledge.
+- **Review:** Quick Review always assesses all three agents and current knowledge.
   Its docs checks cover changed docs, docs describing affected behavior, and
   instructions governing the reviewed work. Follow only relevant links; unrelated
   docs and existing gaps stay outside scope and do not block readiness. An empty
   diff alone requires only applicable startup instructions and required imports.
   Critical rules stranded in on-demand docs, broken required imports/links,
   demonstrated knowledge loss, or affected incomplete migration block readiness.
-  Missing `CODEX.md` never blocks review. Review reports repairs and migration
+  Missing `CODEX.md` or `GEMINI.md` never blocks review. Review reports repairs and migration
   actions without editing files or invoking migration itself.
 
 These are project conventions and static file checks. They do not claim that
-both hosts executed this checkout or that instructions physically enforce a
+any host executed this checkout or that instructions physically enforce a
 Git operation. No online documentation audit or dated vendor verification is
 required by these skills.
 
@@ -57,7 +60,7 @@ Record migration requires an explicit request, for example:
 
 ```text
 Codex: $hawk-knowledge-transfer Migrate the Hawk records to docs/generated using native copies, verify them, and repair structural links.
-Claude: /hawk-knowledge-transfer Migrate the Hawk records to docs/generated using native copies, verify them, and repair structural links.
+Claude Code / Antigravity: /hawk-knowledge-transfer Migrate the Hawk records to docs/generated using native copies, verify them, and repair structural links.
 ```
 
 Migration copies complete files with native commands and verifies equality before
@@ -79,7 +82,7 @@ Run `python3 scripts/sync-agent-instructions.py --check` to detect drift.
 Each installed skill contains its own copy and has no dependency on the other.
 
 Validate skill metadata with the active Skill Creator's validator. A skill that runs only when its name is given ("explicitly invokes or names") says so in its
-description (Claude Code reads only that) and sets `policy.allow_implicit_invocation: false` in `agents/openai.yaml`
+description (Claude Code and Antigravity read only that) and sets `policy.allow_implicit_invocation: false` in `agents/openai.yaml`
 for Codex; SKILL.md frontmatter keeps only portable keys. Check actual local links
 and run `git diff --check`. Inspect host loading separately when relevant;
 file inspection alone does not establish runtime execution.

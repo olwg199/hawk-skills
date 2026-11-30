@@ -1,11 +1,11 @@
 ---
 name: hawk-environment-setup
 description: >-
-  Set up or update the owner's personal agent environment (global Claude and Codex rules, the no-AI-in-commits and PR
-  hooks, Claude settings, git hooks) from the hawk-skills environment folder, on this computer. Use only when the user
-  asks to set up, sync, update, check or repair their environment or global rules, or invokes `$hawk-environment-setup`
-  or `/hawk-environment-setup`. Do not use for updating the skill set (that is hawk-skills-update) or for project-level
-  rules (that is hawk-project-rules-review).
+  Set up or update the owner's personal agent environment (global Claude, Codex and Antigravity rules, the
+  no-AI-in-commits and PR hooks, Claude and Antigravity hook settings, git hooks) from the hawk-skills environment
+  folder, on this computer. Use only when the user asks to set up, sync, update, check or repair their environment or
+  global rules, or invokes `$hawk-environment-setup` or `/hawk-environment-setup`. Do not use for updating the skill set
+  (that is hawk-skills-update) or for project-level rules (that is hawk-project-rules-review).
 ---
 
 # Hawk Environment Setup
@@ -17,7 +17,8 @@ user's message. It may say `check` (report only) or nothing (update and apply).
 
 The hawk-skills repository keeps the owner's environment in `environment/`. `environment/install.ps1` (Windows) and
 `environment/install.sh` (macOS, Linux) call `environment/environment.py`, which does all the work: it copies the rule
-files and hooks, merges `~/.claude/settings.json` and sets git settings. This skill runs it and reports; it never edits home files by hand. The hawk-skills installer only links skills and never
+files and hooks, merges `~/.claude/settings.json` and `~/.gemini/config/hooks.json` and sets git settings. This skill
+runs it and reports; it never edits home files by hand. The hawk-skills installer only links skills and never
 applies the environment, so other users of these skills are not affected unless they run this skill.
 
 ## Steps
@@ -40,18 +41,20 @@ applies the environment, so other users of these skills are not affected unless 
    - A kept item is not replaced; plain apply still updates every other item, and `check` keeps reporting it.
    Never replace a home item without this confirmation.
 5. **Local rules for this computer.** Each home rule file is the shared rules, then the agent's rules, then this computer's
-   own rules from `~/.hawk-environment/local/claude.md` and `codex.md` (tool paths, installed apps, MCP servers). These
-   never go into git. When `check` notes one as missing, or the user asks to refresh it:
-   - **Research:** look at this computer for what the rules should say: MCP servers registered in `~/.claude.json` and
-     `~/.codex/config.toml`, local AI tool folders and their README (ComfyUI, model folders), image editors (GIMP with its
-     MCP server), and anything the other computer's rules mentioned that the user names.
+   own rules from `~/.hawk-environment/local/claude.md`, `codex.md` and `antigravity.md` (tool paths, installed apps,
+   MCP servers). These never go into git. When `check` notes one as missing, or the user asks to refresh it:
+   - **Research:** look at this computer for what the rules should say: MCP servers registered in `~/.claude.json`,
+     `~/.codex/config.toml` and `~/.gemini/config/mcp_config.json`, local AI tool folders and their README (ComfyUI,
+     model folders), image editors (GIMP with its MCP server), and anything the other computer's rules mentioned that
+     the user names.
    - **Propose and ask:** write the proposed local rules in the chat, then ask in the question shape of the report format
      (what was found, what each rule would say), in its all / one by one / none layout with one "Apply: …" option per
      proposed rule. Never guess a path you did not see.
    - **Write** the confirmed text to the local file.
 6. **Compare local rules with the global ones.** On every run except `check`, read the shared rules
    (`environment/rules.md`) and the agent's rules (`environment/<agent>/rules.md`), then judge every rule in
-   `~/.hawk-environment/local/claude.md` and `codex.md` as [rules comparison](references/rules-comparison.md) describes.
+   `~/.hawk-environment/local/claude.md`, `codex.md` and `antigravity.md` as
+   [rules comparison](references/rules-comparison.md) describes.
    Local rules hold only what is specific to this computer, so Belongs elsewhere here means a general working rule that
    could go into the shared rules (a suggestion, never written there by this step).
    - When every rule is Keep, say so in one line and go on.
@@ -67,9 +70,9 @@ applies the environment, so other users of these skills are not affected unless 
 7. **Apply.** Run the environment installer with no argument (`apply`). For the items the user chose to replace, add
    `-Replace` followed by exactly those items as `check` printed them (`install.ps1 -Replace ~/.claude/CLAUDE.md
    core.hooksPath`, or `install.sh apply --replace ...`); never `-Replace` alone unless the user chose to replace every
-   `CHANGED` item. Note every `backed up` line and the `old file backed up` path of `settings.json`. Then run `check`
-   again: no `missing`, `outdated`, `SETTINGS`, `UNKNOWN` or `PRIVATE` line may remain, and `CHANGED` only for items the
-   user chose to keep.
+   `CHANGED` item. Note every `backed up` line and the `old file backed up` paths of `settings.json` and `hooks.json`.
+   Then run `check` again: no `missing`, `outdated`, `SETTINGS`, `UNKNOWN` or `PRIVATE` line may remain, and `CHANGED`
+   only for items the user chose to keep.
 8. **Add back what is worth keeping.** Go through every backup from step 7:
    - **Rule files:** list the rules the installed version does not already cover (skip duplicates and rules the
      repository rules contradict; name any contradiction). For each one propose where it goes: shared
@@ -77,8 +80,9 @@ applies the environment, so other users of these skills are not affected unless 
      (`~/.hawk-environment/local/<agent>.md`; always for paths, tool folders, installed apps and anything personal).
    - **Hooks:** a replaced git hook, or a hooks folder link (its target folder is left as it was): say what it did and
      offer it back (into `environment/git-hooks/` if shared).
-   - **Settings:** compare the `settings.json` backup with the new file and list every value that changed or disappeared;
-     offer each back except `includeCoAuthoredBy` and `attribution`, which the commit rule requires.
+   - **Settings:** compare the `settings.json` and `hooks.json` backups with the new files and list every value that
+     changed or disappeared; offer each back except `includeCoAuthoredBy`, `attribution` and `hawk-no-ai-in-pr`, which
+     the commit and PR rules require.
    - **Git settings:** a replaced `core.hooksPath` or `core.autocrlf` is saved in `~/.hawk-environment-state.json`; name
      it.
    Ask in the question shape of the report format, in its all / one by one / none layout with one "Apply: …" option per
@@ -100,17 +104,19 @@ round. For `check` alone, run steps 1 and 3 and report.
 
 ## Rules
 
-- Every home file is a copy, never a link: rule files, `~/.claude/hooks/hawk/` and `~/.githooks/`. Edit shared files in
-  `environment/` and this computer's rules in `~/.hawk-environment/local/`, then apply; an edit made in a home copy shows
-  as `CHANGED`. Other files in `~/.claude/hooks/` and the rest of the user's settings are never touched.
+- Every home file is a copy, never a link: rule files, `~/.claude/hooks/hawk/`, `~/.gemini/config/hooks/hawk/` and
+  `~/.githooks/`. Edit shared files in `environment/` and this computer's rules in `~/.hawk-environment/local/`, then
+  apply; an edit made in a home copy shows as `CHANGED`. Other files in `~/.claude/hooks/` and
+  `~/.gemini/config/hooks/`, other named hooks in `~/.gemini/config/hooks.json`, and the rest of the user's settings are
+  never touched.
 - **Nothing private in git.** `environment/` is published with hawk-skills: no user names, home folder paths, drive paths,
   hostnames, emails or tokens. `check` finds only this computer's user name, its home folder path and drive paths, reports
   them as `PRIVATE` and exits with an error. Before proposing a commit, also read the `environment/` diff yourself for
   hostnames, emails, tokens and other personal details. Move anything private to the local rules, and never commit or
   push while a `PRIVATE` line or such a detail remains.
 - Commit messages are checked by `~/.githooks/commit-msg`, which sees the exact message. PR, issue and release text is
-  checked by the Claude Code hook `~/.claude/hooks/hawk/no_ai_in_pr.py`; its settings entry runs it only when the file
-  exists, so a missing script never blocks other commands.
+  checked by the PreToolUse hook in `~/.claude/hooks/hawk/no_ai_in_pr.py` and `~/.gemini/config/hooks/hawk/no_ai_in_pr.py`;
+  each registered entry runs it only when the file exists, so a missing script never blocks other commands.
 - Before step 6 changes the local rules, the whole `~/.hawk-environment/local/` folder is copied to
   `~/.hawk-environment/local.bak/`: one copy, replaced each time step 6 changes the local rules, kept only to compare
   against; name it in the report.

@@ -2,8 +2,8 @@
 
 How Hawk skills write and update project documentation so it is correct the first time: plans, decision logs and
 registers, area guides, READMEs, rule docs, findings docs and skill working records. It applies the same way in Claude
-Code and Codex. A skill's own record format sets which sections a record has and where it lives; this file sets how
-they are written. Code and code comments are out of scope: they follow the clear-code rules.
+Code, Codex and Antigravity. A skill's own record format sets which sections a record has and where it lives; this file
+sets how they are written. Code and code comments are out of scope: they follow the clear-code rules.
 
 ## Core rules
 

@@ -1,8 +1,9 @@
-# How I work: rules for every project and every agent (Claude Code and Codex)
+# How I work: rules for every project and every agent (Claude Code, Codex and Antigravity)
 
-> Source: hawk-skills (path in `~/.hawk-skills-repo`): `environment/rules.md` (both agents), then `environment/claude/rules.md` or
-> `environment/codex/rules.md` (one agent), then this computer's `~/.hawk-environment/local/` file. Edit them there and run
-> `/hawk-environment-setup` (or `environment/install.ps1` / `install.sh`); an edit made only in this home copy is reported as CHANGED.
+> Source: hawk-skills (path in `~/.hawk-skills-repo`): `environment/rules.md` (all agents), then
+> `environment/claude/rules.md`, `environment/codex/rules.md` or `environment/antigravity/rules.md` (one agent), then
+> this computer's `~/.hawk-environment/local/` file. Edit them there and run `/hawk-environment-setup` (or
+> `environment/install.ps1` / `install.sh`); an edit made only in this home copy is reported as CHANGED.
 
 How to read these rules: **Never** has no exceptions. **Ask first** lists what waits for my explicit confirmation. **Do without
 asking** lists what is approved in advance, even where it touches something **Ask first** names. The other sections say how
@@ -10,10 +11,11 @@ the work is done, never whether to ask.
 
 ## Never
 
-1. **Commits are mine.** No co-author line and no mention of Claude, Claude Code, Codex, Anthropic, OpenAI or AI in any commit,
-   pull request or drafted commit message: a short one-line message, as if I wrote it. The global git hook `~/.githooks/commit-msg`
-   (set by `core.hooksPath`; it hands other hooks to each repository's own `.git/hooks`, for example Git LFS) rejects such
-   messages. Never weaken or bypass the hooks (`--no-verify`, editing them). (2026-10-19)
+1. **Commits are mine.** No co-author line and no mention of Claude, Claude Code, Codex, Gemini, Antigravity, Anthropic,
+   OpenAI, Google DeepMind or AI in any commit, pull request or drafted commit message: a short one-line message, as if I
+   wrote it. The global git hook `~/.githooks/commit-msg` (set by `core.hooksPath`; it hands other hooks to each
+   repository's own `.git/hooks`, for example Git LFS) rejects such messages. Never weaken or bypass the hooks
+   (`--no-verify`, editing them). (2026-10-19)
 2. **Never revert deliberate changes** made by me or another session, even when a review flags them; report the conflict instead.
 
 ## Ask first
@@ -59,10 +61,10 @@ the work is done, never whether to ask.
     a plan I confirmed.
 13. **Project setup.** Before your first file change in a git project, bring it in line with rules 24 and 25: add the missing
     line-ending entries to `.gitattributes` and `.editorconfig` (creating them if needed), create or repair the `@AGENTS.md`
-    import in `CLAUDE.md`, and move rules found only in `CLAUDE.md` into `AGENTS.md` word for word. List each change in the
-    report and leave it uncommitted. Ask me first about a contradiction between `CLAUDE.md` and `AGENTS.md`, and before
-    anything that renormalizes the repository: converting existing files, or adding the line-ending entries while
-    `git ls-files --eol` shows files stored as `i/crlf`. (2026-10-21)
+    import in `CLAUDE.md`, and move rules found only in `CLAUDE.md` or `GEMINI.md` into `AGENTS.md` word for word. List each
+    change in the report and leave it uncommitted. Ask me first about a contradiction between `CLAUDE.md`, `GEMINI.md` and
+    `AGENTS.md`, and before anything that renormalizes the repository: converting existing files, or adding the line-ending
+    entries while `git ls-files --eol` shows files stored as `i/crlf`. (2026-10-21)
 
 ## How the work is done
 
@@ -180,8 +182,10 @@ the work is done, never whether to ask.
     `*.bat`/`*.cmd text eol=crlf`; in `.editorconfig`: `end_of_line = lf`, and `crlf` for `.bat`/`.cmd`. Write and edit text
     files only with the agent's edit tools, never with PowerShell `Set-Content`, `Add-Content`, `Out-File` or `>` (they write
     CRLF and mix endings in LF files). If a file you changed has mixed endings, convert it to the project's style. (2026-10-21)
-25. **One project rule file.** Project rules are edited only in `AGENTS.md`; `CLAUDE.md` holds `@AGENTS.md` and lines only Claude
-    needs, the layout `hawk-knowledge-transfer` sets up. Suggest that skill for larger clean-ups, and
-    `hawk-project-rules-review` when project rules or agent config may conflict with these rules. (2026-10-21, 2026-10-22)
+25. **One project rule file.** Project rules are edited only in `AGENTS.md` (keep each rule file under 24 KB so Antigravity
+    loads it in full); `CLAUDE.md` holds `@AGENTS.md` and lines only Claude needs, and `GEMINI.md` is optional and holds
+    only lines Antigravity alone needs, the layout `hawk-knowledge-transfer` sets up. Suggest that skill for larger
+    clean-ups, and `hawk-project-rules-review` when project rules or agent config may conflict with these rules.
+    (2026-10-21, 2026-10-22)
 26. **Where project rules go.** Rules that always apply stay in `AGENTS.md`; detailed rules for one area go under `docs/`, linked
     from `AGENTS.md` with when to read them; never move an always-applicable rule into `docs/`. (2026-10-21)

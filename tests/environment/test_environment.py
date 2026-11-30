@@ -48,16 +48,28 @@ class EnvironmentTest(unittest.TestCase):
     def settings(self):
         return json.loads(self.path(".claude/settings.json").read_text(encoding="utf-8"))
 
+    def agy_hooks(self):
+        return json.loads(self.path(".gemini/config/hooks.json").read_text(encoding="utf-8"))
+
     def backups(self, name):
         return list((self.home / ".hawk-environment-backups").rglob(name))
 
     def test_fresh_apply_then_check_is_clean(self):
         code, out = self.run_env("apply")
         self.assertEqual(code, 0, out)
-        for rel in (".claude/CLAUDE.md", ".codex/AGENTS.md", ".claude/hooks/hawk/no_ai_in_pr.py", ".githooks/commit-msg"):
+        for rel in (
+            ".claude/CLAUDE.md",
+            ".codex/AGENTS.md",
+            ".gemini/config/AGENTS.md",
+            ".claude/hooks/hawk/no_ai_in_pr.py",
+            ".gemini/config/hooks/hawk/no_ai_in_pr.py",
+            ".gemini/config/hooks.json",
+            ".githooks/commit-msg",
+        ):
             self.assertTrue(self.path(rel).is_file(), rel)
         self.assertIn((ENV / "rules.md").read_text(encoding="utf-8").strip()[:40],
                       self.path(".claude/CLAUDE.md").read_text(encoding="utf-8"))
+        self.assertIn("ask_question", self.path(".gemini/config/AGENTS.md").read_text(encoding="utf-8"))
         code, out = self.run_env("check")
         self.assertEqual(code, 0, out)
         self.assertNotIn("CHANGED", out)
@@ -159,10 +171,40 @@ class EnvironmentTest(unittest.TestCase):
     def test_invalid_settings_are_a_problem_and_left_alone(self):
         self.path(".claude").mkdir()
         self.path(".claude/settings.json").write_text("{not json", encoding="utf-8")
+        self.path(".gemini/config").mkdir(parents=True)
+        self.path(".gemini/config/hooks.json").write_text("[]", encoding="utf-8")
         code, out = self.run_env("apply")
         self.assertEqual(code, 1, out)
-        self.assertIn("SETTINGS", out)
+        self.assertIn("SETTINGS   ~/.claude/settings.json", out)
+        self.assertIn("SETTINGS   ~/.gemini/config/hooks.json", out)
         self.assertEqual(self.path(".claude/settings.json").read_text(encoding="utf-8"), "{not json")
+        self.assertEqual(self.path(".gemini/config/hooks.json").read_text(encoding="utf-8"), "[]")
+
+    def test_antigravity_hooks_keep_user_hooks_and_block_or_allow(self):
+        user = {"lint-checker": {"PostToolUse": [{"matcher": "run_command", "hooks": [{"command": "echo lint"}]}]}}
+        self.path(".gemini/config").mkdir(parents=True)
+        self.path(".gemini/config/hooks.json").write_text(json.dumps(user), encoding="utf-8")
+        code, out = self.run_env("apply")
+        self.assertEqual(code, 0, out)
+        self.assertIn("lint-checker", self.agy_hooks())
+        self.assertTrue(self.backups("hooks.json"))
+        command = self.agy_hooks()["hawk-no-ai-in-pr"]["PreToolUse"][0]["hooks"][0]["command"]
+        blocked_stdin = json.dumps({"toolCall": {"name": "run_command", "args": {"CommandLine": 'gh pr create --title "Made with Antigravity"'}}})
+        clean_stdin = json.dumps({"toolCall": {"name": "run_command", "args": {"CommandLine": 'gh pr create --title "Fix installer"'}}})
+        blocked = subprocess.run(command, shell=True, input=blocked_stdin, capture_output=True, text=True)
+        self.assertEqual(blocked.returncode, 0)
+        self.assertEqual(json.loads(blocked.stdout)["decision"], "deny")
+        clean = subprocess.run(command, shell=True, input=clean_stdin, capture_output=True, text=True)
+        self.assertEqual(clean.returncode, 0)
+        self.assertEqual(json.loads(clean.stdout), {"decision": "allow"})
+        script = self.path(".gemini/config/hooks/hawk/no_ai_in_pr.py")
+        script.rename(script.with_suffix(".bak"))
+        try:
+            missing = subprocess.run(command, shell=True, input=blocked_stdin, capture_output=True, text=True)
+            self.assertEqual(missing.returncode, 0)
+            self.assertEqual(json.loads(missing.stdout), {"decision": "allow"})
+        finally:
+            script.with_suffix(".bak").rename(script)
 
     def test_registered_hook_blocks_ai_pr_text_and_passes_when_script_is_missing(self):
         self.run_env("apply")

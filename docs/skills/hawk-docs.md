@@ -24,7 +24,7 @@ The rules it follows are in [doc-writing rules](../doc-writing.md), shared with 
 
 ## Invoke
 
-- Claude Code: `/hawk-docs Update the plan with the review decision`
+- Claude Code / Antigravity: `/hawk-docs Update the plan with the review decision`
 - Codex: `$hawk-docs Write the doc for order synchronization`
 
 The full workflow is in [SKILL.md](../../skills/hawk-docs/SKILL.md).

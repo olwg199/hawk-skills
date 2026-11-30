@@ -4,7 +4,7 @@
 
 How Hawk skills and agents write, simplify and review code so a human or agent can find it, explain it and change it
 safely: when to make a method, when to split, where errors are handled and what comments are for. It applies the same
-way in Claude Code and Codex.
+way in Claude Code, Codex and Antigravity.
 
 ## Core rules
 

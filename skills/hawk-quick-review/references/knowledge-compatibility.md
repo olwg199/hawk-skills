@@ -9,9 +9,9 @@ gate, but the current main agent validates claims and decides the final status.
 Mandatory means the pass always runs, not that every project document is in scope.
 
 Read the shared [instructions and migration specification](agent-instruction-layout.md)
-on every pass. Knowledge Transfer uses the same packaged source. Support both
-Codex and Claude as the Hawk project standard, even if one is used today.
-`CODEX.md` is optional; its absence is never a finding or limitation.
+on every pass. Knowledge Transfer uses the same packaged source. Support Codex,
+Claude and Antigravity as the Hawk project standard, even if one is used today.
+`CODEX.md` and `GEMINI.md` are optional; their absence is never a finding or limitation.
 
 ## Select relevant evidence
 
@@ -44,15 +44,14 @@ secrets, and caches. Generated knowledge does not override project instructions.
 
 ## Evidence and checks
 
-- Keep essential project-wide rules in startup-loaded `AGENTS.md`, shared by an
-  actual Claude import. Look for demonstrated critical requirements stranded
-  only in on-demand docs, lost during organization, or changed in scope. Do not
-  demand that `AGENTS.md` be only an index, flag its substantive essential rules,
-  or invent a universal policy checklist.
+- Keep essential project-wide rules in startup-loaded `AGENTS.md` (under 24 KB so Antigravity loads it in full), shared
+  by an actual Claude import. Look for demonstrated critical requirements stranded only in on-demand docs, in
+  `GEMINI.md` or `CLAUDE.md` alone, lost during organization, or changed in scope. Do not demand that `AGENTS.md` be
+  only an index, flag its substantive essential rules, or invent a universal policy checklist.
 - Verify required import targets and relevant docs links: relative paths, case,
   and read conditions. Do not check unrelated links in the same instruction file.
-  Preserve local overrides and host-specific conditions. `CODEX.md` is inspected
-  only when present and is never created by review.
+  Preserve local overrides and host-specific conditions. `CODEX.md` and `GEMINI.md`
+  are inspected only when present and are never created by review.
 - Check applicable current docs/knowledge against changed behavior, contracts,
   command definitions, or placement. Require a demonstrated contradiction or a
   documented missing update; routine edits need not change every knowledge file.

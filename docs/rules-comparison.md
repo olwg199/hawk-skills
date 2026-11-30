@@ -1,8 +1,9 @@
 # Rules comparison
 
 Shared by the Hawk skills that compare a narrower set of rules (one computer's local rules, one project's rules and agent
-config) with the broader rules that already apply (the user's global rules). It applies the same way in Claude Code and
-Codex. The skill names what is compared with what; this file sets how each item is judged, reported and changed.
+config) with the broader rules that already apply (the user's global rules). It applies the same way in Claude Code,
+Codex and Antigravity. The skill names what is compared with what; this file sets how each item is judged, reported and
+changed.
 
 ## Categories
 

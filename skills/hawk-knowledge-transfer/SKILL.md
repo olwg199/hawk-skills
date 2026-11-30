@@ -30,7 +30,7 @@ conflict changes the work. Follow the user's detail and organization preferences
 otherwise reuse the existing docs layout and write concise explanations.
 
 Read applicable `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`, and linked scoped
-instructions. Read `CODEX.md` only if present. Inspect relevant existing docs,
+instructions. Read `CODEX.md` and `GEMINI.md` only if present. Inspect relevant existing docs,
 indexes, current code, configuration, and verification results. Discover needed
 legacy `.codex/` memory and `.build/` records when canonical records are absent.
 Past records are evidence of previous work, not proof of current behavior.
@@ -55,13 +55,13 @@ Existing docs and records are not rewritten to match them, and migrated records
 keep their content as described below. A split the user asked for needs no
 second approval; rule-file wording is shown first, as below.
 
-Keep essential project-wide rules directly in `AGENTS.md`. Share them through
+Keep essential project-wide rules directly in `AGENTS.md` (under 24 KB so Antigravity loads it without truncation). Share them through
 `CLAUDE.md`'s actual `@AGENTS.md` import. Put detailed area-specific guidance in
 docs and link it with read conditions. Preserve essential-rule meaning, host
-conditions, and directory scope when organizing instructions. `CODEX.md` remains
-optional and is neither created nor required.
+conditions, and directory scope when organizing instructions. `CODEX.md` and
+`GEMINI.md` remain optional and are neither created nor required.
 
-Support both Codex and Claude as the standard. Create or refresh the Knowledge
+Support Codex, Claude and Antigravity as the standard. Create or refresh the Knowledge
 and Codex/Claude compatibility section in the relevant working-with-agents page,
 defaulting to `docs/working-with-agents.md`. Name, one line each with a link, the
 files that carry startup rules and imports, where scoped docs and knowledge live,

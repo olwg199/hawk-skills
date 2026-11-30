@@ -1,8 +1,8 @@
 # hawk-environment-setup
 
-Applies the repository owner's personal agent environment from `environment/` to this computer: global Claude and
-Codex rules, the hooks that keep AI names out of commits and PRs, Claude settings and git settings. If you use these
-skills yourself, ignore `environment/` or replace its rules with your own.
+Applies the repository owner's personal agent environment from `environment/` to this computer: global Claude, Codex
+and Antigravity rules, the hooks that keep AI names out of commits and PRs, Claude and Antigravity hook settings and
+git settings. If you use these skills yourself, ignore `environment/` or replace its rules with your own.
 
 ## When to use
 
@@ -23,7 +23,7 @@ skills yourself, ignore `environment/` or replace its rules with your own.
 
 ## Invoke
 
-- Claude Code: `/hawk-environment-setup` (or `/hawk-environment-setup check`)
+- Claude Code / Antigravity: `/hawk-environment-setup` (or `/hawk-environment-setup check`)
 - Codex: `$hawk-environment-setup`
 
 What it copies, merges and sets, and where backups and local rules go, is in

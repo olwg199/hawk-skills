@@ -10,8 +10,9 @@ Checks one project's agent rules and agent config against your global rules.
 
 ## How it works
 
-- Reads `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `CLAUDE.local.md`, nested rule files and everything they import or link,
-  plus `.claude/settings*.json`, `.codex/config.toml` and `.mcp.json`.
+- Reads `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `CLAUDE.local.md`, `.agents/rules/*.md`, nested rule files
+  and everything they import or link, plus `.claude/settings*.json`, `.codex/config.toml`, `.mcp.json`,
+  `.agents/hooks.json` and `.agents/mcp_config.json`.
 - Reports rules that repeat or contradict the global ones, stale paths and commands, layout gaps, and settings that
   undo global protections, as [rules comparison](../rules-comparison.md) says.
 - Changes nothing until you pick Apply; then edits only the project files in its plan, never the global rules, and
@@ -19,7 +20,7 @@ Checks one project's agent rules and agent config against your global rules.
 
 ## Invoke
 
-- Claude Code: `/hawk-project-rules-review`
+- Claude Code / Antigravity: `/hawk-project-rules-review`
 - Codex: `$hawk-project-rules-review`
 
 The full workflow is in [SKILL.md](../../skills/hawk-project-rules-review/SKILL.md).

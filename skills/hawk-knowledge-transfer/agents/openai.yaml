@@ -1,6 +1,6 @@
 interface:
   display_name: "Hawk Knowledge Transfer"
   short_description: "Maintain shared docs for humans and coding agents"
-  default_prompt: "Use $hawk-knowledge-transfer to organize documentation for this project area and verify Codex and Claude Code compatibility."
+  default_prompt: "Use $hawk-knowledge-transfer to organize documentation for this project area and verify Codex, Claude Code and Antigravity compatibility."
 policy:
   allow_implicit_invocation: false

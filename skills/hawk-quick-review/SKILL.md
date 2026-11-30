@@ -64,13 +64,13 @@ Before acting on an unclear request, follow [unclear requests](references/report
 
 ## Host behavior
 
-This skill is shared by Claude Code and Codex; use each host's available agent
+This skill is shared by Claude Code, Codex and Antigravity; use each host's available agent
 mechanism within its permissions. Every non-empty review, even of a small
 change, goes to at least one fresh researcher, more only when independent
 areas warrant it; several perspectives can share one researcher. Only an explicit
 single-agent request or unavailable delegation keeps it in the main agent. A
 researcher gets only the compact assignment, never the chat history (in Claude
-Code, a new subagent, not a fork; in Codex, `fork_turns="none"` or the host's
+Code and Antigravity, a new subagent, not a fork; in Codex, `fork_turns="none"` or the host's
 equivalent). Do not ask solely for delegation permission.
 
 **Researcher models:** a routine researcher uses the host's middle tier, never
@@ -137,8 +137,8 @@ The main agent coordinates this phase without researching every hunk:
 
 4. Collect relevant repo instruction files and return the paths used:
    - Root and directory-local `CLAUDE.md`, `AGENTS.md`, and `AGENTS.override.md`.
-   - `CODEX.md` only if present; its absence never blocks review.
-   - `.codex/*.md` and `.agents/*.md` only when directly applicable to the changed paths.
+   - `CODEX.md` and `GEMINI.md` only if present; their absence never blocks review.
+   - `.codex/*.md`, `.agents/*.md`, and `.agents/rules/*.md` only when directly applicable to the changed paths.
    - Documentation and matching `docs/generated/` knowledge entries that describe
      affected behavior or whose read conditions apply to this work, verified
      against current source, except [build history](references/agent-instruction-layout.md#build-history).

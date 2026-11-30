@@ -15,7 +15,7 @@
 - [Clear-code rules](code-clarity.md): how Build, Fix Review Findings, Mobile UI
   Builder, Project Review and Quick Review write, simplify and review code.
 
-- [Working with Codex and Claude Code](working-with-agents.md): shared
+- [Working with Codex, Claude Code and Antigravity](working-with-agents.md): shared
   instructions, skill installation, knowledge transfer, and review readiness.
 - [Skill working records](generated/README.md): project knowledge and build
   history maintained by the skills, with their existing record formats.

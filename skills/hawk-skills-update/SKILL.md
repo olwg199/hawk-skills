@@ -75,8 +75,8 @@ powershell -ExecutionPolicy Bypass -File "<repo_path>\install.ps1"
      git -C <repo_path> status --short skills
      ```
    - When reporting changed skills, infer skill names from changed paths under `skills/<skill-name>/...` when possible.
-   - [Run the installer](#run-the-installer) to refresh Claude/Codex symlinks for the current checkout.
-   - Report that links were refreshed from the current branch and tell the user to restart/reload their CLI.
+   - [Run the installer](#run-the-installer) to refresh installed skill links for the current checkout.
+   - Report that links were refreshed from the current branch and tell the user to restart/reload their agent session.
    - Stop.
 
 5. If running in **default mode**, require the current branch to be `main`.
@@ -97,7 +97,7 @@ powershell -ExecutionPolicy Bypass -File "<repo_path>\install.ps1"
 
 8. If **no new commits**:
    - [Run the installer](#run-the-installer) anyway, so new/renamed/deleted local skill links are synced.
-   - Report "Already up to date." and tell the user to restart/reload their CLI if links changed.
+   - Report "Already up to date." and tell the user to restart/reload their agent session if links changed.
    - Stop.
 
 9. If **new commits exist**:
@@ -110,7 +110,7 @@ powershell -ExecutionPolicy Bypass -File "<repo_path>\install.ps1"
      ```bash
      git -C <repo_path> pull --ff-only origin main
      ```
-   - [Run the installer](#run-the-installer) to refresh Claude/Codex symlinks.
+   - [Run the installer](#run-the-installer) to refresh installed skill links.
 
 10. If fetch or pull fails:
    - If the error mentions authentication or SSH keys on an SSH URL, make the HTTPS offer from step 3; change nothing

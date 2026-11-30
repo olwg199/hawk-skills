@@ -1,6 +1,5 @@
+[CmdletBinding(PositionalBinding = $false)]
 param(
-    [switch]$Claude,
-    [switch]$Codex,
     [switch]$All,
     [switch]$NoClaudeCommands,
     [switch]$ClaudeCommands,
@@ -21,11 +20,10 @@ function Ok {
 }
 
 function Usage {
-    Write-Host "Usage: .\install.ps1 [-Claude | -Codex | -All] [-NoClaudeCommands | -ClaudeCommands]"
+    Write-Host "Usage: .\install.ps1 [-All] [-NoClaudeCommands | -ClaudeCommands]"
     Write-Host ""
-    Write-Host "  -Claude            Install for Claude Code"
-    Write-Host "  -Codex             Install for Codex CLI"
-    Write-Host "  -All               Install for all CLIs (default)"
+    Write-Host "  (default)          Detect installed agents (Claude Code, Codex, Antigravity) and install into each"
+    Write-Host "  -All               Install into all agent directories even if an agent is not detected yet"
     Write-Host "  -NoClaudeCommands  Remove and skip legacy Claude command mirrors (default)"
     Write-Host "  -ClaudeCommands    Install legacy Claude command mirrors for older Claude Code versions"
 }
@@ -107,8 +105,7 @@ function Remove-Path {
 
 function Remove-StaleSkillLinks {
     param(
-        [string]$LinkDir,
-        [string]$Label
+        [string]$LinkDir
     )
 
     if (-not (Test-Path -LiteralPath $LinkDir -PathType Container)) {
@@ -196,7 +193,7 @@ function Remove-LegacyCopiedCommands {
 function Remove-ClaudeCommandMirrors {
     param([string]$CommandsDir)
 
-    Remove-StaleSkillLinks -LinkDir $CommandsDir -Label "Claude command"
+    Remove-StaleSkillLinks -LinkDir $CommandsDir
 
     Get-ChildItem -LiteralPath $CommandsDir -Force | ForEach-Object {
         if (-not ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
@@ -310,13 +307,13 @@ function Install-ClaudeCode {
     $commandsDir = Join-Path $HOME ".claude\commands"
     $claudeSkillsDir = Join-Path $HOME ".claude\skills"
     New-Item -ItemType Directory -Force -Path $commandsDir, $claudeSkillsDir | Out-Null
-    Remove-StaleSkillLinks -LinkDir $claudeSkillsDir -Label "Claude skill"
+    Remove-StaleSkillLinks -LinkDir $claudeSkillsDir
     Remove-LegacyCopiedCommands -CommandsDir $commandsDir
 
     if ($NoClaudeCommands) {
         Remove-ClaudeCommandMirrors -CommandsDir $commandsDir
     } else {
-        Remove-StaleSkillLinks -LinkDir $commandsDir -Label "Claude command"
+        Remove-StaleSkillLinks -LinkDir $commandsDir
         Remove-StaleCopiedCommands -CommandsDir $commandsDir
     }
 
@@ -344,12 +341,16 @@ function Install-ClaudeCode {
     }
 }
 
-function Install-Codex {
-    Write-Host "Installing for Codex CLI..."
+function Install-SkillLinks {
+    param(
+        [string]$AgentName,
+        [string]$TargetSkillsDir
+    )
 
-    $codexSkillsDir = Join-Path $HOME ".codex\skills"
-    New-Item -ItemType Directory -Force -Path $codexSkillsDir | Out-Null
-    Remove-StaleSkillLinks -LinkDir $codexSkillsDir -Label "Codex skill"
+    Write-Host "Installing for $AgentName..."
+
+    New-Item -ItemType Directory -Force -Path $TargetSkillsDir | Out-Null
+    Remove-StaleSkillLinks -LinkDir $TargetSkillsDir
 
     Get-ChildItem -LiteralPath $SkillsDir -Directory | ForEach-Object {
         $skillFile = Join-Path $_.FullName "SKILL.md"
@@ -358,9 +359,28 @@ function Install-Codex {
         }
 
         $skillName = $_.Name
-        Set-DirectoryLink -Path (Join-Path $codexSkillsDir $skillName) -Target $_.FullName
+        Set-DirectoryLink -Path (Join-Path $TargetSkillsDir $skillName) -Target $_.FullName
         Ok "skill: /$skillName"
     }
+}
+
+function Test-ClaudeCodeInstalled {
+    return (Test-Path -LiteralPath (Join-Path $HOME ".claude") -PathType Container) -or
+        (Test-Path -LiteralPath (Join-Path $HOME ".claude.json") -PathType Leaf) -or
+        [bool](Get-Command claude -ErrorAction SilentlyContinue)
+}
+
+function Test-CodexInstalled {
+    return (Test-Path -LiteralPath (Join-Path $HOME ".codex") -PathType Container) -or
+        [bool](Get-Command codex -ErrorAction SilentlyContinue)
+}
+
+function Test-AntigravityInstalled {
+    return (Test-Path -LiteralPath (Join-Path $HOME ".gemini") -PathType Container) -or
+        ([bool]$env:LOCALAPPDATA -and (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA "Programs\Antigravity") -PathType Container)) -or
+        ([bool]$env:ProgramFiles -and (Test-Path -LiteralPath (Join-Path $env:ProgramFiles "Antigravity") -PathType Container)) -or
+        [bool](Get-Command agy -ErrorAction SilentlyContinue) -or
+        [bool](Get-Command antigravity -ErrorAction SilentlyContinue)
 }
 
 if ($Help) {
@@ -379,20 +399,19 @@ if ($ClaudeCommands) {
     $NoClaudeCommands = $true
 }
 
-if (-not $Claude -and -not $Codex -and -not $All) {
-    $Claude = $true
-    $Codex = $true
-}
+$installClaude = $All -or (Test-ClaudeCodeInstalled)
+$installCodex = $All -or (Test-CodexInstalled)
+$installAntigravity = $All -or (Test-AntigravityInstalled)
 
-if ($All) {
-    $Claude = $true
-    $Codex = $true
+if (-not $installClaude -and -not $installCodex -and -not $installAntigravity) {
+    throw "No supported agents detected (Claude Code, Codex, Antigravity). Run with -All to install anyway."
 }
 
 Save-RepoPath
 Normalize-OriginRemote
-if ($Claude) { Install-ClaudeCode }
-if ($Codex) { Install-Codex }
+if ($installClaude) { Install-ClaudeCode } else { Write-Host "Skipping Claude Code (not detected)." }
+if ($installCodex) { Install-SkillLinks -AgentName "Codex CLI" -TargetSkillsDir (Join-Path $HOME ".codex\skills") } else { Write-Host "Skipping Codex CLI (not detected)." }
+if ($installAntigravity) { Install-SkillLinks -AgentName "Antigravity" -TargetSkillsDir (Join-Path $HOME ".gemini\config\skills") } else { Write-Host "Skipping Antigravity (not detected)." }
 
 Write-Host ""
-Write-Host "Done. Restart your CLI to pick up new skills."
+Write-Host "Done. Restart your agent session to pick up new skills."

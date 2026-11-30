@@ -19,7 +19,7 @@ what is wrong, and what to improve.
 
 ## Invoke
 
-- Claude Code: `/hawk-project-review Review how order synchronization works and how it can be improved`
+- Claude Code / Antigravity: `/hawk-project-review Review how order synchronization works and how it can be improved`
 - Codex: `$hawk-project-review Determine why session refresh can log users out and recommend a fix`
 
 The full workflow is in [SKILL.md](../../skills/hawk-project-review/SKILL.md).

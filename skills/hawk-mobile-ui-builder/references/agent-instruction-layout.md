@@ -23,11 +23,13 @@ packaged inside each skill so none depends on another being installed.
 - Preserve directory scope and inspect applicable overrides before changing
   instructions. Give delegates the essential rules and relevant scoped docs.
   Only the coordinator edits shared instructions, docs, and working records.
-- `CODEX.md` is optional. Do not create or require it; its absence never blocks
-  review. If present, retain applicable rules while making it an ordinary
-  Markdown pointer to `AGENTS.md`. Do not use Claude imports as Codex instructions.
+- `CODEX.md` and `GEMINI.md` are optional. Do not create or require them; their absence never blocks
+  review. If `CODEX.md` is present, retain applicable rules while making it an ordinary
+  Markdown pointer to `AGENTS.md`. If `GEMINI.md` or `.agents/rules/*.md` is present, move rules shared across agents into
+  `AGENTS.md` and keep only Antigravity-specific conditions there. Keep each `AGENTS.md` under 24 KB so Antigravity loads it without
+  truncation. Do not use Claude imports as Codex or Antigravity instructions.
 
-Use both Codex and Claude as the project standard, even if only one is used
+Use Codex, Claude and Antigravity as the project standard, even if only one is used
 currently. Keep the working-with-agents page's Knowledge and Codex/Claude
 compatibility section current from project evidence. Do not require a preview
 approval step for clearly requested documentation work: make the changes and

@@ -20,7 +20,7 @@ Builds mobile UI from screenshots as pure, reusable presentation components that
 
 ## Invoke
 
-- Claude Code: `/hawk-mobile-ui-builder`
+- Claude Code / Antigravity: `/hawk-mobile-ui-builder`
 - Codex: `$hawk-mobile-ui-builder`
 
 The full workflow is in [SKILL.md](../../skills/hawk-mobile-ui-builder/SKILL.md).

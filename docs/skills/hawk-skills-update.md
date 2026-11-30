@@ -1,6 +1,6 @@
 # hawk-skills-update
 
-Pulls the latest published skills from GitHub and refreshes the installed links for Claude Code and Codex.
+Pulls the latest published skills from GitHub and refreshes the installed links for Claude Code, Codex and Antigravity.
 
 ## When to use
 
@@ -18,7 +18,7 @@ Pulls the latest published skills from GitHub and refreshes the installed links 
 
 ## Invoke
 
-- Claude Code: `/hawk-skills-update` or `/hawk-skills-update --local`
+- Claude Code / Antigravity: `/hawk-skills-update` or `/hawk-skills-update --local`
 - Codex: `$hawk-skills-update` or `$hawk-skills-update --local`
 
 The full workflow is in [SKILL.md](../../skills/hawk-skills-update/SKILL.md).

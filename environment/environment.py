@@ -2,14 +2,15 @@
 """Install the owner's agent environment (the hawk-skills environment/ folder) into the home folder, or check it.
 Python 3.9 or later, standard library only.
 
-  apply    (default) write the rule files and hook copies home, merge Claude settings, set the git hooks path and
-           core.autocrlf input
+  apply    (default) write the rule files and hook copies home, merge Claude and Antigravity hook settings, set the git
+           hooks path and core.autocrlf input
   check    report the state of every item and scan environment/ for private data; change nothing
 
 Every home file this script manages is a plain copy, never a link:
-  ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md   environment/rules.md + environment/<agent>/rules.md + this computer's own
-                                            ~/.hawk-environment/local/<agent>.md (paths, installed tools; never in git)
-  ~/.claude/hooks/hawk/*                    copies of environment/claude/hooks/*
+  ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md,  environment/rules.md + environment/<agent>/rules.md + this computer's own
+  ~/.gemini/config/AGENTS.md                ~/.hawk-environment/local/<agent>.md (paths, installed tools; never in git)
+  ~/.claude/hooks/hawk/*                    copies of environment/hooks/*
+  ~/.gemini/config/hooks/hawk/*             copies of environment/hooks/*
   ~/.githooks/*                             copies of environment/git-hooks/*
 
 A file is `ok` (same as the source), `missing`, `outdated` (this script wrote it and nobody changed it since) or `CHANGED`
@@ -42,14 +43,17 @@ LOCAL = HOME / ".hawk-environment" / "local"
 RULES = (
     ("claude", ".claude/CLAUDE.md"),
     ("codex", ".codex/AGENTS.md"),
+    ("antigravity", ".gemini/config/AGENTS.md"),
 )
 # Folders copied file by file: environment source -> home folder. Only the copied files belong to this script; other
 # files in those folders (the user's own hooks) are left alone.
 COPIES = (
-    ("claude/hooks", ".claude/hooks/hawk"),
+    ("hooks", ".claude/hooks/hawk"),
+    ("hooks", ".gemini/config/hooks/hawk"),
     ("git-hooks", ".githooks"),
 )
 HOOK_SCRIPT = ".claude/hooks/hawk/no_ai_in_pr.py"
+AGY_HOOK_SCRIPT = ".gemini/config/hooks/hawk/no_ai_in_pr.py"
 HOOKS_PATH = "core.hooksPath"
 AUTOCRLF = "core.autocrlf"
 GIT_SETTINGS = (HOOKS_PATH, AUTOCRLF)
@@ -203,6 +207,37 @@ def privacy_scan():
     return found
 
 
+def hook_command(rel_script, runner):
+    script = (HOME / rel_script).as_posix()
+    return f'"{Path(sys.executable).as_posix()}" -I -c "{runner}" "{script}"'
+
+
+def merge_json_settings(rel, update, dry, stamp, ok_line, dry_line, set_line):
+    """Load ~/<rel> as a JSON object, apply update(want) in place, and check or write it with a backup."""
+    path = HOME / rel
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
+        if not isinstance(data, dict):
+            raise TypeError
+        want = json.loads(json.dumps(data))
+        update(want)
+    except (ValueError, AttributeError, TypeError):
+        return f"SETTINGS   ~/{rel} is not valid JSON or has an unexpected shape; left unchanged", True
+    if want == data:
+        return ok_line, False
+    if dry:
+        return dry_line, False
+    saved = ""
+    if path.is_file():
+        dest = BACKUPS / stamp / path.relative_to(HOME)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, dest)
+        saved = f" (old file backed up to ~/{dest.relative_to(HOME).as_posix()})"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(want, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return set_line + saved, False
+
+
 def merge_settings(dry, stamp):
     """Make sure ~/.claude/settings.json has the no-AI-attribution keys and the PR hook; keep everything else.
 
@@ -210,10 +245,10 @@ def merge_settings(dry, stamp):
     user's other hooks stay, even in the same matcher entry. The registered command runs the
     script only when it exists, because a missing script would exit 2, which Claude Code treats as "block" for every
     shell command. The old file is copied to the backups before it is rewritten."""
-    path = HOME / ".claude" / "settings.json"
-    try:
-        data = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
-        want = json.loads(json.dumps(data))
+    runner = "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')"
+    command = hook_command(HOOK_SCRIPT, runner)
+
+    def update(want):
         want["includeCoAuthoredBy"] = False
         want["attribution"] = {"commit": "", "pr": ""}
         hooks = want.setdefault("hooks", {})
@@ -225,25 +260,39 @@ def merge_settings(dry, stamp):
             others = [h for h in entry["hooks"] if Path(HOOK_SCRIPT).name not in str(h.get("command", ""))]
             if others:
                 kept.append({**entry, "hooks": others})
-    except (ValueError, AttributeError, TypeError):
-        return "SETTINGS   ~/.claude/settings.json is not valid JSON or has an unexpected shape; left unchanged", True
-    script = (HOME / HOOK_SCRIPT).as_posix()
-    runner = "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')"
-    command = f'"{Path(sys.executable).as_posix()}" -I -c "{runner}" "{script}"'
-    hooks["PreToolUse"] = kept + [{"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": command}]}]
-    if want == data:
-        return "settings.json already has the attribution keys and the PR hook", False
-    if dry:
-        return "settings.json needs the attribution keys or the PR hook (apply sets them)", False
-    saved = ""
-    if path.is_file():
-        dest = BACKUPS / stamp / path.relative_to(HOME)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(path, dest)
-        saved = f" (old file backed up to ~/{dest.relative_to(HOME).as_posix()})"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(want, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    return "settings.json: attribution keys and PR hook set" + saved, False
+        hooks["PreToolUse"] = kept + [{"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": command}]}]
+
+    return merge_json_settings(
+        ".claude/settings.json",
+        update,
+        dry,
+        stamp,
+        ok_line="settings.json already has the attribution keys and the PR hook",
+        dry_line="settings.json needs the attribution keys or the PR hook (apply sets them)",
+        set_line="settings.json: attribution keys and PR hook set",
+    )
+
+
+def merge_antigravity_hooks(dry, stamp):
+    """Make sure ~/.gemini/config/hooks.json has the PR hook; keep every other named hook untouched."""
+    runner = ("import json,os,runpy,sys; p=sys.argv[1]; "
+              "runpy.run_path(p, run_name='__main__') if os.path.isfile(p) else print(json.dumps({'decision':'allow'}))")
+    command = hook_command(AGY_HOOK_SCRIPT, runner)
+
+    def update(want):
+        want["hawk-no-ai-in-pr"] = {
+            "PreToolUse": [{"matcher": "run_command", "hooks": [{"type": "command", "command": command}]}]
+        }
+
+    return merge_json_settings(
+        ".gemini/config/hooks.json",
+        update,
+        dry,
+        stamp,
+        ok_line="hooks.json already has the PR hook",
+        dry_line="hooks.json needs the PR hook (apply sets it)",
+        set_line="hooks.json: PR hook set",
+    )
 
 
 def git_setting(name, want, same, dry, replace, state):
@@ -285,10 +334,11 @@ def main():
     # The wanted files first, so an unreadable rules file stops the run before anything is written; then the settings,
     # because the hook command they register is safe even while its script is not copied yet.
     all_files = wanted()
-    settings_line, problems = merge_settings(dry, stamp)
+    settings_line, settings_problem = merge_settings(dry, stamp)
+    agy_hooks_line, agy_hooks_problem = merge_antigravity_hooks(dry, stamp)
     link_lines, link_problems, blocked = guard_links(dry, chosen, stamp)
-    lines = [settings_line] + link_lines
-    problems += link_problems
+    lines = [settings_line, agy_hooks_line] + link_lines
+    problems = int(settings_problem) + int(agy_hooks_problem) + link_problems
     known = {f"~/{rel}" for _, rel in COPIES} | set(GIT_SETTINGS)
 
     files = {rel: want for rel, want in all_files.items() if not any(rel.startswith(b + "/") for b in blocked)}

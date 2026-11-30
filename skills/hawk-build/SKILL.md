@@ -46,7 +46,7 @@ method, when to split, where errors are handled and what comments are allowed.
 
 Start both paths by reading applicable root and directory-local `AGENTS.md`,
 `AGENTS.override.md`, `CLAUDE.md`, and their referenced docs rules. Read `CODEX.md`
-only if present; never create or require it. Before delegation,
+and `GEMINI.md` only if present; never create or require them. Before delegation,
 pass the rules governing each owned path explicitly. The coordinator alone
 maintains shared instruction files and records.
 

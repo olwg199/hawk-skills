@@ -24,7 +24,7 @@ If that line is empty or shows a literal placeholder (for example in Codex), use
 
 1. Before editing, read applicable root and directory-local `AGENTS.md`,
    `AGENTS.override.md`, `CLAUDE.md`, and referenced docs instructions. Read
-   `CODEX.md` only if present; its absence is not a valid repair item. Use the review
+   `CODEX.md` and `GEMINI.md` only if present; their absence is not a valid repair item. Use the review
    findings supplied in the request, recent conversation, or pasted report. If none are available, ask the user to provide them; do not run a new review unless explicitly asked.
 2. Include reported findings and **Nice-to-have simplification leads** by default. Test suggestions are advisory and outside this skill's scope.
 3. Treat user comments as instructions to prioritize, skip, or clarify listed items. Do not treat them as unrelated new work.
@@ -46,8 +46,8 @@ Work one active review item at a time:
   preserve essential rules directly in `AGENTS.md`, shared through `CLAUDE.md`'s
   actual import, and detailed area guidance in linked docs. Do not demote critical
   rules or migrate records as a routine repair; report an incomplete migration
-  with an explicit action unless the user requested that migration. `CODEX.md` remains optional;
-  do not create it to fix a finding that merely reports its absence. The coordinator owns shared
+  with an explicit action unless the user requested that migration. `CODEX.md` and `GEMINI.md` remain optional;
+  do not create them to fix a finding that merely reports their absence. The coordinator owns shared
   docs and instructions, and delegates their applicable rules with each assignment.
 - Preserve established logging, cleanup, state restoration, and user-facing error behavior.
 - Split a large file only along the responsibilities the finding exposes; no unrelated large-file cleanup.
@@ -56,7 +56,7 @@ Work one active review item at a time:
 
 ## Delegation
 
-This skill is shared by Claude Code and Codex; do not assume a host-specific agent API or model name.
+This skill is shared by Claude Code, Codex and Antigravity; do not assume a host-specific agent API or model name.
 
 1. Unless the user requests single-agent work or disables sub-agents, discover and use sub-agents when the active review items can be separated safely.
 2. Group active review items into at most three non-overlapping path or subsystem scopes. Delegate only independent groups.

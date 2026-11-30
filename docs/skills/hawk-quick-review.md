@@ -19,7 +19,7 @@ Reviews your uncommitted local changes before a commit, with reviewer perspectiv
 
 ## Invoke
 
-- Claude Code: `/hawk-quick-review`; Codex: `$hawk-quick-review`
+- Claude Code / Antigravity: `/hawk-quick-review`; Codex: `$hawk-quick-review`
 - Focus: `/hawk-quick-review Make sure data consistency is not compromised`
 - Staged only: `/hawk-quick-review staged`
 - Some paths only: `/hawk-quick-review only src/api check error handling`

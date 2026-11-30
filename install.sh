@@ -39,7 +39,6 @@ skill_name_from_target() {
 
 remove_stale_skill_links() {
     local link_dir="$1"
-    local label="$2"
     local link target skill_name
 
     [ -d "$link_dir" ] || return
@@ -80,7 +79,7 @@ remove_claude_command_mirrors() {
     local commands_dir="$1"
     local link target skill_name command_path
 
-    remove_stale_skill_links "$commands_dir" "Claude command"
+    remove_stale_skill_links "$commands_dir"
 
     [ -d "$commands_dir" ] || return
 
@@ -142,16 +141,28 @@ normalize_origin_remote() {
     esac
 }
 
+set_directory_link() {
+    local path="$1"
+    local target="$2"
+
+    if [ -e "$path" ] && [ ! -L "$path" ]; then
+        echo "Refusing to replace non-link directory: $path" >&2
+        exit 1
+    fi
+
+    ln -snf "$target" "$path"
+}
+
 install_claude_code() {
     echo "Installing for Claude Code..."
     mkdir -p ~/.claude/commands ~/.claude/skills
-    remove_stale_skill_links "$HOME/.claude/skills" "Claude skill"
+    remove_stale_skill_links "$HOME/.claude/skills"
     remove_legacy_copied_commands "$HOME/.claude/commands"
 
     if $NO_CLAUDE_COMMANDS; then
         remove_claude_command_mirrors "$HOME/.claude/commands"
     else
-        remove_stale_skill_links "$HOME/.claude/commands" "Claude command"
+        remove_stale_skill_links "$HOME/.claude/commands"
     fi
 
     installed_commands=()
@@ -163,7 +174,7 @@ install_claude_code() {
             ln -sf "$skill_dir/SKILL.md" ~/.claude/commands/"$skill_name.md"
             ok "command: /$skill_name"
         fi
-        ln -snf "$skill_dir" ~/.claude/skills/"$skill_name"
+        set_directory_link "$HOME/.claude/skills/$skill_name" "$skill_dir"
         ok "skill:   /$skill_name (agent + slash command)"
     done
 
@@ -174,45 +185,52 @@ install_claude_code() {
     fi
 }
 
-install_codex() {
-    echo "Installing for Codex CLI..."
-    mkdir -p ~/.codex/skills
-    remove_stale_skill_links "$HOME/.codex/skills" "Codex skill"
+install_skill_links() {
+    local agent_name="$1"
+    local target_skills_dir="$2"
+    local skill_dir skill_name
+
+    echo "Installing for $agent_name..."
+    mkdir -p "$target_skills_dir"
+    remove_stale_skill_links "$target_skills_dir"
 
     for skill_dir in "$SKILLS_DIR"/*/; do
         [ -f "$skill_dir/SKILL.md" ] || continue
         skill_name=$(basename "$skill_dir")
-        ln -snf "$skill_dir" ~/.codex/skills/"$skill_name"
+        set_directory_link "$target_skills_dir/$skill_name" "$skill_dir"
         ok "skill: /$skill_name"
     done
 }
 
+has_claude_code() {
+    [ -d "$HOME/.claude" ] || [ -f "$HOME/.claude.json" ] || command -v claude >/dev/null 2>&1
+}
+
+has_codex() {
+    [ -d "$HOME/.codex" ] || [ -d "/Applications/Codex.app" ] || [ -d "$HOME/Applications/Codex.app" ] || command -v codex >/dev/null 2>&1
+}
+
+has_antigravity() {
+    [ -d "$HOME/.gemini" ] || [ -d "/Applications/Antigravity.app" ] || [ -d "$HOME/Applications/Antigravity.app" ] || command -v agy >/dev/null 2>&1 || command -v antigravity >/dev/null 2>&1
+}
+
 usage() {
-    echo "Usage: $0 [--claude | --codex | --all] [--no-claude-commands | --claude-commands]"
+    echo "Usage: $0 [--all] [--no-claude-commands | --claude-commands]"
     echo ""
-    echo "  --claude              Install for Claude Code"
-    echo "  --codex               Install for Codex CLI"
-    echo "  --all                 Install for all CLIs (default)"
+    echo "  (default)             Detect installed agents (Claude Code, Codex, Antigravity) and install into each"
+    echo "  --all                 Install into all agent directories even if an agent is not detected yet"
     echo "  --no-claude-commands  Remove and skip legacy Claude command mirrors (default)"
     echo "  --claude-commands     Install legacy Claude command mirrors for older Claude Code versions"
 }
 
-INSTALL_CLAUDE=false
-INSTALL_CODEX=false
+INSTALL_ALL=false
 NO_CLAUDE_COMMANDS=true
 CLAUDE_COMMANDS=false
 EXPLICIT_NO_CLAUDE_COMMANDS=false
 
-if [ $# -eq 0 ]; then
-    INSTALL_CLAUDE=true
-    INSTALL_CODEX=true
-fi
-
 for arg in "$@"; do
     case $arg in
-        --claude)     INSTALL_CLAUDE=true ;;
-        --codex)      INSTALL_CODEX=true ;;
-        --all)        INSTALL_CLAUDE=true; INSTALL_CODEX=true ;;
+        --all)         INSTALL_ALL=true ;;
         --no-claude-commands) NO_CLAUDE_COMMANDS=true; EXPLICIT_NO_CLAUDE_COMMANDS=true ;;
         --claude-commands)    CLAUDE_COMMANDS=true; NO_CLAUDE_COMMANDS=false ;;
         --help|-h)    usage; exit 0 ;;
@@ -225,10 +243,30 @@ if $EXPLICIT_NO_CLAUDE_COMMANDS && $CLAUDE_COMMANDS; then
     exit 1
 fi
 
+INSTALL_CLAUDE=false
+INSTALL_CODEX=false
+INSTALL_ANTIGRAVITY=false
+
+if $INSTALL_ALL; then
+    INSTALL_CLAUDE=true
+    INSTALL_CODEX=true
+    INSTALL_ANTIGRAVITY=true
+else
+    has_claude_code && INSTALL_CLAUDE=true
+    has_codex       && INSTALL_CODEX=true
+    has_antigravity && INSTALL_ANTIGRAVITY=true
+fi
+
+if ! $INSTALL_CLAUDE && ! $INSTALL_CODEX && ! $INSTALL_ANTIGRAVITY; then
+    echo "No supported agents detected (Claude Code, Codex, Antigravity). Run with --all to install anyway."
+    exit 1
+fi
+
 save_repo_path
 normalize_origin_remote
-$INSTALL_CLAUDE && install_claude_code
-$INSTALL_CODEX  && install_codex
+if $INSTALL_CLAUDE; then install_claude_code; else echo "Skipping Claude Code (not detected)."; fi
+if $INSTALL_CODEX; then install_skill_links "Codex CLI" "$HOME/.codex/skills"; else echo "Skipping Codex CLI (not detected)."; fi
+if $INSTALL_ANTIGRAVITY; then install_skill_links "Antigravity" "$HOME/.gemini/config/skills"; else echo "Skipping Antigravity (not detected)."; fi
 
 echo ""
-echo "Done. Restart your CLI to pick up new skills."
+echo "Done. Restart your agent session to pick up new skills."

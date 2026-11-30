@@ -2,10 +2,10 @@
 name: hawk-project-rules-review
 description: >-
   Review one project's agent rules and agent config against the user's global rules: AGENTS.md, CLAUDE.md, CODEX.md,
-  CLAUDE.local.md, nested rule files, everything they import or reference, and the project's Claude, Codex and MCP
-  settings. Finds rules that repeat or contradict the global ones, stale references, layout problems and settings that
-  undo global protections, then fixes the project files only after the user picks Apply. Use only when the user
-  explicitly invokes or names `hawk-project-rules-review`, including `$hawk-project-rules-review` and
+  GEMINI.md, CLAUDE.local.md, nested rule files, everything they import or reference, and the project's Claude, Codex,
+  Antigravity and MCP settings. Finds rules that repeat or contradict the global ones, stale references, layout problems
+  and settings that undo global protections, then fixes the project files only after the user picks Apply. Use only when
+  the user explicitly invokes or names `hawk-project-rules-review`, including `$hawk-project-rules-review` and
   `/hawk-project-rules-review`. Do not use for the global or per-computer rules (that is hawk-environment-setup), for
   migrating project knowledge (that is hawk-knowledge-transfer) or for reviewing code.
 ---
@@ -26,9 +26,11 @@ project files the plan lists, never the global files, and never commit.
 
 Read what applies to every project on this computer, whichever exist:
 
-- Global rules: `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`, including any files they import.
+- Global rules: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/config/AGENTS.md` and
+  `~/.gemini/config/GEMINI.md`, including any files they import.
 - Global agent config: `~/.claude/settings.json` (permissions, hooks, `attribution`, `includeCoAuthoredBy`), the
-  user-scope `mcpServers` in `~/.claude.json`, and `~/.codex/config.toml` (MCP servers, approval and sandbox settings).
+  user-scope `mcpServers` in `~/.claude.json`, `~/.codex/config.toml` (MCP servers, approval and sandbox settings),
+  `~/.gemini/config/hooks.json` and `~/.gemini/config/mcp_config.json`.
 
 Never print secrets from these files (tokens, keys, `env` values); refer to them by name.
 
@@ -36,26 +38,30 @@ Never print secrets from these files (tokens, keys, `env` values); refer to them
 
 From the git root, list each file you read:
 
-- **Rule files:** `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `CLAUDE.local.md`, and every nested `AGENTS.md` or `CLAUDE.md`
-  that `git ls-files` lists (plus untracked ones that `git status --short` shows).
+- **Rule files:** `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, `CLAUDE.local.md`, `.agents/rules/*.md`, and every
+  nested `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` that `git ls-files` lists (plus untracked ones that `git status --short`
+  shows).
 - **What they reference:** every `@` import, followed to the end; every linked file under `docs/` or elsewhere in the
   project; and every path, command, script, skill or tool the rules name. List them one by one (a line can name several)
   and check each: it exists and still matches the code (for example, a named `npm run <script>` is in `package.json`, a
   named script is in the `scripts/` folder, and a documented folder layout matches the tree).
-- **Agent config:** `.claude/settings.json`, `.claude/settings.local.json`, `.codex/config.toml` and `.mcp.json`.
+- **Agent config:** `.claude/settings.json`, `.claude/settings.local.json`, `.codex/config.toml`, `.mcp.json`,
+  `.agents/hooks.json` and `.agents/mcp_config.json`.
 
-Do not review project skills, commands or agents (`.claude/skills`, `.claude/commands`, `.claude/agents`,
-`.agents/skills`), git settings, or rule files of other tools (`.cursor/rules`, `.github/copilot-instructions.md`); name
-them in the report as not reviewed when they exist.
+Do not review project skills, commands, plugins or agents (`.claude/skills`, `.claude/commands`, `.claude/agents`,
+`.agents/skills`, `.agents/plugins`, `.agents/agents`), git settings, or rule files of other tools (`.cursor/rules`,
+`.github/copilot-instructions.md`); name them in the report as not reviewed when they exist.
 
 ## 3. Judge
 
 Put every project rule and setting into one category of [rules comparison](references/rules-comparison.md). Also check:
 
-- **Layout:** `CLAUDE.md` imports `@AGENTS.md` and holds only lines that Claude alone needs; no rule lives only in
-  `CLAUDE.md` or `CODEX.md`; rules that always apply are in `AGENTS.md`, and `docs/` files are linked from it with when to
-  read them. A layout gap is Belongs elsewhere or Stale. A correct rule that both agents need but that lives only in
-  `CLAUDE.md` is Belongs elsewhere (move it to `AGENTS.md`), never Keep.
+- **Layout:** `CLAUDE.md` imports `@AGENTS.md` and holds only lines that Claude alone needs; `GEMINI.md` and
+  `.agents/rules/*.md` (when present) hold only lines Antigravity alone needs; no rule shared across agents lives only
+  in `CLAUDE.md`, `CODEX.md`, `GEMINI.md` or `.agents/rules/*.md`; each `AGENTS.md` stays under 24 KB so Antigravity
+  loads it without truncation; rules that always apply are in `AGENTS.md`, and `docs/` files are linked from it with
+  when to read them. A layout gap is Belongs elsewhere or Stale. A correct rule that all agents need but that lives only
+  in `CLAUDE.md`, `GEMINI.md` or `.agents/rules/*.md` is Belongs elsewhere (move it to `AGENTS.md`), never Keep.
 - **Agent config:**
   - `attribution` or `includeCoAuthoredBy` that adds an AI to commits or pull requests when the global rules forbid it
     (Contradiction).
