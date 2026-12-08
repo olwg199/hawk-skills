@@ -41,7 +41,7 @@ duplication, and reimplemented nearby helpers or components. Propose a concrete
 simpler alternative, explain which complexity it removes, and show how required
 behavior and contracts are preserved. State any remaining equivalence question.
 
-Judge clarity, methods, splitting and comments by the [clear-code rules](code-clarity.md); a lead
+Judge clarity, methods, splitting, tests and comments by the [clear-code rules](code-clarity.md); a lead
 that only makes code shorter is not a simplification. Inspect only the affected area, directly referenced utilities, colocated
 components, or adjacent files; do not search the whole repository for reuse.
 Avoid rare-condition hardening that adds disproportionate complexity.
@@ -139,6 +139,12 @@ Apply the gate as follows:
   behavior, report a concise review limitation; otherwise omit pre-existing or
   unrelated failures. Do not call a test stale or broken without evidence, and
   never recommend rewriting or deleting a test merely to make review pass.
+- A new or modified test in the eligible diff that pins internal implementation
+  details (private helpers, call order, internal mocks) instead of observable
+  behavior, or asserts tautologies that would pass even if the feature broke,
+  is a valid finding (or simplification lead when low-risk): state what breaks
+  on refactoring or what regression it misses, and propose the behavior-level
+  assertion.
 
 Never report as a finding, beyond the gate above:
 

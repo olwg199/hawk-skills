@@ -119,6 +119,10 @@ the work is done, never whether to ask.
       (what it does, inputs with units, what it returns, when it fails); comments a tool reads (lint, type, pragma,
       license), which are code; a one-line `TODO:` where a skill or the user asks for it. Existing comments stay unless
       your change makes them wrong.
+    - **Tests:** test observable behavior (inputs → outputs, state changes, visible effects, error boundaries), never
+      internal implementation details (private helpers, call order, exact internal phrasing, or mock call counts when a
+      real outcome can be asserted). Mock only external boundaries (network, DB, clock, filesystem, third-party APIs). A
+      good test survives an internal refactor that preserves behavior and fails when the feature breaks.
     <!-- End of packaged section. -->
 
 ## Reports and questions

@@ -51,8 +51,12 @@ Work one active review item at a time:
   docs and instructions, and delegates their applicable rules with each assignment.
 - Preserve established logging, cleanup, state restoration, and user-facing error behavior.
 - Split a large file only along the responsibilities the finding exposes; no unrelated large-file cleanup.
-- Never create, generate, modify, rewrite, or delete tests or test-owned artifacts in this skill. A review's test suggestion is not a repair item; test implementation is separate work.
-- If an existing test fails, diagnose whether the production behavior is wrong and fix an in-scope production regression when supported. Otherwise leave the test unchanged and report the test, the failure in one line, and that the test was left unchanged.
+- Do not create new tests or implement a review's test suggestions; test implementation is separate work. Never weaken assertions, delete checks, or adjust expectations just to make a failing test pass.
+- You may update an existing test automatically only when: (a) a supplied finding (`F#`/`S#`) directly targets that test file, or (b) fixing a supplied finding intentionally changed the required behavior/contract (or fixed a bug the test pinned) and you can state the exact `F#`/`S#` that requires the new expectation.
+- When an existing test fails, classify the cause before acting:
+  1. **Production regression** — the fix broke the intended contract; repair in-scope production code.
+  2. **Stale contract test** — a supplied `F#`/`S#` changed the required behavior that the test asserted; update the test expectation to match that contract and cite the `F#`/`S#` in the report.
+  3. **Implementation-coupled or ambiguous test** — the observable behavior is right, but the test pins internal details (mocks, call order, private helpers, exact internal phrasing), or it is unclear whether the test should be rewritten or removed; do not silently leave it broken or guess—propose the concrete test fix and ask the user in Combined verification.
 
 ## Delegation
 
@@ -60,7 +64,7 @@ This skill is shared by Claude Code, Codex and Antigravity; do not assume a host
 
 1. Unless the user requests single-agent work or disables sub-agents, discover and use sub-agents when the active review items can be separated safely.
 2. Group active review items into at most three non-overlapping path or subsystem scopes. Delegate only independent groups.
-3. Give every implementation agent its review-item IDs, owned paths, relevant local context, constraints to preserve, and these rules: edit only owned paths; do not run tests, typechecks, linters, builds, commits, or checks; never mutate tests or test-owned artifacts; do not edit shared planning/output files; return control before expanding edit scope.
+3. Give every implementation agent its review-item IDs, owned paths, relevant local context, constraints to preserve, and these rules: edit only owned paths (touching a test file only when it is in its owned paths for a finding); do not run tests, typechecks, linters, builds, commits, or checks; never weaken assertions or add new tests; do not edit shared planning/output files; return control before expanding edit scope.
 4. Allow parallel writers only when each agent has exclusive paths. Otherwise, use agents for focused investigation and have the coordinator apply the edits sequentially.
 5. Integrate delegated changes before starting verification. Resolve conflicts and preserve all accepted finding fixes.
 6. If sub-agents are unavailable or the review items are coupled, complete the same item-local workflow sequentially. Mention an unavailable-tooling fallback only when it caused the sequential mode.
@@ -71,8 +75,8 @@ Run verification only after all accepted fixes are integrated.
 
 1. Read applicable repository instructions and identify existing targeted tests, typechecks, linters, or build commands for the combined changed areas.
 2. Run the smallest relevant existing checks once for the whole batch. Do not run a full suite unless repository instructions require it or the user asks.
-3. If a check fails because of this batch, diagnose and correct in-scope production code first, then rerun the affected check. Never mutate a test artifact. Do not validate individual delegated patches in isolation.
-4. If a failing test remains, report the command, the test, the failure in one line, and that the test was left unchanged. Do not create a follow-up decision protocol inside this skill.
+3. If a check fails because of this batch, apply the test-failure classification and update rules in `Scope and decisions` (never weaken assertions to force a pass), then rerun the affected check after any edit. Do not validate individual delegated patches in isolation.
+4. If a failing test remains (implementation-coupled, ambiguous contract, or another test that cannot be updated automatically), do not simply refuse and stop. Present the failing test, the diagnosis, and your concrete proposed fix (exactly how you would rewrite, update, or remove it), then ask the user in the question shape of [report and question format](references/report-format.md#questions) whether to apply that fix or leave the test unchanged. If the user confirms, apply the approved test fix and rerun the affected check before writing the final report; if the user declines, leave the test unchanged and report it as `test unchanged`.
 5. If a check is unavailable, fails for an apparent pre-existing reason, or cannot cover a finding, report that limitation plainly.
 6. Inspect the final diff only to confirm that it contains the intended fixes and no accidental out-of-scope edits; do not perform another code review.
 
@@ -99,7 +103,7 @@ options appear as statements under the blocked item:
 
 Verification:
 
-- `command` — passed / failed / unavailable, one line each by the check rule in [report and question format](references/report-format.md). For a remaining failing test, name the test, the failure in one line, and `test unchanged`.
+- `command` — passed / failed / unavailable, one line each by the check rule in [report and question format](references/report-format.md). For an updated test, note `test updated for F#`/`S#` (or `test updated with user approval`); for a remaining failing test the user chose not to change, name the test, the failure in one line, and `test unchanged`.
 
 Docs: `path/to/doc.md` — `W2` done, the export question moved to the decision log.  *(or `nothing to update`)*
 

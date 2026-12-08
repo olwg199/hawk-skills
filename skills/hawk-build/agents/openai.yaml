@@ -1,4 +1,4 @@
 interface:
   display_name: "Hawk Build"
-  short_description: "Build without unrequested test changes"
-  default_prompt: "Use $hawk-build to research, plan, and build this task without changing test artifacts unless I directly requested that test change."
+  short_description: "Plan and build a feature, fix, or refactor"
+  default_prompt: "Use $hawk-build to plan and build this task."
