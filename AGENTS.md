@@ -9,8 +9,8 @@
 - `environment/` is the owner's personal agent environment (global Claude, Codex and Antigravity rules, commit and PR hooks), applied only by `hawk-environment-setup` through `environment/environment.py`; the skills installers and `hawk-skills-update` never apply it. Rules all agents share live once in `environment/rules.md`; `environment/claude/rules.md`, `environment/codex/rules.md` and `environment/antigravity/rules.md` hold only what one agent alone needs, and never add credentials, session files, user names, home or drive paths: machine-specific rules belong in `~/.hawk-environment/local/`, and `environment/install.ps1 -Mode check` must show no `PRIVATE` line before a commit.
 - `CODEX.md` and `GEMINI.md` are optional. Their absence never blocks work or review.
 - New skill working records belong under `docs/generated/<skill>/`; human documentation belongs under `docs/`. Migrate existing records only when requested, using native file-copy commands and checking copy integrity before targeted structural edits. Preserve recorded knowledge with the same meaning and level of detail.
-- Only invoke `hawk-knowledge-transfer` when the user explicitly requests that skill. Ordinary documentation requests do not authorize it or record migration.
-- When reviewing local changes, always include Knowledge and Codex/Claude compatibility; concrete scoped defects block readiness. Only the coordinator edits shared documentation and instructions.
+- Migrate legacy `.codex/` / `.build/` records only when the user explicitly requests migration (through `hawk-docs` migration mode); ordinary documentation requests never authorize record migration.
+- When reviewing local changes, always include Knowledge and agent compatibility; concrete scoped defects block readiness. Only the coordinator edits shared documentation and instructions.
 
 For skill authoring or README changes, read [authoring conventions](docs/project-rules.md).
 For documentation or agent setup changes, read the [shared layout](docs/agent-instruction-layout.md)

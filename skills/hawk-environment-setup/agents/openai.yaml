@@ -2,3 +2,5 @@ interface:
   display_name: "Hawk Environment Setup"
   short_description: "Sync the personal agent environment"
   default_prompt: "Use $hawk-environment-setup to check and update this computer's agent environment."
+policy:
+  allow_implicit_invocation: false

@@ -41,7 +41,7 @@ Work one active review item at a time:
 - Before editing, identify any active review item that needs a breaking API or data-contract change, migration, permission change, or unresolved product-behavior choice. If one exists, present the affected item and concrete options in the question shape of [report and question format](references/report-format.md), then wait for direction before editing any files. Keep the batch atomic.
 - Fix the demonstrated outcome with the clearest safe root-cause patch, not necessarily the reviewer's suggested mechanism or the fewest files or lines. Do not add unrelated refactors, cleanups, or behavior changes.
 - Shape every repair by the [clear-code rules](references/code-clarity.md): methods, splitting, error handling and comments. When several real failures require the same outcome, repair them at the project's existing error boundary.
-- Supplied knowledge or Codex/Claude compatibility findings are repair items.
+- Supplied knowledge or agent compatibility findings are repair items.
   Fix their documented inconsistency, links, or imports within supplied scope;
   preserve essential rules directly in `AGENTS.md`, shared through `CLAUDE.md`'s
   actual import, and detailed area guidance in linked docs. Do not demote critical

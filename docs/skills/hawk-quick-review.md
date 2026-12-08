@@ -14,7 +14,7 @@ Reviews your uncommitted local changes before a commit, with reviewer perspectiv
   middle tier or stronger, never above the chat's own model.
 - The main agent checks each candidate against the source and reports only evidence-backed findings (`F1`), up to three
   each of simplification leads (`S1`) and test ideas (`T1`), plus a suggested commit message.
-- Every run checks knowledge and Codex/Claude compatibility, including that docs were closed after the work.
+- Every run checks knowledge and agent compatibility, including that docs were closed after the work.
 - Read-only: fixes go to [hawk-fix-review-findings](hawk-fix-review-findings.md).
 
 ## Invoke

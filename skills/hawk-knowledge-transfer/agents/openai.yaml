@@ -1,6 +1,0 @@
-interface:
-  display_name: "Hawk Knowledge Transfer"
-  short_description: "Organize shared project docs and rules"
-  default_prompt: "Use $hawk-knowledge-transfer to organize project docs and agent rules."
-policy:
-  allow_implicit_invocation: false

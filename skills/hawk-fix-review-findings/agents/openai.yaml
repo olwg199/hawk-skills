@@ -2,3 +2,5 @@ interface:
   display_name: "Hawk Fix Review Findings"
   short_description: "Fix supplied review findings"
   default_prompt: "Use $hawk-fix-review-findings to fix the supplied review findings."
+policy:
+  allow_implicit_invocation: false

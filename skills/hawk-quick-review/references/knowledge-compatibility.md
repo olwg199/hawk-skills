@@ -1,4 +1,4 @@
-# Mandatory knowledge and Codex/Claude compatibility review
+# Mandatory knowledge and agent compatibility review
 
 Run this bounded, read-only pass on every invocation, even with no code diff.
 It is an explicit exception to changed-lines-only review for applicable project
@@ -9,7 +9,7 @@ gate, but the current main agent validates claims and decides the final status.
 Mandatory means the pass always runs, not that every project document is in scope.
 
 Read the shared [instructions and migration specification](agent-instruction-layout.md)
-on every pass. Knowledge Transfer uses the same packaged source. Support Codex,
+on every pass. `hawk-docs` migration mode uses the same packaged source. Support Codex,
 Claude and Antigravity as the Hawk project standard, even if one is used today.
 `CODEX.md` and `GEMINI.md` are optional; their absence is never a finding or limitation.
 
@@ -64,7 +64,7 @@ secrets, and caches. Generated knowledge does not override project instructions.
   `.codex/mobile-ui-builder.md`, and `.build/` history when no usable canonical
   counterpart exists. If active affected records still need migration, make it
   a blocking finding and name source/destination paths. Give an explicit action,
-  for example `$hawk-knowledge-transfer Migrate the affected Hawk records to
+  for example `$hawk-docs Migrate the affected Hawk records to
   docs/generated using native copies, verify them, and repair structural links`.
   Do not invoke that skill or migrate during review.
 - Apply the shared full-copy/knowledge-preservation rule to reviewed migrations.
@@ -103,7 +103,7 @@ pass may keep pre-existing setup/knowledge issues only when they govern or
 document the reviewed work. Each such finding must identify that connection;
 unrelated existing documentation/setup defects remain excluded.
 
-Always report Knowledge and Codex/Claude compatibility as `passed`, `blocked`,
+Always report Knowledge and agent compatibility as `passed`, `blocked`,
 or `not verified` in one line, naming finding IDs or the open question. Known defects mean
 `blocked`; a material unresolved evidence gap within the selected scope means
 `not verified`. Both prevent readiness. Unrelated docs intentionally left unread
@@ -112,4 +112,4 @@ complete applicable static pass with no defects can be `passed`;
 do not imply runtime host execution. For an empty eligible change set, report
 `Nothing to review.` for code plus this section/findings, without a commit message.
 Review never repairs files: give exact actions for a user-requested migration,
-Knowledge Transfer, or remediation. This is a readiness gate, not a Git hook.
+`hawk-docs`, or remediation. This is a readiness gate, not a Git hook.

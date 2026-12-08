@@ -14,20 +14,20 @@
 - Durable Hawk Build research: `docs/generated/hawk-build/project.md`
 - Human documentation and shared agent setup: `docs/README.md` and `docs/working-with-agents.md`
 - Instruction routes: essential project-wide rules are in root `AGENTS.md`, imported by `CLAUDE.md`; detailed area guidance is linked under `docs/`; `CODEX.md` and `GEMINI.md` are optional and their absence never blocks review
-- Shared layout: `docs/agent-instruction-layout.md`, packaged for Build, Knowledge Transfer, Mobile UI Builder and Quick Review by `scripts/sync-agent-instructions.py`
+- Shared layout: `docs/agent-instruction-layout.md`, packaged for Build, Docs, Mobile UI Builder and Quick Review by `scripts/sync-agent-instructions.py`
 - Shared report format: `docs/report-format.md`, packaged by the same script into every skill folder with a `SKILL.md`; skill output templates set the sections, that file sets how they are written
 - Tests: `python -m unittest discover -s tests` covers the skill installer, `doc-tool.py`, packaged sections and personal environment.
 
 ## Reference features
 
 - `skills/hawk-mobile-ui-builder/SKILL.md` — demonstrates concise project-local memory in `docs/generated/hawk-mobile-ui-builder/project.md`.
-- `skills/hawk-knowledge-transfer/SKILL.md` — explicitly invoked docs/instruction maintenance and requested native-copy record migration.
+- `skills/hawk-docs/SKILL.md` — project documentation writing/cleanup plus explicit-only instruction layout and native-copy record migration (`references/migration.md`).
 - `skills/hawk-quick-review/references/knowledge-compatibility.md` — defines the mandatory blocking knowledge/setup pass, including empty code diffs.
 - `skills/hawk-build/SKILL.md` — demonstrates the durable research, planning, implementation, and finalization lifecycle.
 
 ## Verification
 
-- Run the active Skill Creator validator for portable skill metadata; check Knowledge Transfer’s supported Claude invocation field and Codex policy separately.
+- `python3 -m unittest discover -s tests` — runs installer, `doc-tool.py`, environment, and skill linter (`tests/test_skills.py`) checks.
 - `git diff --check` — detect whitespace errors in repository changes.
 - `python3 scripts/sync-agent-instructions.py --check` — verify shared-reference packaging when layout or packaged references change.
 

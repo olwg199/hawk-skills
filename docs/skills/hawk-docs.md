@@ -6,8 +6,9 @@ lives in one place and is correct the first time.
 ## When to use
 
 - Whenever a project doc is written or changed, also in plain words ("update the plan").
-- Not for skill working records under `docs/generated/`, code comments, record migration
-  ([hawk-knowledge-transfer](hawk-knowledge-transfer.md)) or rule reviews
+- Explicit requests to organize shared agent instructions (`AGENTS.md`, `CLAUDE.md`, `docs/working-with-agents.md`) or
+  migrate legacy `.codex/` / `.build/` records.
+- Not for routine edits to skill working records under `docs/generated/`, code comments, or rule reviews
   ([hawk-project-rules-review](hawk-project-rules-review.md)).
 
 ## How it works
@@ -17,6 +18,7 @@ lives in one place and is correct the first time.
 - Closes docs after work: finished work items become `done`, answered questions move to the decision log.
 - A fresh agent reads a new doc and answers its reader's questions; gaps are fixed.
 - Clean-up of existing docs only when you ask, with a plan per area and nothing changed until you pick Apply.
+- Instruction layout and legacy record migration run only when explicitly requested (copy-and-verify before editing).
 - `doc-tool.py` checks IDs and links, finds repeated text, moves docs while fixing links, and lists open questions
   (`open`) and doc lines touched by changed files (`touched`).
 

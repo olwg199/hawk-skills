@@ -2,17 +2,16 @@
 name: hawk-docs
 description: >-
   Write and update project documentation so it is correct the first time:
-  plans, decision logs and registers, area guides, READMEs, rule docs and
-  findings docs. Finds the doc that owns the topic, checks every promised
+  plans, decision logs and registers, area guides, READMEs, rule docs, findings
+  docs, and (when explicitly requested) shared agent instructions or legacy
+  record migration. Finds the doc that owns the topic, checks every promised
   behavior and cited ID against the code and register, logs decisions in the
   same turn, keeps docs grouped by topic, and self-checks before reporting. Use
   whenever you write or change a project doc, including plain requests such as
   "update the plan", "write the doc for X" or "clean up the docs", even when the
-  skill is not named. Also supports `$hawk-docs`
-  and `/hawk-docs`. Do not use for skill working records under
-  docs/generated/ (a build record or build plan is hawk-build's), code or code
-  comments, migrating knowledge records
-  (hawk-knowledge-transfer), or reviewing project rules
+  skill is not named. Also supports `$hawk-docs` and `/hawk-docs`. Do not use
+  for routine skill working records under docs/generated/ (a build record or
+  build plan is hawk-build's), code or code comments, or reviewing project rules
   (hawk-project-rules-review).
 ---
 
@@ -29,11 +28,12 @@ user's message. Together with recent chat context, it names the doc or topic and
 
 ## Scope
 
-- **Covers:** project plans, decision logs, area guides, READMEs, rule docs and findings docs.
-- **Does not cover:** skill working records under `docs/generated/<skill>/`, which only their own skill edits (build
-  records, build plans and the build index belong to `hawk-build`; only their link targets are repaired when a doc they
-  point to moves); code and code comments; migrating knowledge records (an explicit
-  `hawk-knowledge-transfer` request); reviewing project rules (`hawk-project-rules-review`).
+- **Covers:** project plans, decision logs, area guides, READMEs, rule docs, findings docs, and—only when explicitly
+  requested—organizing shared agent instructions or migrating legacy `.codex/` / `.build/` records.
+- **Does not cover:** routine edits to skill working records under `docs/generated/<skill>/`, which only their own skill
+  edits (build records, build plans and the build index belong to `hawk-build`; only their link targets are repaired
+  when a doc they point to moves); code and code comments; reviewing project rules against global rules
+  (`hawk-project-rules-review`).
 - **Rule files** (`AGENTS.md`, `CLAUDE.md`, instruction docs, agent memory) change only when the user asks for it
   directly, and the wording is shown first ([rule files](references/doc-writing.md#rule-files)).
 
@@ -77,6 +77,12 @@ Only when the user asks to clean up or organize docs (for a named area, or the w
    by hand, and run `check` on the same docs.
 
 Outside this mode, existing docs and logs are never reorganized.
+
+## Instruction layout and record migration
+
+Only when the user explicitly requests organizing shared agent instructions (`AGENTS.md`, `CLAUDE.md`,
+`docs/working-with-agents.md`) or migrating legacy `.codex/` / `.build/` records into `docs/generated/<skill>/`, read
+and follow [instruction layout and migration](references/migration.md). Ordinary doc requests never trigger migration.
 
 ## Doc tool
 

@@ -5,18 +5,20 @@
 - [Project rules](project-rules.md): detailed skill-authoring and README conventions;
   essential project-wide rules stay in `AGENTS.md`.
 - [Instruction layout](agent-instruction-layout.md): the shared specification
-  used by Build, Knowledge Transfer, Mobile UI Builder and Quick Review.
+  used by Build, Docs, Mobile UI Builder and Quick Review.
 - [Report and question format](report-format.md): how every Hawk skill writes
   reports, findings and questions.
+- [Shared review core](review-core.md): lenses, defect criteria and priority rules
+  shared by Quick Review and Project Review.
 - [Rules comparison](rules-comparison.md): how Environment Setup and Project
   Rules Review compare local or project rules with the global ones.
-- [Doc-writing rules](doc-writing.md): how Build, Docs, Fix Review Findings, Knowledge
-  Transfer, Mobile UI Builder and Quick Review write and update project documentation.
+- [Doc-writing rules](doc-writing.md): how Build, Docs, Fix Review Findings,
+  Mobile UI Builder and Quick Review write and update project documentation.
 - [Clear-code rules](code-clarity.md): how Build, Fix Review Findings, Mobile UI
   Builder, Project Review and Quick Review write, simplify and review code.
 
 - [Working with Codex, Claude Code and Antigravity](working-with-agents.md): shared
-  instructions, skill installation, knowledge transfer, and review readiness.
+  instructions, skill installation, record migration, and review readiness.
 - [Skill working records](generated/README.md): project knowledge and build
   history maintained by the skills, with their existing record formats.
 - [Installation](../README.md#install): commands for macOS/Linux and Windows.

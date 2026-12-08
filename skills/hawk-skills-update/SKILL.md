@@ -101,16 +101,18 @@ powershell -ExecutionPolicy Bypass -File "<repo_path>\install.ps1"
    - Stop.
 
 9. If **new commits exist**:
-   - Before pulling, collect changed skill paths when possible:
+   - Before pulling, collect changed paths when possible:
      ```bash
-     git -C <repo_path> diff --name-only HEAD..origin/main -- skills
+     git -C <repo_path> diff --name-only HEAD..origin/main -- skills environment
      ```
-     Infer skill names from paths under `skills/<skill-name>/...`.
+     Infer skill names from paths under `skills/<skill-name>/...`, and note whether any path under `environment/` changed.
    - Pull:
      ```bash
      git -C <repo_path> pull --ff-only origin main
      ```
    - [Run the installer](#run-the-installer) to refresh installed skill links.
+   - If `environment/` appeared in the pre-pull diff and `~/.hawk-environment-state.json` exists, add a one-line note in
+     the report that `environment/` updated and can be synced with `hawk-environment-setup`.
 
 10. If fetch or pull fails:
    - If the error mentions authentication or SSH keys on an SSH URL, make the HTTPS offer from step 3; change nothing

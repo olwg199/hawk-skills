@@ -8,7 +8,7 @@ read conditions in `AGENTS.md`. The [shared specification](agent-instruction-lay
 governs this layout and record migration. `CODEX.md` and `GEMINI.md` are optional
 and are not required here.
 
-## Knowledge and Codex/Claude compatibility
+## Knowledge and agent compatibility
 
 - **Startup rules:** important permissions, deployment boundaries, and critical
   conventions stay directly in `AGENTS.md` (kept under 24 KB). Do not replace them
@@ -22,9 +22,8 @@ and are not required here.
   `docs/generated/<skill>/`. Existing legacy records remain discoverable and
   active until a requested migration. Do not create competing copies by accident.
 - **Skill usage:** source lives under `skills/hawk-*/`. Use this repository's
-  installer on each machine (it detects installed agents automatically). Knowledge
-  Transfer is explicit-only: invoke `$hawk-knowledge-transfer` in Codex or
-  `/hawk-knowledge-transfer` in Claude and Antigravity.
+  installer on each machine (it detects installed agents automatically). Legacy
+  record migration runs only when explicitly requested via `hawk-docs`.
 - **Handoff:** keep working status, unresolved issues, and next actions in their
   owning project plan or task record, accessible from the repository. When a
   project plan owns build steps, the record links to it instead of repeating
@@ -52,15 +51,15 @@ required by these skills.
 
 ## Documentation and migration
 
-Explicitly invoke Knowledge Transfer for an area or the whole project. It makes
-requested docs changes directly and shows new rule-file wording before changing it,
-then reports changed paths, outcomes, and unresolved gaps so you can inspect the Git diff.
+Use `hawk-docs` for ordinary documentation, and explicitly request instruction layout or record migration when needed.
+It makes requested docs changes directly and shows new rule-file wording before changing it, then reports changed paths,
+outcomes, and unresolved gaps so you can inspect the Git diff.
 
 Record migration requires an explicit request, for example:
 
 ```text
-Codex: $hawk-knowledge-transfer Migrate the Hawk records to docs/generated using native copies, verify them, and repair structural links.
-Claude Code / Antigravity: /hawk-knowledge-transfer Migrate the Hawk records to docs/generated using native copies, verify them, and repair structural links.
+Codex: $hawk-docs Migrate the Hawk records to docs/generated using native copies, verify them, and repair structural links.
+Claude Code / Antigravity: /hawk-docs Migrate the Hawk records to docs/generated using native copies, verify them, and repair structural links.
 ```
 
 Migration copies complete files with native commands and verifies equality before
@@ -71,11 +70,10 @@ for destination mapping, conflicts, source retirement, and command examples.
 
 ## Maintaining these skills
 
-Edit `docs/agent-instruction-layout.md`, `docs/report-format.md`, `docs/rules-comparison.md`, `docs/doc-writing.md` or
+Edit `docs/agent-instruction-layout.md`, `docs/report-format.md`, `docs/review-core.md`, `docs/rules-comparison.md`, `docs/doc-writing.md` or
 `docs/code-clarity.md` once, then run `python3 scripts/sync-agent-instructions.py --write` to package them into the skills that use them
-(the layout into Build, Knowledge Transfer, Mobile UI Builder and Quick Review, the report format into every skill, the rules comparison into
-Environment Setup and Project Rules Review, the doc-writing rules into Build, Docs, Fix Review Findings, Knowledge
-Transfer, Mobile UI Builder and Quick Review, the clear-code rules into Build, Fix Review Findings, Mobile UI Builder, Project Review and Quick Review, and
+(the layout into Build, Docs, Mobile UI Builder and Quick Review, the report format into every skill, the review core into Project Review and Quick Review, the rules comparison into
+Environment Setup and Project Rules Review, the doc-writing rules into Build, Docs, Fix Review Findings, Mobile UI Builder and Quick Review, the clear-code rules into Build, Fix Review Findings, Mobile UI Builder, Project Review and Quick Review, and
 some sections between marker lines into the global rules in `environment/rules.md`: the "Core rules" sections of doc-writing and
 clear-code rules, and the "Length" section of the report format).
 Run `python3 scripts/sync-agent-instructions.py --check` to detect drift.

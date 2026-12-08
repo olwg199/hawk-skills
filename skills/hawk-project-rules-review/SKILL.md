@@ -7,7 +7,7 @@ description: >-
   and settings that undo global protections, then fixes the project files only after the user picks Apply. Use only when
   the user explicitly invokes or names `hawk-project-rules-review`, including `$hawk-project-rules-review` and
   `/hawk-project-rules-review`. Do not use for the global or per-computer rules (that is hawk-environment-setup), for
-  migrating project knowledge (that is hawk-knowledge-transfer) or for reviewing code.
+  writing or migrating project docs (that is hawk-docs) or for reviewing code.
 ---
 
 # Hawk Project Rules Review

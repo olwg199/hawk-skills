@@ -1,6 +1,6 @@
 # Shared instructions and knowledge layout
 
-Build, Knowledge Transfer, Mobile UI Builder and Quick Review use this one maintained specification. It is
+Build, Docs, Mobile UI Builder and Quick Review use this one maintained specification. It is
 packaged inside each skill so none depends on another being installed.
 
 ## Startup instructions
@@ -28,7 +28,7 @@ packaged inside each skill so none depends on another being installed.
   truncation. Do not use Claude imports as Codex or Antigravity instructions.
 
 Use Codex, Claude and Antigravity as the project standard, even if only one is used
-currently. Keep the working-with-agents page's Knowledge and Codex/Claude
+currently. Keep the working-with-agents page's Knowledge and agent
 compatibility section current from project evidence. Do not require a preview
 approval step for clearly requested documentation work: make the changes and
 report their paths, outcomes, and unresolved gaps for Git review. Rule files
@@ -46,7 +46,7 @@ Skills that keep working records (Build, Mobile UI Builder) follow these rules u
 - Resolve each active record once: the canonical one under `docs/generated/<skill>/` when present, otherwise its legacy
   counterpart (see the destinations below). Keep reading and updating that path; never create a competing record and
   never move or copy a legacy record on your own. Inspect conflicting counterparts rather than replacing either.
-- Report the affected legacy paths and recommend an explicit Knowledge Transfer migration. Migrate only when the user
+- Report the affected legacy paths and recommend an explicit `hawk-docs` migration. Migrate only when the user
   asks, as [record migration](#record-migration) says.
 - At completion, keep essential project-wide rules in `AGENTS.md` as [startup instructions](#startup-instructions)
   says, and update area docs only when the task established reusable facts. A routine task needs no instruction
@@ -129,7 +129,7 @@ routing index. Do not impose a line-count gate or invent new project rules.
 
 Flag an incomplete migration when affected active knowledge or history still
 uses a legacy location and has no usable canonical counterpart. Give the exact
-source/destination paths and an explicit Knowledge Transfer migration command.
+source/destination paths and an explicit `hawk-docs` migration command.
 A missing destination folder alone, an old path in historical text, or a retained
 original after a completed copy is not a migration defect. Review reports and
 blocks on the gap; it never migrates files itself.
@@ -144,7 +144,7 @@ document the reviewed work; identify that connection in each finding. Unrelated
 docs left unread are outside scope, not an incomplete check or readiness blocker.
 
 Accepted defects are ordinary blocking findings. Always report Knowledge and
-Codex/Claude compatibility as `passed`, `blocked`, or `not verified` in one line,
+agent compatibility as `passed`, `blocked`, or `not verified` in one line,
 naming finding IDs or the open question, never a list of inspected paths. Essential rules stranded in
 on-demand docs, broken required imports, lost knowledge, and relevant incomplete
 migration prevent readiness.

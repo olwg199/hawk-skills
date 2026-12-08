@@ -5,8 +5,8 @@ Checks one project's agent rules and agent config against your global rules.
 ## When to use
 
 - Only when you name the skill.
-- Not for the global or per-computer rules ([hawk-environment-setup](hawk-environment-setup.md)) or for migrating
-  project knowledge ([hawk-knowledge-transfer](hawk-knowledge-transfer.md)).
+- Not for the global or per-computer rules ([hawk-environment-setup](hawk-environment-setup.md)) or for writing or
+  migrating project docs ([hawk-docs](hawk-docs.md)).
 
 ## How it works
 

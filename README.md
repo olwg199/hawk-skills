@@ -10,8 +10,7 @@ In development lifecycle order; pick the one the work needs.
 |---|---|
 | [hawk-build](docs/skills/hawk-build.md) | Plans and carries out a feature, fix, refactor or investigation. |
 | [hawk-mobile-ui-builder](docs/skills/hawk-mobile-ui-builder.md) | Builds reusable mobile UI from screenshots. |
-| [hawk-docs](docs/skills/hawk-docs.md) | Writes and updates project docs so they are correct the first time. |
-| [hawk-knowledge-transfer](docs/skills/hawk-knowledge-transfer.md) | Organizes human docs and shared agent instructions. |
+| [hawk-docs](docs/skills/hawk-docs.md) | Writes, updates and organizes project docs, agent instructions and record migrations. |
 | [hawk-project-rules-review](docs/skills/hawk-project-rules-review.md) | Checks project rules and agent config against your global rules. |
 | [hawk-project-review](docs/skills/hawk-project-review.md) | Explains and assesses an existing project area. |
 | [hawk-quick-review](docs/skills/hawk-quick-review.md) | Reviews local changes before a commit. |

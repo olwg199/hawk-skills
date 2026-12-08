@@ -2,3 +2,5 @@ interface:
   display_name: "Hawk Quick Review"
   short_description: "Review local changes before commit"
   default_prompt: "Use $hawk-quick-review to review local uncommitted changes."
+policy:
+  allow_implicit_invocation: false

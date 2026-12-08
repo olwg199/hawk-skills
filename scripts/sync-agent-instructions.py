@@ -10,7 +10,7 @@ ALL_SKILLS = tuple(sorted(path.parent.name for path in (ROOT / "skills").glob("*
 PACKAGES = (
     (
         "agent-instruction-layout.md",
-        ("hawk-build", "hawk-knowledge-transfer", "hawk-mobile-ui-builder", "hawk-quick-review"),
+        ("hawk-build", "hawk-docs", "hawk-mobile-ui-builder", "hawk-quick-review"),
     ),
     (
         "code-clarity.md",
@@ -22,12 +22,12 @@ PACKAGES = (
             "hawk-build",
             "hawk-docs",
             "hawk-fix-review-findings",
-            "hawk-knowledge-transfer",
             "hawk-mobile-ui-builder",
             "hawk-quick-review",
         ),
     ),
     ("report-format.md", ALL_SKILLS),
+    ("review-core.md", ("hawk-project-review", "hawk-quick-review")),
     ("rules-comparison.md", ("hawk-environment-setup", "hawk-project-rules-review")),
 )
 # See docs/working-with-agents.md, "Maintaining these skills".

@@ -188,8 +188,8 @@ the work is done, never whether to ask.
     CRLF and mix endings in LF files). If a file you changed has mixed endings, convert it to the project's style. (2026-10-21)
 25. **One project rule file.** Project rules are edited only in `AGENTS.md` (keep each rule file under 24 KB so Antigravity
     loads it in full); `CLAUDE.md` holds `@AGENTS.md` and lines only Claude needs, and `GEMINI.md` is optional and holds
-    only lines Antigravity alone needs, the layout `hawk-knowledge-transfer` sets up. Suggest that skill for larger
-    clean-ups, and `hawk-project-rules-review` when project rules or agent config may conflict with these rules.
-    (2026-10-21, 2026-10-22)
+    only lines Antigravity alone needs, the layout `hawk-docs` (instruction layout mode) sets up. Suggest `hawk-docs`
+    for larger doc clean-ups, and `hawk-project-rules-review` when project rules or agent config may conflict with these
+    rules. (2026-10-21, 2026-10-22)
 26. **Where project rules go.** Rules that always apply stay in `AGENTS.md`; detailed rules for one area go under `docs/`, linked
     from `AGENTS.md` with when to read them; never move an always-applicable rule into `docs/`. (2026-10-21)
