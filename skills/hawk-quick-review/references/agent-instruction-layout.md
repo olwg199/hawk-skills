@@ -30,13 +30,10 @@ packaged inside each skill so none depends on another being installed.
   truncation. Do not use Claude imports as Codex or Antigravity instructions.
 
 Use Codex, Claude and Antigravity as the project standard, even if only one is used
-currently. Keep the working-with-agents page's Knowledge and agent
-compatibility section current from project evidence. Do not require a preview
-approval step for clearly requested documentation work: make the changes and
-report their paths, outcomes, and unresolved gaps for Git review. Rule files
-(`AGENTS.md`, `CLAUDE.md`, instruction docs) are the exception: show the new
-wording first and wait for the user's yes. Ask only when
-an unresolved conflict materially affects meaning or scope.
+currently, and keep the working-with-agents page's Knowledge and agent compatibility
+section current from project evidence. Clearly requested documentation work needs no
+preview, except [rule files](doc-writing.md#rule-files); ask only when an unresolved
+conflict materially affects meaning or scope.
 
 ## Legacy records in normal work
 

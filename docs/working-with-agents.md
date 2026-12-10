@@ -1,72 +1,28 @@
 # Working with Codex, Claude Code and Antigravity
 
-Use all three tools with the same essential project instructions. Keep concise,
-always-applicable rules directly in [AGENTS.md](../AGENTS.md) (under 24 KB so
-Antigravity loads it in full), shared through [CLAUDE.md](../CLAUDE.md)'s actual
-`@AGENTS.md` import. Detailed area-specific procedures live under `docs/`, with
-read conditions in `AGENTS.md`. The [shared specification](agent-instruction-layout.md)
-governs this layout and record migration. `CODEX.md` and `GEMINI.md` are optional
-and are not required here.
+All three agents use the same project instructions, laid out as the
+[shared specification](agent-instruction-layout.md) says.
 
 ## Knowledge and agent compatibility
 
-- **Startup rules:** important permissions, deployment boundaries, and critical
-  conventions stay directly in `AGENTS.md` (kept under 24 KB). Do not replace them
-  with an instruction to open a docs file later. Keep the Claude import working
-  and preserve scoped overrides and host-specific conditions; if `GEMINI.md` is
-  present, move shared rules into `AGENTS.md`.
-- **Area guidance:** read [authoring conventions](project-rules.md) for skill and
-  README changes. Link other focused procedures with explicit read conditions.
-  On-demand docs are useful context; they do not substitute for essential rules.
-- **Knowledge:** human explanations live in `docs/`; new working records use
-  `docs/generated/<skill>/`. Existing legacy records remain discoverable and
-  active until a requested migration. Do not create competing copies by accident.
-- **Skill usage:** source lives under `skills/hawk-*/`. Use this repository's
-  installer on each machine (it detects installed agents automatically). Legacy
-  record migration runs only when explicitly requested via `hawk-docs`.
-- **Handoff:** keep working status, unresolved issues, and next actions in their
-  owning project plan or task record, accessible from the repository. When a
-  project plan owns build steps, the record links to it instead of repeating
-  progress; its checkpoint holds only that link, settled contract links, and
-  the last dated verification summary. Resume in chat with “Continue the next
-  item of <record or plan path> that is not done.” Do not create separate handoff,
-  prompt, or next-chat files.
-- **Concurrent work:** give each agent exclusive paths for code; if paths
-  overlap, work one after another or ask the user. One coordinator owns shared
-  docs, records, and instruction updates.
-- **Review:** Quick Review always assesses all three agents and current knowledge.
-  Its docs checks cover changed docs, docs describing affected behavior, and
-  instructions governing the reviewed work. Follow only relevant links; unrelated
-  docs and existing gaps stay outside scope and do not block readiness. An empty
-  diff alone requires only applicable startup instructions and required imports.
-  Critical rules stranded in on-demand docs, broken required imports/links,
-  demonstrated knowledge loss, or affected incomplete migration block readiness.
-  Missing `CODEX.md` or `GEMINI.md` never blocks review. Review reports repairs and migration
-  actions without editing files or invoking migration itself.
-
-These are project conventions and static file checks. They do not claim that
-any host executed this checkout or that instructions physically enforce a
-Git operation. No online documentation audit or dated vendor verification is
-required by these skills.
+- **Startup rules:** [AGENTS.md](../AGENTS.md), imported by [CLAUDE.md](../CLAUDE.md); see
+  [startup instructions](agent-instruction-layout.md#startup-instructions).
+- **Area guidance:** [authoring conventions](project-rules.md) for skill and README changes.
+- **Knowledge:** human docs in `docs/`, skill records in `docs/generated/<skill>/`
+  ([legacy records](agent-instruction-layout.md#legacy-records-in-normal-work)).
+- **Skill usage:** source under `skills/hawk-*/`, installed with the [installer](../README.md#install).
+- **Handoff:** status and next steps live in the owning plan or record; resume with "Continue the next item of
+  <record or plan path> that is not done." No separate handoff files.
+- **Concurrent work:** each agent gets exclusive paths, or agents work one after another; one coordinator edits
+  shared docs, records and instructions.
+- **Review:** hawk-quick-review checks all three agents as the [review gate](agent-instruction-layout.md#review-gate)
+  says.
 
 ## Documentation and migration
 
-Use `hawk-docs` for ordinary documentation, and explicitly request instruction layout or record migration when needed.
-It makes requested docs changes directly and shows new rule-file wording before changing it, then reports changed paths,
-outcomes, and unresolved gaps so you can inspect the Git diff.
-
-Record migration requires an explicit request, for example:
-
-```text
-Codex: $hawk-docs Migrate the Hawk records to docs/generated using native copies, verify them, and repair structural links.
-Claude Code / Antigravity: /hawk-docs Migrate the Hawk records to docs/generated using native copies, verify them, and repair structural links.
-```
-
-Migration copies complete files with native commands and verifies equality before
-editing. Only necessary references, paths, and routing then change. Recorded
-facts, decisions, rationale, constraints, status, and history retain their meaning
-and detail. Knowledge corrections are separate work. See the shared specification
-for destination mapping, conflicts, source retirement, and command examples.
+Use `hawk-docs` for docs. Instruction layout and [record migration](agent-instruction-layout.md#record-migration) run
+only on an explicit request, for example `/hawk-docs Migrate the Hawk records to docs/generated` (`$hawk-docs` in
+Codex).
 
 ## Maintaining these skills
 
