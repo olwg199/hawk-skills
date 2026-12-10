@@ -17,6 +17,8 @@ git settings. If you use these skills yourself, ignore `environment/` or replace
 - A home file edited at home is replaced only after you agree, and the old one is backed up first.
 - Rules for one computer live outside git; the skill proposes them and offers to drop what the shared rules already
   cover.
+- Instructions for one tool are separate files, shared or for one computer, copied into every agent's own folder; the
+  global rules only list when to read each one, which keeps the always-loaded rules short.
 - `check` mode only reports, and fails when `environment/` holds anything personal, so it is never pushed.
 - Shared rules are edited in `environment/`; some sections come from `docs/`
   ([which ones](../working-with-agents.md#maintaining-these-skills)).

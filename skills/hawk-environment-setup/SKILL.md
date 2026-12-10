@@ -40,9 +40,14 @@ applies the environment, so other users of these skills are not affected unless 
      worth keeping.
    - A kept item is not replaced; plain apply still updates every other item, and `check` keeps reporting it.
    Never replace a home item without this confirmation.
-5. **Local rules for this computer.** Each home rule file is the shared rules, then the agent's rules, then this computer's
-   own rules from `~/.hawk-environment/local/claude.md`, `codex.md` and `antigravity.md` (tool paths, installed apps,
-   MCP servers). These never go into git. When `check` notes one as missing, or the user asks to refresh it:
+5. **Local rules and tool instructions for this computer.** Each home rule file is the shared rules, then the agent's
+   rules, then this computer's own rules from `~/.hawk-environment/local/claude.md`, `codex.md` and `antigravity.md`
+   (installed apps, MCP servers, rules that always apply here). Instructions needed only before using one tool (its
+   paths, devices, how to run it) go to `~/.hawk-environment/local/tools/<name>.md`, one file for all agents, and each
+   local rules file lists it under "Tools on this computer (rule 27)": when to read it, `{tools}/<name>.md`, and any
+   prohibition that must always apply. apply copies these files and `environment/tools/` into every agent's tools folder
+   and fills in `{tools}`. None of this goes into git. When `check` notes a local rules file as missing, or the user
+   asks to refresh it:
    - **Research:** look at this computer for what the rules should say: MCP servers registered in `~/.claude.json`,
      `~/.codex/config.toml` and `~/.gemini/config/mcp_config.json`, local AI tool folders and their README (ComfyUI,
      model folders), image editors (GIMP with its MCP server), and anything the other computer's rules mentioned that
@@ -52,9 +57,11 @@ applies the environment, so other users of these skills are not affected unless 
      proposed rule. Never guess a path you did not see.
    - **Write** the confirmed text to the local file.
 6. **Compare local rules with the global ones.** On every run except `check`, read the shared rules
-   (`environment/rules.md`) and the agent's rules (`environment/<agent>/rules.md`), then judge every rule in
-   `~/.hawk-environment/local/claude.md`, `codex.md` and `antigravity.md` as
-   [rules comparison](references/rules-comparison.md) describes.
+   (`environment/rules.md`, with the files in `environment/tools/` that it points to) and the agent's rules
+   (`environment/<agent>/rules.md`), then judge every rule in
+   `~/.hawk-environment/local/claude.md`, `codex.md`, `antigravity.md` and `tools/` as
+   [rules comparison](references/rules-comparison.md) describes; a long instruction for one tool inside a local rules
+   file is Belongs elsewhere (its own file in `tools/`).
    Local rules hold only what is specific to this computer, so Belongs elsewhere here means a general working rule that
    could go into the shared rules (a suggestion, never written there by this step).
    - When every rule is Keep, say so in one line and go on.
@@ -71,13 +78,15 @@ applies the environment, so other users of these skills are not affected unless 
    `-Replace` followed by exactly those items as `check` printed them (`install.ps1 -Replace ~/.claude/CLAUDE.md
    core.hooksPath`, or `install.sh apply --replace ...`); never `-Replace` alone unless the user chose to replace every
    `CHANGED` item. Note every `backed up` line and the `old file backed up` paths of `settings.json` and `hooks.json`.
-   Then run `check` again: no `missing`, `outdated`, `SETTINGS`, `UNKNOWN` or `PRIVATE` line may remain, and `CHANGED`
+   Then run `check` again: no `missing`, `outdated`, `SETTINGS`, `UNKNOWN`, `CLASH`, `MISSING` or `PRIVATE` line may remain, and `CHANGED`
    only for items the user chose to keep.
 8. **Add back what is worth keeping.** Go through every backup from step 7:
    - **Rule files:** list the rules the installed version does not already cover (skip duplicates and rules the
      repository rules contradict; name any contradiction). For each one propose where it goes: shared
      (`environment/rules.md`, or `environment/<agent>/rules.md` when only one agent needs it) or this computer only
      (`~/.hawk-environment/local/<agent>.md`; always for paths, tool folders, installed apps and anything personal).
+     An instruction needed only before using one tool goes to `environment/tools/<name>.md` (shared) or
+     `~/.hawk-environment/local/tools/<name>.md`, listed as step 5 says.
    - **Hooks:** a replaced git hook, or a hooks folder link (its target folder is left as it was): say what it did and
      offer it back (into `environment/git-hooks/` if shared).
    - **Settings:** compare the `settings.json` and `hooks.json` backups with the new files and list every value that
@@ -104,9 +113,10 @@ round. For `check` alone, run steps 1 and 3 and report.
 
 ## Rules
 
-- Every home file is a copy, never a link: rule files, `~/.claude/hooks/hawk/`, `~/.gemini/config/hooks/hawk/` and
-  `~/.githooks/`. Edit shared files in `environment/` and this computer's rules in `~/.hawk-environment/local/`, then
-  apply; an edit made in a home copy shows as `CHANGED`. Other files in `~/.claude/hooks/` and
+- Every home file is a copy, never a link: rule files, the tool folders (`~/.claude/hawk-tools/`,
+  `~/.codex/hawk-tools/`, `~/.gemini/antigravity/hawk-tools/`, where Antigravity reads without asking),
+  `~/.claude/hooks/hawk/`, `~/.gemini/config/hooks/hawk/` and `~/.githooks/`. Edit shared files in `environment/` and
+  this computer's rules and tool instructions in `~/.hawk-environment/local/`, then apply; an edit made in a home copy shows as `CHANGED`. Other files in `~/.claude/hooks/` and
   `~/.gemini/config/hooks/`, other named hooks in `~/.gemini/config/hooks.json`, and the rest of the user's settings are
   never touched.
 - **Nothing private in git.** `environment/` is published with hawk-skills: no user names, home folder paths, drive paths,

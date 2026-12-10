@@ -106,6 +106,36 @@ class EnvironmentTest(unittest.TestCase):
         self.assertNotIn("Traceback", out)
         self.assertEqual(self.path(".claude/CLAUDE.md").read_bytes(), before)
 
+    def test_tool_instructions_are_copied_to_every_agent_and_linked_from_its_rules(self):
+        tools = self.path(".hawk-environment/local/tools")
+        tools.mkdir(parents=True)
+        (tools / "my-tool.md").write_text("# My tool\n", encoding="utf-8")
+        self.path(".hawk-environment/local/codex.md").write_text("- **My tool:** `{tools}/my-tool.md`.\n",
+                                                                 encoding="utf-8")
+        code, out = self.run_env("apply")
+        self.assertEqual(code, 0, out)
+        for rules, folder in ((".claude/CLAUDE.md", ".claude/hawk-tools"), (".codex/AGENTS.md", ".codex/hawk-tools"),
+                              (".gemini/config/AGENTS.md", ".gemini/antigravity/hawk-tools")):
+            for name in ("simulators.md", "my-tool.md"):
+                self.assertTrue(self.path(f"{folder}/{name}").is_file(), f"{folder}/{name}")
+            text = self.path(rules).read_text(encoding="utf-8")
+            self.assertIn(f"`~/{folder}/simulators.md`", text)
+            self.assertNotIn("{tools}", text)
+            self.assertNotIn("Packaged from", self.path(f"{folder}/code-clarity.md").read_text(encoding="utf-8"))
+        self.assertIn("`~/.codex/hawk-tools/my-tool.md`", self.path(".codex/AGENTS.md").read_text(encoding="utf-8"))
+
+    def test_tool_name_clash_and_missing_tool_file_are_problems(self):
+        tools = self.path(".hawk-environment/local/tools")
+        tools.mkdir(parents=True)
+        (tools / "simulators.md").write_text("# Mine\n", encoding="utf-8")
+        self.path(".hawk-environment/local/claude.md").write_text("- `{tools}/gone.md`\n", encoding="utf-8")
+        code, out = self.run_env("apply")
+        self.assertEqual(code, 1, out)
+        self.assertIn("CLASH      ~/.hawk-environment/local/tools/simulators.md", out)
+        self.assertIn("MISSING    {tools}/gone.md", out)
+        self.assertEqual(self.path(".claude/hawk-tools/simulators.md").read_bytes(),
+                         (ENV / "tools" / "simulators.md").read_bytes())
+
     def test_home_edit_is_kept_until_replace_and_then_backed_up(self):
         self.run_env("apply")
         rules = self.path(".claude/CLAUDE.md")

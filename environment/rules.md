@@ -2,7 +2,8 @@
 
 > Source: hawk-skills (path in `~/.hawk-skills-repo`): `environment/rules.md` (all agents), then
 > `environment/claude/rules.md`, `environment/codex/rules.md` or `environment/antigravity/rules.md` (one agent), then
-> this computer's `~/.hawk-environment/local/` file. Edit them there and run `/hawk-environment-setup` (or
+> this computer's `~/.hawk-environment/local/` file; tool instructions (rule 27) come from `environment/tools/` and
+> `~/.hawk-environment/local/tools/`. Edit them there and run `/hawk-environment-setup` (or
 > `environment/install.ps1` / `install.sh`); an edit made only in this home copy is reported as CHANGED.
 
 How to read these rules: **Never** has no exceptions. **Ask first** lists what waits for my explicit confirmation. **Do without
@@ -86,44 +87,12 @@ the work is done, never whether to ask.
     named one by one; never run them on "all" or by a guessed pattern.
 17. **Repeatable commands, then one report.** Build work as commands that can be run again rather than one-off manual steps; do all
     the work first, then give one report with everything I need to review.
-18. **Docs: short, structured, each fact once.** (2026-10-24, 2026-11-09)
-    <!-- Packaged from docs/doc-writing.md "Core rules"; edit there and run scripts/sync-agent-instructions.py --write. -->
-    - One topic per doc, said in its first line; headings, lists and tables, not running prose.
-    - Each fact lives in one place; elsewhere link to it. Never copy text, fields, values, versions, paths or names that can
-      be read from code or tool output; name the class, file or command they come from.
-    - Write a check as what was run and its result: `unit tests pass`, `` `sync --check` fails``. No counts, durations,
-      versions or command output; quote output only to explain a failure in a report.
-    - Before adding, update the doc that already covers the topic; delete what became outdated instead of adding a
-      correction beside it.
-    - Plain words, as few as the point needs: no shorthand, and no bare IDs without a few words on what they mean.
-    - Link only where the reader must go next; no "for reference" link lists.
-    - Keep history only where it explains the current state (why it was chosen, what was tried and failed); no changelog
-      or history for its own sake.
-    - Close the docs with the work: when work or a decision is finished, update the docs it settled in the same turn.
-      Decisions live in the decision log, the one source of truth; area docs and plans cite its row IDs.
-    <!-- End of packaged section. -->
-19. **Clear code, no comments.** (2026-11-09, 2026-11-16)
-    <!-- Packaged from docs/code-clarity.md "Core rules"; edit there and run scripts/sync-agent-instructions.py --write. -->
-    - **Clear, not short:** easy to find, explain and change safely. A simplification names what gets easier (fewer jumps,
-      no duplication, fewer branches), never only "shorter".
-    - **Structure:** follow the project's architecture, naming and placement; reuse a nearby helper; share code only when
-      two or more callers use it. Split by responsibility (presentation, state, interaction, data access), never by line
-      count (about 500 lines: check cohesion).
-    - **New helper methods:** only for code used in two or more places with one meaning, or for a responsibility with logic
-      of its own (a validator, a mapping), never a single condition. A check used once stays inline, with a named local
-      variable (`isExpired = …`) if unclear. No near-identical methods.
-    - **Errors:** at the project's existing boundary; a guard, retry or fallback only where a reachable case needs another
-      outcome; never swallowed silently.
-    - **Comments:** none unless the user or the project's rules ask; write code that needs none (names that say why, a test
-      that guards odd behavior, the reason in the docs). Allowed: documentation comments (XML, docstrings, JSDoc) on request
-      (what it does, inputs with units, what it returns, when it fails); comments a tool reads (lint, type, pragma,
-      license), which are code; a one-line `TODO:` where a skill or the user asks for it. Existing comments stay unless
-      your change makes them wrong.
-    - **Tests:** test observable behavior (inputs → outputs, state changes, visible effects, error boundaries), never
-      internal implementation details (private helpers, call order, exact internal phrasing, or mock call counts when a
-      real outcome can be asserted). Mock only external boundaries (network, DB, clock, filesystem, third-party APIs). A
-      good test survives an internal refactor that preserves behavior and fails when the feature breaks.
-    <!-- End of packaged section. -->
+18. **Docs: short, structured, each fact once.** Before writing or changing a doc (a README, plan, guide, decision log or
+    rule file), read `{tools}/doc-writing.md` and follow it: one topic per doc, each fact in one place, plain words, and
+    the docs closed with the work. (2026-10-24, 2026-11-09)
+19. **Clear code, no comments.** Before writing or changing code or tests, read `{tools}/code-clarity.md` and follow it:
+    clear rather than short, the project's own structure, no comments unless asked, tests of observable behavior.
+    (2026-11-09, 2026-11-16)
 
 ## Reports and questions
 
@@ -193,3 +162,16 @@ the work is done, never whether to ask.
     rules. (2026-10-21, 2026-10-22)
 26. **Where project rules go.** Rules that always apply stay in `AGENTS.md`; detailed rules for one area go under `docs/`, linked
     from `AGENTS.md` with when to read them; never move an always-applicable rule into `docs/`. (2026-10-21)
+
+## Tools
+
+27. **Tool instructions: read before first use.** Before the first action of a kind listed here or in this computer's
+    list below, in each session, read its file and follow it; what a line itself says always applies. The files are
+    copies that hawk-environment-setup makes from `environment/tools/` in hawk-skills and this computer's
+    `~/.hawk-environment/local/tools/`; edit them there. (2026-12-10)
+    - **Simulators and emulators** (before booting or using one): `{tools}/simulators.md`. Never use or shut down one
+      you did not start.
+    - **React Native forms with a keyboard** (before writing or changing one): `{tools}/react-native-keyboards.md`.
+    - **Paid image generation** (a tool that bills money or counts against a plan limit): the cheapest model that has the
+      tool, with low reasoning; several assets on one image; regenerate only the images that failed, one at a time;
+      starting a run follows rule 6. Details for each tool are in this computer's list.

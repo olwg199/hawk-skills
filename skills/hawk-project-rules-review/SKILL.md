@@ -27,7 +27,8 @@ project files the plan lists, never the global files, and never commit.
 Read what applies to every project on this computer, whichever exist:
 
 - Global rules: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/config/AGENTS.md` and
-  `~/.gemini/config/GEMINI.md`, including any files they import.
+  `~/.gemini/config/GEMINI.md`, including any files they import and the tool files they tell the agent to read
+  (`~/.claude/hawk-tools/`, `~/.codex/hawk-tools/`, `~/.gemini/antigravity/hawk-tools/`).
 - Global agent config: `~/.claude/settings.json` (permissions, hooks, `attribution`, `includeCoAuthoredBy`), the
   user-scope `mcpServers` in `~/.claude.json`, `~/.codex/config.toml` (MCP servers, approval and sandbox settings),
   `~/.gemini/config/hooks.json` and `~/.gemini/config/mcp_config.json`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the shared skill references and the doc sections used in environment/rules.md; check for drift by default."""
+"""Package the shared skill references and the doc sections used in environment/rules.md and environment/tools/; check for drift by default."""
 
 import argparse
 from pathlib import Path
@@ -32,8 +32,8 @@ PACKAGES = (
 )
 # See docs/working-with-agents.md, "Maintaining these skills".
 SECTIONS = (
-    ("doc-writing.md", "Core rules", "environment/rules.md"),
-    ("code-clarity.md", "Core rules", "environment/rules.md"),
+    ("doc-writing.md", "Core rules", "environment/tools/doc-writing.md"),
+    ("code-clarity.md", "Core rules", "environment/tools/code-clarity.md"),
     ("report-format.md", "Length", "environment/rules.md"),
 )
 END_MARKER = "<!-- End of packaged section. -->"

@@ -12,6 +12,9 @@ Every home file this script manages is a plain copy, never a link:
   ~/.claude/hooks/hawk/*                    copies of environment/hooks/*
   ~/.gemini/config/hooks/hawk/*             copies of environment/hooks/*
   ~/.githooks/*                             copies of environment/git-hooks/*
+  ~/.claude/hawk-tools/*,                   tool instructions: copies of environment/tools/* and this computer's
+  ~/.codex/hawk-tools/*,                    ~/.hawk-environment/local/tools/*; {tools} in the rules becomes the agent's
+  ~/.gemini/antigravity/hawk-tools/*        folder (Antigravity reads ~/.gemini/antigravity/ without asking)
 
 A file is `ok` (same as the source), `missing`, `outdated` (this script wrote it and nobody changed it since) or `CHANGED`
 (edited at home, or not written by this script). A copy folder that is a link, and another git core.hooksPath or
@@ -39,12 +42,16 @@ STATE = HOME / ".hawk-environment-state.json"
 BACKUPS = HOME / ".hawk-environment-backups"
 LOCAL = HOME / ".hawk-environment" / "local"
 
-# Rule files: agent name and home target. Built from environment/rules.md, environment/<agent>/rules.md and the local file.
+# Rule files: agent name, home target and tool instructions folder. Built from environment/rules.md,
+# environment/<agent>/rules.md and the local file.
 RULES = (
-    ("claude", ".claude/CLAUDE.md"),
-    ("codex", ".codex/AGENTS.md"),
-    ("antigravity", ".gemini/config/AGENTS.md"),
+    ("claude", ".claude/CLAUDE.md", ".claude/hawk-tools"),
+    ("codex", ".codex/AGENTS.md", ".codex/hawk-tools"),
+    ("antigravity", ".gemini/config/AGENTS.md", ".gemini/antigravity/hawk-tools"),
 )
+TOOL_SOURCES = (REPO / "tools", LOCAL / "tools")
+TOOLS_MARK = "{tools}"
+TOOL_LINK = re.compile(r"\{tools\}/([\w-]+\.md)")
 # Folders copied file by file: environment source -> home folder. Only the copied files belong to this script; other
 # files in those folders (the user's own hooks) are left alone.
 COPIES = (
@@ -52,6 +59,7 @@ COPIES = (
     ("hooks", ".gemini/config/hooks/hawk"),
     ("git-hooks", ".githooks"),
 )
+COPY_FOLDERS = [dst for _, dst in COPIES] + [tools_dir for _, _, tools_dir in RULES]
 HOOK_SCRIPT = ".claude/hooks/hawk/no_ai_in_pr.py"
 AGY_HOOK_SCRIPT = ".gemini/config/hooks/hawk/no_ai_in_pr.py"
 HOOKS_PATH = "core.hooksPath"
@@ -78,25 +86,52 @@ def read_rules(path):
         raise SystemExit(f"hawk-environment: {path} is not UTF-8 text; save it as UTF-8 and run again. Nothing was changed.")
 
 
-def build(agent):
-    """The home rule file: shared rules, then this agent's rules, then this computer's rules (each only when present)."""
+def without_markers(text):
+    return "".join(line for line in text.splitlines(keepends=True) if not PACKAGED_MARKER.match(line))
+
+
+def rule_text(agent):
+    """The home rule file before {tools} is filled in: shared rules, then this agent's rules, then this computer's rules
+    (each only when present)."""
     parts = [read_rules(REPO / "rules.md")]
     for extra in (REPO / agent / "rules.md", LOCAL / f"{agent}.md"):
         if extra.is_file():
             parts.append(read_rules(extra))
     text = "\n\n".join(p.strip() for p in parts if p.strip()) + "\n"
-    text = "".join(line for line in text.splitlines(keepends=True) if not PACKAGED_MARKER.match(line))
-    return text.encode("utf-8")
+    return without_markers(text)
+
+
+def tool_files():
+    """Tool instructions by file name from the .md files in environment/tools/ and this computer's local tools (other
+    files, such as .DS_Store, are ignored), and a problem line for each local file whose name a shared one already uses
+    (the shared one is installed)."""
+    files, problems = {}, []
+    for folder in TOOL_SOURCES:
+        for path in sorted(folder.glob("*.md")):
+            if path.name in files:
+                problems.append(f"CLASH      ~/.hawk-environment/local/tools/{path.name} has the name of a file in "
+                                "environment/tools/ and is not installed; rename it")
+                continue
+            files[path.name] = without_markers(read_rules(path)).encode("utf-8")
+    return files, problems
 
 
 def wanted():
-    """Every managed home file: {path relative to home: wanted bytes}."""
-    files = {rel: build(agent) for agent, rel in RULES}
+    """Every managed home file ({path relative to home: wanted bytes}) and the problems found with tool instructions."""
+    tools, problems = tool_files()
+    files, named = {}, set()
+    for agent, rel, tools_dir in RULES:
+        text = rule_text(agent)
+        named.update(TOOL_LINK.findall(text))
+        files[rel] = text.replace(TOOLS_MARK, f"~/{tools_dir}").encode("utf-8")
+        files.update({f"{tools_dir}/{name}": data for name, data in tools.items()})
+    problems += [f"MISSING    {TOOLS_MARK}/{name} is named in the rules but is in neither environment/tools/ nor "
+                 "~/.hawk-environment/local/tools/" for name in sorted(named - set(tools))]
     for src, dst in COPIES:
         for path in sorted((REPO / src).iterdir()):
             if path.is_file():
                 files[f"{dst}/{path.name}"] = path.read_bytes()
-    return files
+    return files, problems
 
 
 def load_state():
@@ -141,7 +176,7 @@ def guard_links(dry, chosen, stamp):
     """A copy folder that is a link (to a dotfiles folder, say) is CHANGED: nothing is written through it unless --replace
     names it, which moves the link to the backups. Return (lines, problems, folders left as links)."""
     lines, problems, blocked = [], 0, set()
-    for _, rel in COPIES:
+    for rel in COPY_FOLDERS:
         path = HOME / rel
         if not is_link(path):
             continue
@@ -333,13 +368,13 @@ def main():
     stamp = time.strftime("%Y%m%d-%H%M%S")
     # The wanted files first, so an unreadable rules file stops the run before anything is written; then the settings,
     # because the hook command they register is safe even while its script is not copied yet.
-    all_files = wanted()
+    all_files, tool_problems = wanted()
     settings_line, settings_problem = merge_settings(dry, stamp)
     agy_hooks_line, agy_hooks_problem = merge_antigravity_hooks(dry, stamp)
     link_lines, link_problems, blocked = guard_links(dry, chosen, stamp)
-    lines = [settings_line, agy_hooks_line] + link_lines
-    problems = int(settings_problem) + int(agy_hooks_problem) + link_problems
-    known = {f"~/{rel}" for _, rel in COPIES} | set(GIT_SETTINGS)
+    lines = [settings_line, agy_hooks_line] + link_lines + tool_problems
+    problems = int(settings_problem) + int(agy_hooks_problem) + link_problems + len(tool_problems)
+    known = {f"~/{rel}" for rel in COPY_FOLDERS} | set(GIT_SETTINGS)
 
     files = {rel: want for rel, want in all_files.items() if not any(rel.startswith(b + "/") for b in blocked)}
     for rel, want in files.items():
@@ -393,7 +428,7 @@ def main():
     for name in sorted(listed - known):
         problems += 1
         lines.append(f"UNKNOWN    --replace {name}: no such item (use ~/<path> as printed, {HOOKS_PATH} or {AUTOCRLF})")
-    for agent, _ in RULES:
+    for agent, _, _ in RULES:
         if not (LOCAL / f"{agent}.md").is_file():
             lines.append(f"note       no local rules for {agent}: ~/.hawk-environment/local/{agent}.md is missing")
 

@@ -74,8 +74,8 @@ Edit `docs/agent-instruction-layout.md`, `docs/report-format.md`, `docs/review-c
 `docs/code-clarity.md` once, then run `python3 scripts/sync-agent-instructions.py --write` to package them into the skills that use them
 (the layout into Build, Docs, Mobile UI Builder and Quick Review, the report format into every skill, the review core into Project Review and Quick Review, the rules comparison into
 Environment Setup and Project Rules Review, the doc-writing rules into Build, Docs, Fix Review Findings, Mobile UI Builder and Quick Review, the clear-code rules into Build, Fix Review Findings, Mobile UI Builder, Project Review and Quick Review, and
-some sections between marker lines into the global rules in `environment/rules.md`: the "Core rules" sections of doc-writing and
-clear-code rules, and the "Length" section of the report format).
+some sections between marker lines into the global rules: the "Length" section of the report format into `environment/rules.md`,
+and the "Core rules" sections of doc-writing and clear-code rules into `environment/tools/`, which agents read before writing docs or code).
 Run `python3 scripts/sync-agent-instructions.py --check` to detect drift.
 Each installed skill contains its own copy and has no dependency on the other.
 
