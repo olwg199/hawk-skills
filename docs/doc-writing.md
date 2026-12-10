@@ -12,8 +12,10 @@ sets how they are written. Code and code comments are out of scope: they follow 
   be read from code or tool output; name the class, file or command they come from.
 - Write a check as what was run and its result: `unit tests pass`, `` `sync --check` fails``. No counts, durations,
   versions or command output; quote output only to explain a failure in a report.
-- Before adding, update the doc that already covers the topic; delete what became outdated instead of adding a
-  correction beside it.
+- **Replace, never append:** fix wrong text by rewriting or deleting it in place (a decision log only gets new
+  rows); never add a correction, note or example beside it. A doc grows only by a new fact its reader needs. A copy
+  of a fact owned elsewhere (a format, a list, a rule, a template line) is never updated: replace it with a link to its
+  owner or delete it.
 - Plain words, as few as the point needs: no shorthand, and no bare IDs without a few words on what they mean.
 - Link only where the reader must go next; no "for reference" link lists.
 - Keep history only where it explains the current state (why it was chosen, what was tried and failed); no changelog
@@ -36,7 +38,7 @@ sets how they are written. Code and code comments are out of scope: they follow 
 
 - **Log decisions in the same turn.** A decision the user makes in chat goes into the project's decision log in the
   same turn it is written into a plan, following [decision logs](#decision-logs). The plan's Decided entry then cites
-  the row ID with the question it answers, never the answer, so a changed decision leaves no stale copy.
+  the row ID with the question it answers, never the answer, so the answer lives only in the log.
 - **One status owner.** Work status lives only where the project keeps it (for example a plan's Status column, or a
   skill's record when no project plan owns it). Never repeat it elsewhere, never write Git state (commits, branches,
   "not committed") into docs, and never create handoff, prompt or next-chat files.
@@ -51,9 +53,11 @@ Before the report on finished work or a decision:
    read.
 2. In each place the work settled: work item → `done` (a plan with all items done closes as
    [done plans](#done-plans) says); answered open question → a row in the decision log, the plan's Decided cites its
-   ID, the question is deleted; wrong fact → fixed in place, never struck through or marked outdated. Rule files are
+   ID, the question is deleted; wrong fact → fixed as the [core rules](#core-rules) say. Rule files are
    not edited: a wrong place in them goes into the report as a suggestion ([rule files](#rule-files)).
-3. Report one line: `Docs: <docs updated and what changed>`, or `Docs: nothing to update`.
+3. Compare each changed doc's size (`git diff --numstat <revision>`, the same base as step 1, `HEAD` while
+   uncommitted; a new doc counts as all added): a doc that grew must show a new fact for it; otherwise shorten it.
+4. Report one line: `Docs: <docs updated, what changed, +added/−removed lines>`, or `Docs: nothing to update`.
 
 Open questions go under an Open questions or Open decisions heading, and statuses use the [plan shape](#plan-shape)
 words, so `open` finds them.
@@ -84,15 +88,15 @@ Each kind of fact has one owner, so a change is made in one place:
 
 - A project's own convention (one log, an ADR folder, a Decisions section) wins. Without one, decisions go into one
   log per area, `docs/decisions/<area>.md`, listed in the docs index.
-- Use the log's own columns; a new log uses ID, question, decision, why, confirmed (who, date), history. IDs follow the
+- Use the log's own columns; a new log uses ID, question, decision, why, confirmed (who, date), replaces. IDs follow the
   log's scheme; a new log uses an area prefix and a number (`REVIEW-1`). New rows go at the end.
-- An ID names the question, not the answer. A new question gets a new row and ID.
-- **Changed decision:** edit the row in place and keep its ID, so no citation changes. Write one line in history only
-  when it stops someone from repeating a mistake ("all rolls was tried: reviewers saw rolls they did not choose");
-  otherwise leave it empty. Git keeps the rest.
-- **Obsolete decision** (the question no longer exists): delete the row, then search the whole repository for its ID
-  (for example `git grep`) and in the same turn remove or rewrite every citation. Skill records under `docs/generated/`
-  keep the old ID as history.
+- An ID names one decision on one question; a re-decided question gets a new ID that replaces the old one.
+- **Rows never change.** A written row is never edited or deleted. A changed decision, or one that no longer applies,
+  is a new row with a new ID whose Replaces column names the old ID; the old row stays as it is. Citations in plans
+  and area docs move to the new ID in the same turn.
+- **Clean-up only:** replaced rows are removed only in hawk-docs clean-up mode, when re-decided layers make the log hard
+  to read; their citations are repointed or removed in the same turn (`doc-tool.py drop`), and skill records under
+  `docs/generated/` keep the old ID.
 
 ## Done plans
 
@@ -141,4 +145,5 @@ question is deleted.
 ## Self-check before reporting
 
 Re-read every changed section, not only the edited lines, and check each claim against the code and the register. Fix
-what is wrong in the sections being changed; list problems found elsewhere as suggestions.
+what is wrong in the sections being changed and what breaks the [core rules](#core-rules) anywhere in a doc being
+changed, except skill records, rule files and written decision-log rows; list problems in other docs as suggestions.

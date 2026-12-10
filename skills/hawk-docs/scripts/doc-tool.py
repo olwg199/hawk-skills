@@ -702,7 +702,7 @@ def main():
     dupes.add_argument("docs", nargs="+")
     dupes.add_argument("--min-words", type=int, default=8)
 
-    drop = commands.add_parser("drop", help="delete an obsolete decision and its plain citations")
+    drop = commands.add_parser("drop", help="clean-up only: delete a replaced decision and its plain citations (Replaces cells are rewritten by hand)")
     drop.add_argument("id")
     drop.add_argument("--register", action="append", required=True, help="decision log file or folder (repeatable)")
     drop.add_argument("--pattern", required=True, help="regular expression for one decision ID")

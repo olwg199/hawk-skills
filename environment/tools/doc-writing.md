@@ -6,8 +6,10 @@
   be read from code or tool output; name the class, file or command they come from.
 - Write a check as what was run and its result: `unit tests pass`, `` `sync --check` fails``. No counts, durations,
   versions or command output; quote output only to explain a failure in a report.
-- Before adding, update the doc that already covers the topic; delete what became outdated instead of adding a
-  correction beside it.
+- **Replace, never append:** fix wrong text by rewriting or deleting it in place (a decision log only gets new
+  rows); never add a correction, note or example beside it. A doc grows only by a new fact its reader needs. A copy
+  of a fact owned elsewhere (a format, a list, a rule, a template line) is never updated: replace it with a link to its
+  owner or delete it.
 - Plain words, as few as the point needs: no shorthand, and no bare IDs without a few words on what they mean.
 - Link only where the reader must go next; no "for reference" link lists.
 - Keep history only where it explains the current state (why it was chosen, what was tried and failed); no changelog

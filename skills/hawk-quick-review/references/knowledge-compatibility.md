@@ -55,6 +55,9 @@ secrets, and caches. Generated knowledge does not override project instructions.
 - Check applicable current docs/knowledge against changed behavior, contracts,
   command definitions, or placement. Require a demonstrated contradiction or a
   documented missing update; routine edits need not change every knowledge file.
+- Doc text the diff adds that breaks the [core rules](doc-writing.md#core-rules) is a P3 finding whose fix deletes,
+  merges or rewrites in place. Every doc fix the review proposes follows "Replace, never append" in the
+  [core rules](doc-writing.md#core-rules).
 - Run `doc-tool.py open` and `touched` as [after work](doc-writing.md#after-work)
   says, on the docs that describe the work; they list places to read, not
   findings. A work item the change finished that is not `done`, an open
@@ -93,7 +96,7 @@ agent resolves them or reports a material limitation before deciding readiness.
 A normal task missing a known essential instruction, a documented command that
 no longer exists, a broken required import/link, demonstrated lost knowledge, or affected
 unmigrated active records is concrete evidence. Dates, wording preferences,
-harmless duplication, and missing tests are not blockers. Historical old paths
+duplication the change did not add, and missing tests are not blockers. Historical old paths
 and decisions remain provenance; inspect live routes and current knowledge.
 
 Keep accepted defects as ordinary prioritized `F1` findings with precise repair

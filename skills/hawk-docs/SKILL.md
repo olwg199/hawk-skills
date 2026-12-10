@@ -50,18 +50,20 @@ Follow [doc-writing rules](references/doc-writing.md) in this order:
 2. Check every promised behavior against the code, including the empty, missing, refused and error cases.
 3. Open each decision, row or section before citing it.
 4. Put each fact where [where facts live](references/doc-writing.md#where-facts-live) says, and link to it elsewhere.
-5. Log decisions in the same turn; edit a changed decision in place and delete an obsolete one
-   ([decision logs](references/doc-writing.md#decision-logs)).
+5. Log decisions in the same turn; a changed decision is a new row that replaces the old one, and `touched --name
+   <old ID>` finds the citations to move ([decision logs](references/doc-writing.md#decision-logs)).
 6. Delete a project plan once all its work is done and its acceptance checks pass
    ([done plans](references/doc-writing.md#done-plans)). If a record or index under `docs/generated/` links to it
    (`git grep` the plan's file name there), leave it to that skill and report the plan as done.
-7. Self-check every changed section, and run `doc-tool.py check` on the changed docs when they cite decisions or link
-   to other docs. When the docs record finished work or a decision, also run `open` and `touched` as
-   [after work](references/doc-writing.md#after-work) says and close what they settled.
+7. Read every doc you change as a whole and fix what [self-check](references/doc-writing.md#self-check-before-reporting)
+   says; run `dupes` and `check` on it and the docs it links to. When the docs record finished work or a
+   decision, also run `open` and `touched` as [after work](references/doc-writing.md#after-work) says and close what
+   they settled.
 8. **Reader test** for a new doc or a rewritten section that others will act on (skip small edits): give a fresh agent
    with no chat context only the doc and two to four questions its reader must answer from it (what to do, what is
-   decided, what is still open). Fix what it answers wrongly or cannot answer, from the doc's text, not from the
-   agent's guesses. Without agents in the host, skip it and say so in the report.
+   decided, what is still open). Fix what it answers wrongly or cannot answer by rewriting the unclear text and adding
+   only a missing fact, from the doc's text, not from the agent's guesses. Without agents in the host, skip it and say
+   so in the report.
 9. Report as [report and question format](references/report-format.md) describes.
 
 ## Clean-up mode
@@ -72,9 +74,10 @@ Only when the user asks to clean up or organize docs (for a named area, or the w
    them.
 2. Propose a plan in the [plan shape](references/doc-writing.md#plan-shape), one work item per area so each can be
    accepted on its own: repeated text replaced by links, big or mixed docs split into `docs/<area>/` folders, one large
-   log split into per-area logs, obsolete decisions and done plans deleted.
+   log split into per-area logs, replaced decisions removed where the log has too many layers, done plans deleted, and
+   everything the [core rules](references/doc-writing.md#core-rules) forbid fixed.
 3. Change nothing until the user picks "Apply". Then use `move`, `extract` and `drop` with `--apply`, finish the text
-   by hand, and run `check` on the same docs.
+   by hand, run `check` on the same docs, and report the `+added/−removed` lines of each doc.
 
 Outside this mode, existing docs and logs are never reorganized.
 

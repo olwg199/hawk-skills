@@ -45,6 +45,8 @@ Judge clarity, methods, splitting, tests and comments by the [clear-code rules](
 that only makes code shorter is not a simplification. Inspect only the affected area, directly referenced utilities, colocated
 components, or adjacent files; do not search the whole repository for reuse.
 Avoid rare-condition hardening that adds disproportionate complexity.
+In docs, a simplification is shorter text with the same facts: merged repeats, a link instead of a copy, a sentence
+instead of a paragraph.
 
 Keep simplification candidates separate from defects. A confident, worthwhile
 simplification can remain optional when behavior is correct; optional

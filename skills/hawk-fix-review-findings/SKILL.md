@@ -42,7 +42,8 @@ Work one active review item at a time:
 - Fix the demonstrated outcome with the clearest safe root-cause patch, not necessarily the reviewer's suggested mechanism or the fewest files or lines. Do not add unrelated refactors, cleanups, or behavior changes.
 - Shape every repair by the [clear-code rules](references/code-clarity.md): methods, splitting, error handling and comments. When several real failures require the same outcome, repair them at the project's existing error boundary.
 - Supplied knowledge or agent compatibility findings are repair items.
-  Fix their documented inconsistency, links, or imports within supplied scope;
+  Fix their documented inconsistency, links, or imports within supplied scope as "Replace, never append" in the
+  [doc rules](references/doc-writing.md#core-rules) says;
   preserve essential rules directly in `AGENTS.md`, shared through `CLAUDE.md`'s
   actual import, and detailed area guidance in linked docs. Do not demote critical
   rules or migrate records as a routine repair; report an incomplete migration
@@ -105,7 +106,7 @@ Verification:
 
 - `command` — passed / failed / unavailable, one line each by the check rule in [report and question format](references/report-format.md). For an updated test, note `test updated for F#`/`S#` (or `test updated with user approval`); for a remaining failing test the user chose not to change, name the test, the failure in one line, and `test unchanged`.
 
-Docs: `path/to/doc.md` — `W2` done, the export question moved to the decision log.  *(or `nothing to update`)*
+Docs: <line per [after work](references/doc-writing.md#after-work)>
 
 Generated with hawk-fix-review-findings
 

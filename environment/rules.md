@@ -88,8 +88,8 @@ the work is done, never whether to ask.
 17. **Repeatable commands, then one report.** Build work as commands that can be run again rather than one-off manual steps; do all
     the work first, then give one report with everything I need to review.
 18. **Docs: short, structured, each fact once.** Before writing or changing a doc (a README, plan, guide, decision log or
-    rule file), read `{tools}/doc-writing.md` and follow it: one topic per doc, each fact in one place, plain words, and
-    the docs closed with the work. (2026-10-24, 2026-11-09)
+    rule file), read `{tools}/doc-writing.md` and follow it: one topic per doc, each fact in one place, edits that
+    replace rather than append, plain words, and the docs closed with the work. (2026-10-24, 2026-11-09)
 19. **Clear code, no comments.** Before writing or changing code or tests, read `{tools}/code-clarity.md` and follow it:
     clear rather than short, the project's own structure, no comments unless asked, tests of observable behavior.
     (2026-11-09, 2026-11-16)

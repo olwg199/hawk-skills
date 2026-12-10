@@ -87,7 +87,7 @@ Visual copy: pass/fail/not verified
 UI states: <exercised states; others not exercised>
 Logic: not implemented; TODOs added/not needed
 Project memory: updated/not updated
-Docs: <docs updated and what changed, or nothing to update>
+Docs: <line per [after work](references/doc-writing.md#after-work)>
 
 Changed UI:
 - `<file>`: `<what changed>`
