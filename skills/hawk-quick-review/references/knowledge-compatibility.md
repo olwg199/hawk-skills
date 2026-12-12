@@ -3,9 +3,8 @@
 Run this bounded, read-only pass on every invocation, even with no code diff.
 It is an explicit exception to changed-lines-only review for applicable project
 instructions, knowledge, and documentation. It is not a repository-wide inventory.
-The coordinator owns it independently of code specialist selection. It may
-delegate bounded evidence gathering using the skill's lower candidate reporting
-gate, but the current main agent validates claims and decides the final status.
+Who gathers its evidence and who decides the status is set in the skill's
+[compatibility section](../SKILL.md#knowledge-and-agent-compatibility-pass).
 Mandatory means the pass always runs, not that every project document is in scope.
 
 Read the shared [instructions and migration specification](agent-instruction-layout.md)

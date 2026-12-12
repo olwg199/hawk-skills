@@ -6,7 +6,8 @@ rules live in [shared review core](review-core.md); candidate reporting and the 
 
 ## Phase 1 — Inventory and routing
 
-The main agent coordinates without researching every hunk:
+In delegated mode the main agent only inventories, routes and writes the brief; it does not read the hunks, source,
+library code or docs the researcher will read:
 
 1. **Change inventory:**
    - Default: `git diff HEAD --name-status` and `git diff HEAD --stat` (`git diff --cached` for `staged`, `-- <paths>`
@@ -14,43 +15,52 @@ The main agent coordinates without researching every hunk:
    - Untracked: `git status --short --untracked-files=all` (`staged` excludes untracked unless requested). Review
      commit-eligible source/config/test/migration/doc files (including relevant `docs/generated/` Markdown); skip
      scratch, binary, cache, log, vendored, and secret-looking files and list skipped/excluded paths in the output.
-   - Read selected hunks only to assign ownership or clarify intent; fetch the full diff only in single-agent mode.
+   - Route from the file list and stats; open a hunk only when the list cannot show who owns it. Fetch the full diff
+     only in single-agent mode.
 2. **Intent snapshot:** summarize the user's stated goal (never earlier review rounds/fixes). If unclear and materially
    affects bug vs expected behavior, ask with 2–3 concise options when interactive; otherwise proceed and separate
    stated intent from inference. Never use intent to suppress bugs, regressions, security issues, or broken contracts.
-3. **Repo instructions:** collect applicable root and directory-local `AGENTS.md`, `AGENTS.override.md`, `CLAUDE.md`,
-   optional `CODEX.md` / `GEMINI.md` if present, directly applicable `.codex/*.md` / `.agents/*.md` / `.agents/rules/*.md`,
-   and affected docs/knowledge (excluding [build history](agent-instruction-layout.md#build-history)).
+3. **Repo instructions:** list for the brief the paths of applicable root and directory-local `AGENTS.md`,
+   `AGENTS.override.md`, `CLAUDE.md`, optional `CODEX.md` / `GEMINI.md` if present, directly applicable `.codex/*.md` /
+   `.agents/*.md` / `.agents/rules/*.md`; the researcher reads them and finds the affected docs/knowledge (excluding
+   [build history](agent-instruction-layout.md#build-history)). In single-agent mode, the main agent does both itself.
 4. **Group & route:** group eligible changes by affected behavior and contracts (check every eligible change; never
-   sample). Keep related changes with one researcher (confirm moves/renames preserve imports, discovery, registration,
-   packaging). Add a separate researcher (normally <= 3 total) only for substantial separate context or independent
+   sample). Keep related changes with one researcher, who confirms moves/renames preserve imports, discovery,
+   registration and packaging. Add a separate researcher (normally <= 3 total) only for substantial separate context or independent
    consequential risk (e.g., DB migration, auth, concurrency). Give every eligible path and connecting contract an owner.
 
 ## Phase 2 — Research assignment
 
 In single-agent mode, run one coherent review with the selected lenses + simplification, then Phase 3. In delegated
-mode, pass intent, focus notes, applicable instructions, owned paths, and contracts without copying full chat/diff:
+mode, pass intent, focus notes, instruction paths, owned paths, and contracts without copying full chat/diff. The
+question covers what the diff can break. Name a file for the researcher to read when the user asked for it or a
+specific claim needs it, and say which claim. A question that only a run on a device or simulator can settle is not
+assigned for code reading. The brief:
 
 ```text
 Read-only investigation of <bounded area> using <lenses> plus simplification. Do not edit files; run builds/tests only if the user explicitly requested verification.
 Question: <owned behavior, risk, or unresolved interaction>.
 Inputs: intent, focus notes, scope and diff command, assigned paths/untracked files, applicable instructions, clear-code rules (references/code-clarity.md), review core (references/review-core.md — read only Review lenses), candidate rules (absolute path of references/adjudication.md — read only Candidate reporting, Simpler approaches, High-value test suggestions), connecting contracts.
-Read your assigned diff and needed source context (definitions, callers, schemas, nearby tests). Avoid broad repo sweeps or unrelated architecture review.
-Return a compact coverage summary (paths/behavior inspected, contracts checked, gaps) and candidate packets: category, current path/lines, claim, concrete signal, trigger and suspected outcome or simpler alternative, supporting evidence, counterevidence, unknowns, exact missing verification, claim confidence, and impact/value separately. Do not apply the final finding threshold or discard a concrete concern merely because one evidence link remains unverified. Return relevant test ideas separately. The main agent decides what reaches the final review.
+What to read: your assigned diff, the project's own files it directly touches or depends on (definitions, callers, nearby tests), and the files the assignment names. Read beyond that only to settle a specific claim about the diff, naming the claim first. Read dependency sources (node_modules, vendored code, framework internals) only when a candidate depends on how the library itself behaves, and then only the function that settles it. Read docs only to confirm a specific guess, and only the section about it. Stop when every changed hunk is read and each concern is settled, ruled out or has its missing check named; a concern you cannot settle this way goes back as an unknown.
+Compatibility (in one researcher's brief only, with the whole eligible file list): after reading the diff, run the fast path or the full pass of the knowledge and agent compatibility check as defined in its section of the skill (absolute path of SKILL.md); when unsure, run the full pass. For the full pass, run the scoped checks of its reference (absolute path of references/knowledge-compatibility.md) and read what they require; the What to read bound does not limit this check. Return its candidates in the same packet shape.
+Return a compact coverage summary (paths/behavior inspected, contracts checked, gaps) and candidate packets: category, current path/lines, claim, concrete signal, trigger and suspected outcome or simpler alternative, supporting evidence, counterevidence, unknowns, exact missing verification, claim confidence, and impact/value separately. Do not apply the final finding threshold or discard a concrete concern merely because one evidence link remains unverified. Return relevant test ideas separately, and name any check the repo instructions require before commit. The main agent decides what reaches the final review.
 ```
 
 ## Phase 3 — Main-agent adjudication
 
 - Verify researcher coverage against the inventory; route uncovered paths or cross-area contract questions to bounded
   follow-ups. Coverage summaries never appear in the final review.
-- For each candidate, read current source, diff, callers/contracts, and counterevidence far enough to settle the claim.
-  Answer: exact initiating event? Normal supported usage? Concrete evidence? Requires another independent failure?
-  Proportional remedy? Would a maintainer block the commit?
-- Merge code candidates with the compatibility pass, deduplicate, and apply the
+- For each candidate, read whatever settles it: current source, diff, callers, contracts, docs and counterevidence. Do
+  not search for new findings yourself; a defect you notice while verifying goes through the same gate as researcher
+  candidates. Answer: exact initiating event? Normal supported usage? Concrete evidence? Requires another independent
+  failure? Proportional remedy? Would a maintainer block the commit?
+- Deduplicate code and compatibility candidates, and apply the
   [final finding gate](adjudication.md#final-finding-gate-and-proportional-remedies) plus
   [simplification / test rules](adjudication.md#simpler-approaches). Never mention rejected candidates or scores.
 - Assign stable IDs (`F1`, `S1`, `T1`, …). Withhold readiness on any finding, `blocked`/`not verified` compatibility,
   skipped important untracked files, unresolved consequential questions, or required unrun repo checks. Simplification
   leads and test ideas never block readiness.
+- List questions only a device or simulator run can settle on the `Not verified on a device:` line; they do not
+  block readiness.
 - Include one `Suggested commit message:` line for non-empty reviews: one plain-language sentence, uppercase start,
   ending period, no conventional-commit prefix, quotes, or code formatting.

@@ -14,8 +14,10 @@ allowed-tools: Bash(git diff:*), Bash(git status:*), Bash(git log:*)
 # Hawk Quick Review
 
 Provide a strictly read-only pre-commit review in three phases: assign investigation, gather evidence, then adjudicate
-in the current main agent. Researchers own discovery; the main agent owns targeted source verification and every final
-decision (filtering, severity, compatibility status, readiness). Never edit files, write tests, post GitHub comments, or
+in the current main agent. Researchers own discovery, including the compatibility evidence; the main agent sends the
+work, verifies each candidate they return by reading whatever that candidate needs, and makes every final decision
+(filtering, severity, compatibility status, readiness). In delegated mode it does not search for findings of its own,
+but a defect it notices while verifying goes through the same gate. Never edit files, write tests, post GitHub comments, or
 run builds/typechecks/tests unless the user explicitly asks for verification.
 
 Read [shared review core](references/review-core.md) for lenses, defect criteria, priority (`P1`–`P3`), and inline
@@ -48,17 +50,21 @@ unless single-agent mode is requested or delegation is unavailable (explain fall
   model). Stronger researcher uses a higher tier only for a named consequential unresolved question (never above chat's
   model; report why it was needed). In Codex, use `high` reasoning where supported. Report actual fallback if requested
   settings cannot be selected.
+- **Narrow assignment:** a small diff (one component or a few files) gets one researcher with a short question; the
+  brief and what the researcher reads follow [phases and routing](references/workflow.md#phase-2--research-assignment).
 
 ## Knowledge and agent compatibility pass
 
-Run a bounded compatibility pass on every invocation, even on an empty diff:
+Run a bounded compatibility pass on every invocation, even on an empty diff. One researcher gathers its evidence and
+picks the path after reading the diff; in single-agent mode or on an empty diff the main agent does. The main agent
+verifies the candidates and decides the status.
 
 - **Fast path:** when the eligible diff touches only implementation/test code with no changes to docs, instruction files,
-  scripts/commands, or public behavior/contracts, verify only applicable startup instructions (`AGENTS.md` under 24 KB,
-  working `CLAUDE.md` `@AGENTS.md` import) without loading the full compatibility reference.
+  scripts/commands, or public behavior/contracts, the pass verifies only applicable startup instructions
+  (`AGENTS.md` under 24 KB, working `CLAUDE.md` `@AGENTS.md` import) without loading the full compatibility reference.
 - **Full pass:** when the diff touches docs, instructions, commands, placement, migrations, or public behavior/contracts
-  (or when the diff is empty with an explicit docs/setup target), read
-  [knowledge and agent compatibility](references/knowledge-compatibility.md) and run its scoped checks.
+  (or when the diff is empty with an explicit docs/setup target), the pass runs the scoped checks of
+  [knowledge and agent compatibility](references/knowledge-compatibility.md) and returns candidates.
 
 Report **Knowledge and agent compatibility** as `passed`, `blocked`, or `not verified` in one line (with finding IDs or
 open question; never list inspected paths). `blocked` and `not verified` prevent readiness.
@@ -90,6 +96,8 @@ Ready to commit from review perspective.  *(only when all readiness conditions h
 Not reviewed (outside requested scope): `path/to/Other.swift`.  *(only when scoped)*
 
 Untracked files not fully reviewed: `notes/tmp.md` — scratch file.  *(only when present)*
+
+Not verified on a device: `path/to/Screen.tsx` — keyboard inset on Android.  *(only when present)*
 
 Nice-to-have simplification leads:  *(only when present)*
 

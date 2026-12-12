@@ -57,7 +57,10 @@ cross-file or cross-platform comparisons, inspect and cite every side.
 Apply correctness, maintainability, and relevant lenses from [shared review core](references/review-core.md). When the
 target splits cleanly into 2–3 independent concerns and the host supports sub-agents, run up to 3 read-only specialists
 in parallel with the same scope, question, instructions, and paths. Keep final verification and synthesis in the main
-agent.
+agent. Whoever reads (specialists or the main agent) reads dependency sources only when a concern depends on how the
+library itself behaves, and docs only to confirm a specific guess, in both cases only the part that settles it;
+questions only a device run can settle go under Review limits as not verified on a device. When specialists run, the
+main agent verifies their findings, reading what each needs; it does not search for findings of its own, but reports a defect it notices while verifying.
 
 ## 4. Defects, improvements, and recommendations
 
@@ -99,7 +102,7 @@ Scope: <one-sentence scope>
 - Only when order matters or the user asked how to fix: one line per step.
 
 #### Review limits
-- Only uncertainty that could change a finding or answer.
+- Only uncertainty that could change a finding or answer, and questions not verified on a device.
 
 Generated with hawk-project-review
 ```
