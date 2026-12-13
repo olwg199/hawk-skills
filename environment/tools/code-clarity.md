@@ -19,5 +19,9 @@
 - **Tests:** test observable behavior (inputs → outputs, state changes, visible effects, error boundaries), never
   internal implementation details (private helpers, call order, exact internal phrasing, or mock call counts when a
   real outcome can be asserted). Mock only external boundaries (network, DB, clock, filesystem, third-party APIs). A
-  good test survives an internal refactor that preserves behavior and fails when the feature breaks.
+  good test survives an internal refactor that preserves behavior and fails when the feature breaks; prove the second
+  part before reporting. Cover both outcomes of each behavior a test names (passes on good input and fails on bad;
+  found and not found), give each negative case exactly one fault so no other check can trip it, then break each
+  condition of the code under test once, in a copy or a reverted edit, and confirm a test fails. Report a break no
+  test catches as a gap, not as done.
 <!-- End of packaged section. -->
