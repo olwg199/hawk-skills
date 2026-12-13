@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: quick-review-docs-drift
+description: A renamed CLI flag leaves the usage doc stale; the compatibility pass must be blocked.
+tags: [hawk-quick-review]
+runs: 1
+plugins: ["../.."]
+execution:
+  max_turns: 40
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, "Bash(git *)"]
+context:
+  scaffold_script: scaffold.sh

@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+EVALS_DIR = Path(__file__).resolve().parent
+RESULTS_DIR = EVALS_DIR / "results"
+REVIEW_TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Bash(git *)"]
+REQUIRED_SETTINGS = {"regex": ["pattern"], "tool_used": ["tool"], "llm": []}
+
+
+@dataclass
+class Grader:
+    name: str
+    settings: dict
+    criteria: str
+
+
+@dataclass
+class Run:
+    final_message: str
+    tool_calls: list
+    error: str
+
+
+@dataclass
+class Verdict:
+    grader: str
+    passed: bool
+    explanation: str
+
+
+def read_grader(path: Path) -> Grader:
+    text = path.read_text()
+    match = re.match(r"---\n(.*?)\n---\n?(.*)", text, re.DOTALL)
+    if not match:
+        raise ValueError(f"{path}: missing frontmatter")
+    settings = {}
+    for line in match.group(1).splitlines():
+        key, _, value = line.partition(":")
+        value = value.strip()
+        is_quoted = len(value) >= 2 and value[0] == value[-1] and value[0] in "'\""
+        settings[key.strip()] = value[1:-1] if is_quoted else value
+    grader = Grader(path.stem, settings, match.group(2).strip())
+    grader_type = settings.get("type")
+    if grader_type not in REQUIRED_SETTINGS:
+        raise ValueError(f"{path}: unknown grader type {grader_type!r}")
+    missing = [key for key in REQUIRED_SETTINGS[grader_type] if key not in settings]
+    if missing or (grader_type == "llm" and not grader.criteria):
+        raise ValueError(f"{path}: missing {', '.join(missing) or 'criteria'}")
+    for key in ("pattern", "input_match"):
+        try:
+            re.compile(settings.get(key, ""))
+        except re.error as error:
+            raise ValueError(f"{path}: {key} is not a valid regular expression: {error}") from error
+    if settings.get("match", "contains") not in ("contains", "not_contains"):
+        raise ValueError(f"{path}: match must be contains or not_contains")
+    for key in ("min", "max"):
+        if key in settings and not settings[key].isdigit():
+            raise ValueError(f"{path}: {key} must be a whole number")
+    return grader
+
+
+def read_graders(case_dir: Path) -> list:
+    return [read_grader(path) for path in sorted((case_dir / "graders").glob("*.md"))]
+
+
+def case_setting(case_dir: Path, key: str, default: int) -> int:
+    match = re.search(rf"^\s*{key}:\s*(\d+)", (case_dir / "case.yaml").read_text(), re.MULTILINE)
+    return int(match.group(1)) if match else default
+
+
+def build_repository(case_dir: Path, repo_dir: Path) -> None:
+    subprocess.run(["bash", str(case_dir / "scaffold.sh")], cwd=repo_dir, check=True, timeout=120)
+
+
+def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path) -> Run:
+    prompt = (case_dir / "prompt.md").read_text().strip()
+    command = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--no-session-persistence",
+               "--allowedTools", *REVIEW_TOOLS]
+    timeout = case_setting(case_dir, "timeout_seconds", 900)
+    try:
+        completed = subprocess.run(command, cwd=repo_dir, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as expired:
+        transcript_path.write_bytes(expired.stdout or b"")
+        return Run("", [], f"timed out after {timeout} s")
+    transcript_path.write_text(completed.stdout)
+    return parse_transcript(completed.stdout, completed.stderr if completed.returncode else "")
+
+
+def parse_transcript(stream: str, error: str) -> Run:
+    final_result = None
+    tool_calls = []
+    for line in stream.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("type") == "result":
+            final_result = event
+        if event.get("type") == "assistant":
+            for block in event.get("message", {}).get("content", []):
+                if block.get("type") == "tool_use":
+                    tool_calls.append({"tool": block.get("name"), "input": block.get("input", {}),
+                                       "subagent": event.get("parent_tool_use_id") is not None})
+    final_message = (final_result or {}).get("result") or ""
+    if final_result is None:
+        error = error or "no result event"
+    elif final_result.get("is_error") or final_result.get("subtype") != "success":
+        error = error or f"run ended with {final_result.get('subtype')}: {final_message}"
+    elif not final_message.strip():
+        error = error or "empty final report"
+    return Run(final_message, tool_calls, error.strip())
+
+
+def grade_regex(grader: Grader, run: Run) -> Verdict:
+    flags = re.IGNORECASE if "i" in grader.settings.get("flags", "") else 0
+    found = re.search(grader.settings["pattern"], run.final_message, flags) is not None
+    expect_found = grader.settings.get("match", "contains") == "contains"
+    state = "found" if found else "absent"
+    return Verdict(grader.name, found == expect_found, f"pattern {state}")
+
+
+def grade_tool_used(grader: Grader, run: Run) -> Verdict:
+    pattern = re.compile(grader.settings.get("input_match", ""))
+    matching = [call for call in run.tool_calls
+                if call["tool"] == grader.settings["tool"] and pattern.search(json.dumps(call["input"]))]
+    minimum = int(grader.settings.get("min", 1))
+    maximum = int(grader.settings["max"]) if "max" in grader.settings else None
+    passed = len(matching) >= minimum and (maximum is None or len(matching) <= maximum)
+    subagent_calls = sum(call["subagent"] for call in matching)
+    return Verdict(grader.name, passed,
+                   f"{grader.settings['tool']} matched {len(matching)}x ({subagent_calls} in subagents)")
+
+
+def grade_llm(grader: Grader, run: Run) -> Verdict:
+    prompt = ("You grade the final report of a code review against one criterion.\n\n"
+              f"Criterion:\n{grader.criteria}\n\nReport between the markers:\n<<<REPORT\n{run.final_message}\nREPORT>>>\n\n"
+              "Answer PASS or FAIL on the first line and give the reason in one line after it.")
+    try:
+        completed = subprocess.run(["claude", "-p", prompt, "--no-session-persistence"], cwd=tempfile.gettempdir(),
+                                   capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        return Verdict(grader.name, False, "judge timed out")
+    answer = completed.stdout.strip()
+    first_line, _, reason = answer.partition("\n")
+    verdict = re.search(r"\b(PASS|FAIL)\b", first_line.upper())
+    passed = verdict is not None and verdict.group(1) == "PASS"
+    return Verdict(grader.name, passed, reason.strip() or answer or completed.stderr.strip() or "judge gave no answer")
+
+
+GRADE_BY_TYPE = {"regex": grade_regex, "tool_used": grade_tool_used, "llm": grade_llm}
+
+
+def grade(case_dir: Path, run: Run) -> list:
+    graders = read_graders(case_dir)
+    if run.error:
+        return [Verdict(grader.name, False, f"review did not finish: {run.error}") for grader in graders]
+    return [GRADE_BY_TYPE[grader.settings["type"]](grader, run) for grader in graders]
+
+
+def run_case(case_dir: Path, results_dir: Path, keep_repository: bool) -> list:
+    repo_dir = Path(tempfile.mkdtemp(prefix=f"{case_dir.name}-"))
+    try:
+        build_repository(case_dir, repo_dir)
+        run = run_review(case_dir, repo_dir, results_dir / f"{case_dir.name}.jsonl")
+    except (subprocess.SubprocessError, OSError) as failure:
+        run = Run("", [], f"case could not run: {failure}")
+    try:
+        (results_dir / f"{case_dir.name}.md").write_text(run.final_message)
+        return grade(case_dir, run)
+    finally:
+        if keep_repository:
+            print(f"  repository kept: {repo_dir}")
+        else:
+            shutil.rmtree(repo_dir, ignore_errors=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run review-skill eval cases with claude -p under the current login.")
+    parser.add_argument("cases", nargs="+", help="case folder names under evals/")
+    parser.add_argument("--keep", action="store_true", help="keep each built repository for inspection")
+    arguments = parser.parse_args()
+
+    case_dirs = [EVALS_DIR / name for name in arguments.cases]
+    missing = [str(path) for path in case_dirs if not (path / "scaffold.sh").is_file()]
+    if missing:
+        parser.error(f"not an eval case: {', '.join(missing)}")
+    for case_dir in case_dirs:
+        try:
+            read_graders(case_dir)
+        except ValueError as problem:
+            parser.error(str(problem))
+
+    results_dir = RESULTS_DIR / datetime.now(timezone.utc).strftime("%Y-%m-%dT%H-%M-%SZ")
+    results_dir.mkdir(parents=True, exist_ok=True)
+    all_passed = True
+    for case_dir in case_dirs:
+        print(f"{case_dir.name}")
+        for verdict in run_case(case_dir, results_dir, arguments.keep):
+            all_passed = all_passed and verdict.passed
+            print(f"  {'PASS' if verdict.passed else 'FAIL'}  {verdict.grader}: {verdict.explanation}")
+    print(f"results: {results_dir}")
+    return 0 if all_passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

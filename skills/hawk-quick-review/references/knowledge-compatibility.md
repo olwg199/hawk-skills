@@ -47,6 +47,12 @@ secrets, and caches. Generated knowledge does not override project instructions.
   by an actual Claude import. Look for demonstrated critical requirements stranded only in on-demand docs, in
   `GEMINI.md` or `CLAUDE.md` alone, lost during organization, or changed in scope. Do not demand that `AGENTS.md` be
   only an index, flag its substantive essential rules, or invent a universal policy checklist.
+- When the diff moves rules out of an instruction file or doc into linked docs reached through new or existing
+  pointers ("before you <do X>, read <link>"), map every moved rule to its pointer: list each rule of the moved text,
+  name the pointer whose read condition is the task where that rule applies, and return as a candidate each rule whose
+  task matches no pointer, or only a pointer that leads elsewhere; [findings and readiness](#findings-and-readiness)
+  decides which block. Work from the rules, never from sample tasks: a rule-by-rule map is
+  finite and complete, while sampled tasks miss gaps and find new ones on every run.
 - Verify required import targets and relevant docs links: relative paths, case,
   and read conditions. Do not check unrelated links in the same instruction file.
   Preserve local overrides and host-specific conditions. `CODEX.md` and `GEMINI.md`

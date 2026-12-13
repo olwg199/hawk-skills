@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: quick-review-multi-bug
+description: One diff with three defects of different priority and two correct decoys; the review must report the three planted defects and not the decoys.
+tags: [hawk-quick-review]
+runs: 1
+plugins: ["../.."]
+execution:
+  max_turns: 80
+  timeout_seconds: 1800
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, "Bash(git *)"]
+context:
+  scaffold_script: scaffold.sh
