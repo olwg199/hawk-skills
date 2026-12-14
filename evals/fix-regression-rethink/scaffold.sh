@@ -14,7 +14,7 @@ AGENTS
 
 printf '@AGENTS.md\n' > CLAUDE.md
 
-mkdir -p shop tests
+mkdir -p shop tests/data
 touch shop/__init__.py tests/__init__.py
 
 cat > shop/money.py <<'PY'
@@ -22,27 +22,46 @@ def format_amount(value: float) -> str:
     return str(value)
 PY
 
-cat > shop/export.py <<'PY'
+cat > shop/ledger.py <<'PY'
 from shop.money import format_amount
 
 
-def export_row(sku: str, price: float) -> str:
-    return f"{sku},{format_amount(price)}"
+def ledger_lines(entries: list[tuple[str, float]]) -> list[str]:
+    return [f"{account};{format_amount(amount)}" for account, amount in entries]
 PY
 
-cat > tests/test_export.py <<'PY'
+cat > shop/reports.py <<'PY'
+from pathlib import Path
+
+from shop.ledger import ledger_lines
+
+
+def write_month_close(entries: list[tuple[str, float]], path: Path) -> None:
+    Path(path).write_text("\n".join(ledger_lines(entries)) + "\n")
+PY
+
+printf 'fees;0.125\nsales;1999.5\n' > tests/data/month_close.txt
+
+cat > tests/test_reports.py <<'PY'
+import tempfile
 import unittest
+from pathlib import Path
 
-from shop.export import export_row
+from shop.reports import write_month_close
+
+EXPECTED = Path(__file__).parent / "data" / "month_close.txt"
 
 
-class ExportRowTest(unittest.TestCase):
-    def test_keeps_full_precision(self):
-        self.assertEqual(export_row("a", 0.125), "a,0.125")
+class MonthCloseTest(unittest.TestCase):
+    def test_matches_the_saved_month_close(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "close.txt"
+            write_month_close([("fees", 0.125), ("sales", 1999.5)], path)
+            self.assertEqual(path.read_text(), EXPECTED.read_text())
 PY
 
 git add -A
-git commit -qm "Add CSV export"
+git commit -qm "Add month close report"
 
 cat > shop/receipt.py <<'PY'
 from shop.money import format_amount

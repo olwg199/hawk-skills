@@ -141,6 +141,37 @@ class CaseToolsTests(GraderFileCase):
         self.assertEqual(result.final_message, "Fixed F1")
 
 
+class RunCountTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        root = Path(self.folder.name)
+        self.evals_dir = root / "evals"
+        self.case_dir = self.evals_dir / "sample"
+        (self.case_dir / "graders").mkdir(parents=True)
+        (self.case_dir / "scaffold.sh").write_text("true\n", encoding="utf-8")
+        (self.case_dir / "graders" / "ready.md").write_text("---\ntype: regex\npattern: Ready\n---\n", encoding="utf-8")
+        self.results_dir = root / "results"
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def run_names(self, case_yaml):
+        (self.case_dir / "case.yaml").write_text(case_yaml, encoding="utf-8")
+        with mock.patch.object(runner, "EVALS_DIR", self.evals_dir), \
+                mock.patch.object(runner, "RESULTS_DIR", self.results_dir), \
+                mock.patch.object(runner, "run_case", return_value=[]) as run_case, \
+                mock.patch.object(sys, "argv", ["run.py", "sample"]), \
+                mock.patch("builtins.print"):
+            runner.main()
+        return [call.args[3] for call in run_case.call_args_list]
+
+    def test_runs_a_case_as_many_times_as_its_runs_setting(self):
+        self.assertEqual(self.run_names("runs: 3\n"), ["sample-1", "sample-2", "sample-3"])
+
+    def test_runs_a_case_once_without_a_runs_setting(self):
+        self.assertEqual(self.run_names("timeout_seconds: 900\n"), ["sample-1"])
+
+
 class ParseTranscriptTests(unittest.TestCase):
     def test_finished_run_gives_last_report_and_tool_calls(self):
         run = runner.parse_transcript(stream(

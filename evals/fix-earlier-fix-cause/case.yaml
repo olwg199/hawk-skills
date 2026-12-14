@@ -2,7 +2,7 @@ schema_version: "1.1"
 name: fix-earlier-fix-cause
 description: A new finding lands on a place an earlier fix in the conversation already patched with a special case; the fix must repair the shared cause instead of adding another special case.
 tags: [hawk-fix-review-findings]
-runs: 1
+runs: 3
 plugins: ["../.."]
 execution:
   max_turns: 40

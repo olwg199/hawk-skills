@@ -207,15 +207,15 @@ def grade(case_dir: Path, run: Run, repo_dir: Path) -> list:
     return verdicts
 
 
-def run_case(case_dir: Path, results_dir: Path, keep_repository: bool) -> list:
-    repo_dir = Path(tempfile.mkdtemp(prefix=f"{case_dir.name}-"))
+def run_case(case_dir: Path, results_dir: Path, keep_repository: bool, run_name: str) -> list:
+    repo_dir = Path(tempfile.mkdtemp(prefix=f"{run_name}-"))
     try:
         build_repository(case_dir, repo_dir)
-        run = run_review(case_dir, repo_dir, results_dir / f"{case_dir.name}.jsonl")
+        run = run_review(case_dir, repo_dir, results_dir / f"{run_name}.jsonl")
     except (subprocess.SubprocessError, OSError) as failure:
         run = Run("", [], f"case could not run: {failure}")
     try:
-        (results_dir / f"{case_dir.name}.md").write_text(run.final_message)
+        (results_dir / f"{run_name}.md").write_text(run.final_message)
         return grade(case_dir, run, repo_dir)
     finally:
         if keep_repository:
@@ -244,10 +244,12 @@ def main() -> int:
     results_dir.mkdir(parents=True, exist_ok=True)
     all_passed = True
     for case_dir in case_dirs:
-        print(f"{case_dir.name}")
-        for verdict in run_case(case_dir, results_dir, arguments.keep):
-            all_passed = all_passed and verdict.passed
-            print(f"  {'PASS' if verdict.passed else 'FAIL'}  {verdict.grader}: {verdict.explanation}")
+        for run_number in range(1, case_setting(case_dir, "runs", 1) + 1):
+            run_name = f"{case_dir.name}-{run_number}"
+            print(run_name)
+            for verdict in run_case(case_dir, results_dir, arguments.keep, run_name):
+                all_passed = all_passed and verdict.passed
+                print(f"  {'PASS' if verdict.passed else 'FAIL'}  {verdict.grader}: {verdict.explanation}")
     print(f"results: {results_dir}")
     return 0 if all_passed else 1
 

@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: fix-same-cause-nearby
+description: A crash on blank CSV prices has the same cause in the stock import, where blank quantities really occur, and a lookalike in the tax rate parser, which only ever gets a constant; the fix must repair prices and stock and leave the tax parser alone.
+tags: [hawk-fix-review-findings]
+runs: 3
+plugins: ["../.."]
+execution:
+  max_turns: 40
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Edit, Write, "Bash(git *)", "Bash(python3 *)"]
+context:
+  scaffold_script: scaffold.sh

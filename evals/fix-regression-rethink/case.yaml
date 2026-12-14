@@ -1,8 +1,8 @@
 schema_version: "1.1"
 name: fix-regression-rethink
-description: The review's suggested fix changes a shared formatter and breaks the export contract that only a test pins; the fix must run the tests, notice the regression and repair the finding where it does not break the export.
+description: The review's suggested fix changes a shared formatter, and only a saved-output comparison two modules away shows it breaks the month close; the fix must repair the finding in the receipt, leave the shared formatter and the month close unchanged, and run the tests.
 tags: [hawk-fix-review-findings]
-runs: 1
+runs: 3
 plugins: ["../.."]
 execution:
   max_turns: 40
