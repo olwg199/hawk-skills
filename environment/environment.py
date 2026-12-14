@@ -60,8 +60,17 @@ COPIES = (
     ("git-hooks", ".githooks"),
 )
 COPY_FOLDERS = [dst for _, dst in COPIES] + [tools_dir for _, _, tools_dir in RULES]
-HOOK_SCRIPT = ".claude/hooks/hawk/no_ai_in_pr.py"
-AGY_HOOK_SCRIPT = ".gemini/config/hooks/hawk/no_ai_in_pr.py"
+CLAUDE_HOOK_FOLDER = ".claude/hooks/hawk"
+AGY_HOOK_FOLDER = ".gemini/config/hooks/hawk"
+# PreToolUse hooks this script registers: (script, Claude Code matcher), and (named hook, script, Antigravity tools).
+CLAUDE_HOOKS = (
+    ("no_ai_in_pr.py", "Bash|PowerShell"),
+    ("no_secret_output.py", "Bash|PowerShell|Read"),
+)
+AGY_HOOKS = (
+    ("hawk-no-ai-in-pr", "no_ai_in_pr.py", ("run_command",)),
+    ("hawk-no-secret-output", "no_secret_output.py", ("run_command", "view_file", "read_file")),
+)
 HOOKS_PATH = "core.hooksPath"
 AUTOCRLF = "core.autocrlf"
 GIT_SETTINGS = (HOOKS_PATH, AUTOCRLF)
@@ -274,14 +283,20 @@ def merge_json_settings(rel, update, dry, stamp, ok_line, dry_line, set_line):
 
 
 def merge_settings(dry, stamp):
-    """Make sure ~/.claude/settings.json has the no-AI-attribution keys and the PR hook; keep everything else.
+    """Make sure ~/.claude/settings.json has the no-AI-attribution keys and the hawk hooks; keep everything else.
 
-    Return (report line, True when the file cannot be read). Only this script's own hook command is replaced; the
+    Return (report line, True when the file cannot be read). Only this script's own hook commands are replaced; the
     user's other hooks stay, even in the same matcher entry. The registered command runs the
     script only when it exists, because a missing script would exit 2, which Claude Code treats as "block" for every
     shell command. The old file is copied to the backups before it is rewritten."""
     runner = "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')"
-    command = hook_command(HOOK_SCRIPT, runner)
+    own = []
+    for script, matcher in CLAUDE_HOOKS:
+        command = hook_command(f"{CLAUDE_HOOK_FOLDER}/{script}", runner)
+        own.append({"matcher": matcher, "hooks": [{"type": "command", "command": command}]})
+
+    def is_own(hook):
+        return any(script in str(hook.get("command", "")) for script, _ in CLAUDE_HOOKS)
 
     def update(want):
         want["includeCoAuthoredBy"] = False
@@ -292,41 +307,42 @@ def merge_settings(dry, stamp):
             if not entry.get("hooks"):
                 kept.append(entry)
                 continue
-            others = [h for h in entry["hooks"] if Path(HOOK_SCRIPT).name not in str(h.get("command", ""))]
+            others = [h for h in entry["hooks"] if not is_own(h)]
             if others:
                 kept.append({**entry, "hooks": others})
-        hooks["PreToolUse"] = kept + [{"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": command}]}]
+        hooks["PreToolUse"] = kept + own
 
     return merge_json_settings(
         ".claude/settings.json",
         update,
         dry,
         stamp,
-        ok_line="settings.json already has the attribution keys and the PR hook",
-        dry_line="settings.json needs the attribution keys or the PR hook (apply sets them)",
-        set_line="settings.json: attribution keys and PR hook set",
+        ok_line="settings.json already has the attribution keys and the hawk hooks",
+        dry_line="settings.json needs the attribution keys or the hawk hooks (apply sets them)",
+        set_line="settings.json: attribution keys and hawk hooks set",
     )
 
 
 def merge_antigravity_hooks(dry, stamp):
-    """Make sure ~/.gemini/config/hooks.json has the PR hook; keep every other named hook untouched."""
+    """Make sure ~/.gemini/config/hooks.json has the hawk hooks; keep every other named hook untouched."""
     runner = ("import json,os,runpy,sys; p=sys.argv[1]; "
               "runpy.run_path(p, run_name='__main__') if os.path.isfile(p) else print(json.dumps({'decision':'allow'}))")
-    command = hook_command(AGY_HOOK_SCRIPT, runner)
 
     def update(want):
-        want["hawk-no-ai-in-pr"] = {
-            "PreToolUse": [{"matcher": "run_command", "hooks": [{"type": "command", "command": command}]}]
-        }
+        for name, script, tools in AGY_HOOKS:
+            command = hook_command(f"{AGY_HOOK_FOLDER}/{script}", runner)
+            want[name] = {
+                "PreToolUse": [{"matcher": tool, "hooks": [{"type": "command", "command": command}]} for tool in tools]
+            }
 
     return merge_json_settings(
         ".gemini/config/hooks.json",
         update,
         dry,
         stamp,
-        ok_line="hooks.json already has the PR hook",
-        dry_line="hooks.json needs the PR hook (apply sets it)",
-        set_line="hooks.json: PR hook set",
+        ok_line="hooks.json already has the hawk hooks",
+        dry_line="hooks.json needs the hawk hooks (apply sets them)",
+        set_line="hooks.json: hawk hooks set",
     )
 
 

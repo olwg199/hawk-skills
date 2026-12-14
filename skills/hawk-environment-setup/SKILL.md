@@ -2,7 +2,7 @@
 name: hawk-environment-setup
 description: >-
   Set up or update the owner's personal agent environment (global Claude, Codex and Antigravity rules, the
-  no-AI-in-commits and PR hooks, Claude and Antigravity hook settings, git hooks) from the hawk-skills environment
+  no-AI-in-commits, PR and secret hooks, Claude and Antigravity hook settings, git hooks) from the hawk-skills environment
   folder, on this computer. Use only when the user asks to set up, sync, update, check or repair their environment or
   global rules, or invokes `$hawk-environment-setup` or `/hawk-environment-setup`. Do not use for updating the skill set
   (that is hawk-skills-update) or for project-level rules (that is hawk-project-rules-review).
@@ -90,8 +90,8 @@ applies the environment, so other users of these skills are not affected unless 
    - **Hooks:** a replaced git hook, or a hooks folder link (its target folder is left as it was): say what it did and
      offer it back (into `environment/git-hooks/` if shared).
    - **Settings:** compare the `settings.json` and `hooks.json` backups with the new files and list every value that
-     changed or disappeared; offer each back except `includeCoAuthoredBy`, `attribution` and `hawk-no-ai-in-pr`, which
-     the commit and PR rules require.
+     changed or disappeared; offer each back except `includeCoAuthoredBy`, `attribution`, `hawk-no-ai-in-pr` and
+     `hawk-no-secret-output`, which the commit, PR and secret rules require.
    - **Git settings:** a replaced `core.hooksPath` or `core.autocrlf` is saved in `~/.hawk-environment-state.json`; name
      it.
    Ask in the question shape of the report format, in its all / one by one / none layout with one "Apply: …" option per
@@ -125,8 +125,9 @@ round. For `check` alone, run steps 1 and 3 and report.
   hostnames, emails, tokens and other personal details. Move anything private to the local rules, and never commit or
   push while a `PRIVATE` line or such a detail remains.
 - Commit messages are checked by `~/.githooks/commit-msg`, which sees the exact message. PR, issue and release text is
-  checked by the PreToolUse hook in `~/.claude/hooks/hawk/no_ai_in_pr.py` and `~/.gemini/config/hooks/hawk/no_ai_in_pr.py`;
-  each registered entry runs it only when the file exists, so a missing script never blocks other commands.
+  checked by the PreToolUse hook `no_ai_in_pr.py`, and a command or file read that would print a secret by
+  `no_secret_output.py`, both in `~/.claude/hooks/hawk/` and `~/.gemini/config/hooks/hawk/`; each registered entry runs its
+  script only when the file exists, so a missing script never blocks other commands.
 - Before step 6 changes the local rules, the whole `~/.hawk-environment/local/` folder is copied to
   `~/.hawk-environment/local.bak/`: one copy, replaced each time step 6 changes the local rules, kept only to compare
   against; name it in the report.

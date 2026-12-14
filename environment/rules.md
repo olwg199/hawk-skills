@@ -18,6 +18,9 @@ the work is done, never whether to ask.
    repository's own `.git/hooks`, for example Git LFS) rejects such messages. Never weaken or bypass the hooks
    (`--no-verify`, editing them). (2026-10-19)
 2. **Never revert deliberate changes** made by me or another session, even when a review flags them; report the conflict instead.
+28. **Secrets stay out of the session.** Never print a secret value (key and `.env` files, Keychain passwords, user secrets,
+    environment values) into command output or a file read: pass it to a program by file path, or through a script that
+    prints only names. The `no_secret_output.py` hooks block the usual ways. (2026-12-13)
 
 ## Ask first
 

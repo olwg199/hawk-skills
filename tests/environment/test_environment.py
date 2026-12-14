@@ -51,6 +51,11 @@ class EnvironmentTest(unittest.TestCase):
     def agy_hooks(self):
         return json.loads(self.path(".gemini/config/hooks.json").read_text(encoding="utf-8"))
 
+    def claude_hook(self, script):
+        entries = [e for e in self.settings()["hooks"]["PreToolUse"] if script in e["hooks"][0]["command"]]
+        self.assertEqual(len(entries), 1, entries)
+        return entries[0]["matcher"], entries[0]["hooks"][0]["command"]
+
     def backups(self, name):
         return list((self.home / ".hawk-environment-backups").rglob(name))
 
@@ -62,7 +67,9 @@ class EnvironmentTest(unittest.TestCase):
             ".codex/AGENTS.md",
             ".gemini/config/AGENTS.md",
             ".claude/hooks/hawk/no_ai_in_pr.py",
+            ".claude/hooks/hawk/no_secret_output.py",
             ".gemini/config/hooks/hawk/no_ai_in_pr.py",
+            ".gemini/config/hooks/hawk/no_secret_output.py",
             ".gemini/config/hooks.json",
             ".githooks/commit-msg",
         ):
@@ -238,7 +245,7 @@ class EnvironmentTest(unittest.TestCase):
 
     def test_registered_hook_blocks_ai_pr_text_and_passes_when_script_is_missing(self):
         self.run_env("apply")
-        command = self.settings()["hooks"]["PreToolUse"][-1]["hooks"][0]["command"]
+        _, command = self.claude_hook("no_ai_in_pr.py")
         stdin = json.dumps({"tool_input": {"command": 'gh pr create --title "Made by Claude"'}})
         shells = [None] + ([shutil.which("sh")] if os.name == "nt" and shutil.which("sh") else [])
         for shell in shells:
@@ -253,6 +260,35 @@ class EnvironmentTest(unittest.TestCase):
                     self.assertEqual(run(), 0)
                 finally:
                     script.with_suffix(".bak").rename(script)
+
+    def test_secret_hook_is_registered_once_for_shell_and_read_in_claude(self):
+        self.run_env("apply")
+        code, out = self.run_env("apply")
+        self.assertEqual(code, 0, out)
+        self.assertIn("settings.json already has", out)
+        matcher, command = self.claude_hook("no_secret_output.py")
+        self.assertEqual(set(matcher.split("|")), {"Bash", "PowerShell", "Read"})
+        for tool_input, blocked in (({"command": "cat .env"}, True), ({"file_path": "/app/.env"}, True),
+                                    ({"command": "cat README.md"}, False), ({"file_path": "/app/.env.example"}, False)):
+            with self.subTest(tool_input=tool_input):
+                result = subprocess.run(command, shell=True, input=json.dumps({"tool_input": tool_input}),
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2 if blocked else 0, result.stderr)
+
+    def test_secret_hook_is_registered_for_antigravity_shell_and_file_reads(self):
+        self.run_env("apply")
+        code, out = self.run_env("apply")
+        self.assertIn("hooks.json already has", out)
+        groups = self.agy_hooks()["hawk-no-secret-output"]["PreToolUse"]
+        self.assertEqual({g["matcher"] for g in groups}, {"run_command", "view_file", "read_file"})
+        calls = {"run_command": {"CommandLine": "printenv"}, "view_file": {"AbsolutePath": "/app/AuthKey.p8"},
+                 "read_file": {"Path": "/app/secrets.json"}}
+        for group in groups:
+            with self.subTest(tool=group["matcher"]):
+                stdin = json.dumps({"toolCall": {"name": group["matcher"], "args": calls[group["matcher"]]}})
+                command = group["hooks"][0]["command"]
+                result = subprocess.run(command, shell=True, input=stdin, capture_output=True, text=True)
+                self.assertEqual(json.loads(result.stdout)["decision"], "deny", result.stderr)
 
     def test_autocrlf_is_set_and_another_value_needs_replace(self):
         code, out = self.run_env("apply")

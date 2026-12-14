@@ -1,7 +1,7 @@
 # hawk-environment-setup
 
 Applies the repository owner's personal agent environment from `environment/` to this computer: global Claude, Codex
-and Antigravity rules, the hooks that keep AI names out of commits and PRs, Claude and Antigravity hook settings and
+and Antigravity rules, the hooks that keep AI names out of commits and PRs and secret values out of the session, Claude and Antigravity hook settings and
 git settings. If you use these skills yourself, ignore `environment/` or replace its rules with your own.
 
 ## When to use
