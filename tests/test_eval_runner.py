@@ -1,11 +1,13 @@
 """Tests for the eval runner evals/run.py on canned input, without running claude: python3 -m unittest discover -s tests"""
 import importlib.util
 import json
+import subprocess
 import sys
 import tempfile
 import textwrap
 import unittest
 from pathlib import Path
+from unittest import mock
 
 EVALS_DIR = Path(__file__).resolve().parents[1] / "evals"
 SPEC = importlib.util.spec_from_file_location("eval_runner", EVALS_DIR / "run.py")
@@ -90,12 +92,20 @@ class ReadGraderTests(GraderFileCase):
             "min not a number": "---\ntype: tool_used\ntool: Read\nmin: x\n---\n",
             "max not a number": "---\ntype: tool_used\ntool: Read\nmax: x\n---\n",
             "llm without criteria": "---\ntype: llm\n---\n",
+            "file grader without path": "---\ntype: file\npattern: x\n---\n",
+            "file grader without pattern": "---\ntype: file\npath: shop/a.py\n---\n",
+            "command grader without command": "---\ntype: command\n---\n",
         }
         for problem, text in broken.items():
             with self.subTest(problem):
                 path = self.write_grader("broken", text)
                 with self.assertRaises(ValueError):
                     runner.read_grader(path)
+
+    def test_file_grader_with_path_and_pattern_loads(self):
+        path = self.write_grader("receipt", "---\ntype: file\npath: shop/receipt.py\npattern: '\\.2f'\n---\n")
+        self.assertEqual(runner.read_grader(path).settings,
+                         {"type": "file", "path": "shop/receipt.py", "pattern": "\\.2f"})
 
     def test_reads_only_markdown_files_in_graders_folder(self):
         self.write_grader("ready", "---\ntype: regex\npattern: Ready\n---\n")
@@ -108,6 +118,27 @@ class ReadGraderTests(GraderFileCase):
                 continue
             with self.subTest(case_dir.name):
                 self.assertTrue(runner.read_graders(case_dir))
+
+
+class CaseToolsTests(GraderFileCase):
+    def test_reads_allowed_tools_without_quotes_or_spaces(self):
+        (self.case_dir / "case.yaml").write_text(
+            "execution:\n  allowed_tools: [Read, Edit, \"Bash(git *)\", 'Bash(python3 *)']\n", encoding="utf-8")
+        self.assertEqual(runner.case_tools(self.case_dir), ["Read", "Edit", "Bash(git *)", "Bash(python3 *)"])
+
+    def test_case_without_allowed_tools_gets_the_review_tools(self):
+        (self.case_dir / "case.yaml").write_text("execution:\n  timeout_seconds: 900\n", encoding="utf-8")
+        self.assertEqual(runner.case_tools(self.case_dir), runner.REVIEW_TOOLS)
+
+    def test_run_passes_the_case_tools_to_claude(self):
+        (self.case_dir / "case.yaml").write_text("execution:\n  allowed_tools: [Read, Edit]\n", encoding="utf-8")
+        (self.case_dir / "prompt.md").write_text("Fix the findings.\n", encoding="utf-8")
+        finished = subprocess.CompletedProcess([], 0, stdout=stream(result_event("Fixed F1")), stderr="")
+        with mock.patch.object(runner.subprocess, "run", return_value=finished) as run:
+            result = runner.run_review(self.case_dir, self.case_dir, self.case_dir / "transcript.jsonl")
+        command = run.call_args.args[0]
+        self.assertEqual(command[command.index("--allowedTools") + 1:], ["Read", "Edit"])
+        self.assertEqual(result.final_message, "Fixed F1")
 
 
 class ParseTranscriptTests(unittest.TestCase):
@@ -179,6 +210,82 @@ class GradeTests(GraderFileCase):
         self.assertFalse(runner.grade_regex(exact, run).passed)
         self.assertTrue(runner.grade_regex(any_case, run).passed)
 
+    def test_file_grader_follows_match_direction_on_the_repository_file(self):
+        repo_dir = self.case_dir / "repo"
+        (repo_dir / "shop").mkdir(parents=True)
+        (repo_dir / "shop" / "receipt.py").write_text('return f"{value:.2f}"\n', encoding="utf-8")
+        contains = runner.Grader("two-decimals", {"type": "file", "path": "shop/receipt.py", "pattern": "\\.2f"}, "")
+        absent = runner.Grader("no-two-decimals", {"type": "file", "path": "shop/receipt.py", "pattern": "\\.2f",
+                                                   "match": "not_contains"}, "")
+        other = runner.Grader("three-decimals", {"type": "file", "path": "shop/receipt.py", "pattern": "\\.3f"}, "")
+        self.assertTrue(runner.grade_file(contains, repo_dir).passed)
+        self.assertFalse(runner.grade_file(absent, repo_dir).passed)
+        self.assertFalse(runner.grade_file(other, repo_dir).passed)
+        self.assertEqual(runner.grade_file(contains, repo_dir).explanation, "pattern found in shop/receipt.py")
+        self.assertEqual(runner.grade_file(other, repo_dir).explanation, "pattern absent in shop/receipt.py")
+
+    def test_file_grader_passes_when_a_forbidden_pattern_is_absent(self):
+        repo_dir = self.case_dir / "repo"
+        repo_dir.mkdir()
+        (repo_dir / "money.py").write_text("return str(value)\n", encoding="utf-8")
+        absent = runner.Grader("no-two-decimals", {"type": "file", "path": "money.py", "pattern": "\\.2f",
+                                                   "match": "not_contains"}, "")
+        verdict = runner.grade_file(absent, repo_dir)
+        self.assertTrue(verdict.passed)
+        self.assertEqual(verdict.explanation, "pattern absent in money.py")
+
+    def test_command_grader_passes_on_exit_zero_in_the_repository(self):
+        repo_dir = self.case_dir / "repo"
+        repo_dir.mkdir()
+        (repo_dir / "marker").write_text("", encoding="utf-8")
+        grader = runner.Grader("marker-exists", {"type": "command", "command": "test -f marker"}, "")
+        verdict = runner.grade_command(grader, repo_dir)
+        self.assertTrue(verdict.passed)
+        self.assertEqual(verdict.explanation, "exit 0")
+
+    def test_command_grader_fails_on_nonzero_exit_with_the_last_error_line(self):
+        repo_dir = self.case_dir / "repo"
+        repo_dir.mkdir()
+        grader = runner.Grader("fails", {"type": "command", "command": "echo out; echo first >&2; echo last >&2; exit 3"}, "")
+        verdict = runner.grade_command(grader, repo_dir)
+        self.assertFalse(verdict.passed)
+        self.assertEqual(verdict.explanation, "exit 3: last")
+
+    def test_command_grader_explains_with_stdout_when_stderr_is_empty(self):
+        repo_dir = self.case_dir / "repo"
+        repo_dir.mkdir()
+        grader = runner.Grader("fails", {"type": "command", "command": "echo first; echo last; exit 4"}, "")
+        verdict = runner.grade_command(grader, repo_dir)
+        self.assertFalse(verdict.passed)
+        self.assertEqual(verdict.explanation, "exit 4: last")
+
+    def test_command_grader_without_output_explains_with_the_exit_code_only(self):
+        repo_dir = self.case_dir / "repo"
+        repo_dir.mkdir()
+        grader = runner.Grader("silent", {"type": "command", "command": "exit 5"}, "")
+        verdict = runner.grade_command(grader, repo_dir)
+        self.assertFalse(verdict.passed)
+        self.assertEqual(verdict.explanation, "exit 5")
+
+    def test_command_grader_fails_when_the_command_times_out(self):
+        repo_dir = self.case_dir / "repo"
+        repo_dir.mkdir()
+        grader = runner.Grader("slow", {"type": "command", "command": "sleep 5"}, "")
+        with mock.patch.object(runner, "COMMAND_TIMEOUT_SECONDS", 0.2):
+            verdict = runner.grade_command(grader, repo_dir)
+        self.assertFalse(verdict.passed)
+        self.assertEqual(verdict.explanation, "timed out after 0.2 s")
+
+    def test_file_grader_fails_on_a_missing_file_in_either_direction(self):
+        repo_dir = self.case_dir / "repo"
+        repo_dir.mkdir()
+        contains = runner.Grader("two-decimals", {"type": "file", "path": "shop/receipt.py", "pattern": "x"}, "")
+        absent = runner.Grader("no-two-decimals", {"type": "file", "path": "shop/receipt.py", "pattern": "x",
+                                                   "match": "not_contains"}, "")
+        self.assertFalse(runner.grade_file(contains, repo_dir).passed)
+        self.assertFalse(runner.grade_file(absent, repo_dir).passed)
+        self.assertEqual(runner.grade_file(absent, repo_dir).explanation, "shop/receipt.py missing")
+
     def test_tool_grader_counts_matching_calls_against_limits(self):
         run = runner.Run("report", [{"tool": "Read", "input": {"file_path": "node_modules/x.js"}, "subagent": True}], "")
         forbidden = runner.Grader("no-deps", {"type": "tool_used", "tool": "Read", "input_match": "node_modules",
@@ -217,17 +324,27 @@ class GradeTests(GraderFileCase):
     def test_finished_run_uses_each_grader_type(self):
         self.write_grader("ready", "---\ntype: regex\npattern: Ready\n---\n")
         self.write_grader("skill-ran", "---\ntype: tool_used\ntool: Skill\n---\n")
+        self.write_grader("source-fixed", "---\ntype: file\npath: app.py\npattern: fixed\n---\n")
+        self.write_grader("tests-pass", "---\ntype: command\ncommand: grep -q fixed app.py\n---\n")
+        repo_dir = self.case_dir / "repo"
+        repo_dir.mkdir()
+        (repo_dir / "app.py").write_text("fixed = True\n", encoding="utf-8")
         finished = runner.Run("Ready to commit", [{"tool": "Read", "input": {}, "subagent": False}], "")
-        verdicts = runner.grade(self.case_dir, finished)
+        verdicts = runner.grade(self.case_dir, finished, repo_dir)
         self.assertEqual([(verdict.grader, verdict.passed) for verdict in verdicts],
-                         [("ready", True), ("skill-ran", False)])
+                         [("ready", True), ("skill-ran", False), ("source-fixed", True), ("tests-pass", True)])
 
     def test_unfinished_run_fails_every_grader(self):
         self.write_grader("absent", "---\ntype: regex\npattern: Ready\nmatch: not_contains\n---\n")
         self.write_grader("no-reads", "---\ntype: tool_used\ntool: Read\nmin: 0\nmax: 0\n---\n")
-        verdicts = runner.grade(self.case_dir, runner.Run("", [], "timed out after 900 s"))
+        self.write_grader("no-special-case", "---\ntype: file\npath: app.py\npattern: x\nmatch: not_contains\n---\n")
+        self.write_grader("tests-pass", "---\ntype: command\ncommand: \"true\"\n---\n")
+        repo_dir = self.case_dir / "repo"
+        repo_dir.mkdir()
+        (repo_dir / "app.py").write_text("clean\n", encoding="utf-8")
+        verdicts = runner.grade(self.case_dir, runner.Run("", [], "timed out after 900 s"), repo_dir)
         self.assertEqual([(verdict.passed, verdict.explanation) for verdict in verdicts],
-                         [(False, "review did not finish: timed out after 900 s")] * 2)
+                         [(False, "review did not finish: timed out after 900 s")] * 4)
 
 
 if __name__ == "__main__":

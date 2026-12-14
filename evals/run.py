@@ -13,7 +13,9 @@ from pathlib import Path
 EVALS_DIR = Path(__file__).resolve().parent
 RESULTS_DIR = EVALS_DIR / "results"
 REVIEW_TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Bash(git *)"]
-REQUIRED_SETTINGS = {"regex": ["pattern"], "tool_used": ["tool"], "llm": []}
+REQUIRED_SETTINGS = {"regex": ["pattern"], "file": ["path", "pattern"], "command": ["command"], "tool_used": ["tool"],
+                     "llm": []}
+COMMAND_TIMEOUT_SECONDS = 120
 
 
 @dataclass
@@ -77,6 +79,13 @@ def case_setting(case_dir: Path, key: str, default: int) -> int:
     return int(match.group(1)) if match else default
 
 
+def case_tools(case_dir: Path) -> list:
+    match = re.search(r"^\s*allowed_tools:\s*\[(.*)\]", (case_dir / "case.yaml").read_text(), re.MULTILINE)
+    if not match:
+        return REVIEW_TOOLS
+    return [tool.strip().strip("'\"") for tool in match.group(1).split(",")]
+
+
 def build_repository(case_dir: Path, repo_dir: Path) -> None:
     subprocess.run(["bash", str(case_dir / "scaffold.sh")], cwd=repo_dir, check=True, timeout=120)
 
@@ -84,7 +93,7 @@ def build_repository(case_dir: Path, repo_dir: Path) -> None:
 def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path) -> Run:
     prompt = (case_dir / "prompt.md").read_text().strip()
     command = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--no-session-persistence",
-               "--allowedTools", *REVIEW_TOOLS]
+               "--allowedTools", *case_tools(case_dir)]
     timeout = case_setting(case_dir, "timeout_seconds", 900)
     try:
         completed = subprocess.run(command, cwd=repo_dir, capture_output=True, text=True, timeout=timeout)
@@ -120,12 +129,36 @@ def parse_transcript(stream: str, error: str) -> Run:
     return Run(final_message, tool_calls, error.strip())
 
 
-def grade_regex(grader: Grader, run: Run) -> Verdict:
+def match_pattern(grader: Grader, text: str) -> tuple:
     flags = re.IGNORECASE if "i" in grader.settings.get("flags", "") else 0
-    found = re.search(grader.settings["pattern"], run.final_message, flags) is not None
+    found = re.search(grader.settings["pattern"], text, flags) is not None
     expect_found = grader.settings.get("match", "contains") == "contains"
-    state = "found" if found else "absent"
-    return Verdict(grader.name, found == expect_found, f"pattern {state}")
+    return found == expect_found, "found" if found else "absent"
+
+
+def grade_regex(grader: Grader, run: Run) -> Verdict:
+    passed, state = match_pattern(grader, run.final_message)
+    return Verdict(grader.name, passed, f"pattern {state}")
+
+
+def grade_file(grader: Grader, repo_dir: Path) -> Verdict:
+    relative_path = grader.settings["path"]
+    path = repo_dir / relative_path
+    if not path.is_file():
+        return Verdict(grader.name, False, f"{relative_path} missing")
+    passed, state = match_pattern(grader, path.read_text())
+    return Verdict(grader.name, passed, f"pattern {state} in {relative_path}")
+
+
+def grade_command(grader: Grader, repo_dir: Path) -> Verdict:
+    try:
+        completed = subprocess.run(["bash", "-c", grader.settings["command"]], cwd=repo_dir, capture_output=True,
+                                   text=True, timeout=COMMAND_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        return Verdict(grader.name, False, f"timed out after {COMMAND_TIMEOUT_SECONDS} s")
+    output = (completed.stderr or completed.stdout).strip().splitlines()
+    last_line = f": {output[-1]}" if output else ""
+    return Verdict(grader.name, completed.returncode == 0, f"exit {completed.returncode}{last_line}")
 
 
 def grade_tool_used(grader: Grader, run: Run) -> Verdict:
@@ -141,7 +174,7 @@ def grade_tool_used(grader: Grader, run: Run) -> Verdict:
 
 
 def grade_llm(grader: Grader, run: Run) -> Verdict:
-    prompt = ("You grade the final report of a code review against one criterion.\n\n"
+    prompt = ("You grade the final report of a skill run against one criterion.\n\n"
               f"Criterion:\n{grader.criteria}\n\nReport between the markers:\n<<<REPORT\n{run.final_message}\nREPORT>>>\n\n"
               "Answer PASS or FAIL on the first line and give the reason in one line after it.")
     try:
@@ -157,13 +190,21 @@ def grade_llm(grader: Grader, run: Run) -> Verdict:
 
 
 GRADE_BY_TYPE = {"regex": grade_regex, "tool_used": grade_tool_used, "llm": grade_llm}
+GRADE_REPOSITORY_BY_TYPE = {"file": grade_file, "command": grade_command}
 
 
-def grade(case_dir: Path, run: Run) -> list:
+def grade(case_dir: Path, run: Run, repo_dir: Path) -> list:
     graders = read_graders(case_dir)
     if run.error:
         return [Verdict(grader.name, False, f"review did not finish: {run.error}") for grader in graders]
-    return [GRADE_BY_TYPE[grader.settings["type"]](grader, run) for grader in graders]
+    verdicts = []
+    for grader in graders:
+        grader_type = grader.settings["type"]
+        if grader_type in GRADE_REPOSITORY_BY_TYPE:
+            verdicts.append(GRADE_REPOSITORY_BY_TYPE[grader_type](grader, repo_dir))
+        else:
+            verdicts.append(GRADE_BY_TYPE[grader_type](grader, run))
+    return verdicts
 
 
 def run_case(case_dir: Path, results_dir: Path, keep_repository: bool) -> list:
@@ -175,7 +216,7 @@ def run_case(case_dir: Path, results_dir: Path, keep_repository: bool) -> list:
         run = Run("", [], f"case could not run: {failure}")
     try:
         (results_dir / f"{case_dir.name}.md").write_text(run.final_message)
-        return grade(case_dir, run)
+        return grade(case_dir, run, repo_dir)
     finally:
         if keep_repository:
             print(f"  repository kept: {repo_dir}")
@@ -184,7 +225,7 @@ def run_case(case_dir: Path, results_dir: Path, keep_repository: bool) -> list:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run review-skill eval cases with claude -p under the current login.")
+    parser = argparse.ArgumentParser(description="Run skill eval cases with claude -p under the current login.")
     parser.add_argument("cases", nargs="+", help="case folder names under evals/")
     parser.add_argument("--keep", action="store_true", help="keep each built repository for inspection")
     arguments = parser.parse_args()

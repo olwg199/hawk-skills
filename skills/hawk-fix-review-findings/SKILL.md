@@ -37,9 +37,10 @@ Work one active review item at a time:
 
 - Start at its reported file and line. Read only the changed code, directly related definitions, callers, tests, or contracts needed to understand and repair it.
 - Expand investigation only when the local evidence requires it. Do not read or re-review the full diff, perform broad repository sweeps, or reopen general review questions.
-- Do not repeat the full review, but inspect enough local context to confirm the reported trigger and outcome and choose a proportionate repair. Skip a finding when direct context makes it stale, duplicate, invalid, already resolved, dependent on an imaginary edge case, or already handled with the required observable outcome; state why.
+- Do not repeat the full review, but inspect enough local context to confirm the reported trigger and outcome. Fix a finding only when that context proves it: for a runtime finding, a real caller, input or state that the code actually produces, or an external boundary the code exposes (user input, files, network, public API), reaches the reported outcome; for a docs, instruction or simplification item, the cited contradiction, gap or duplicate is in the current text. Skip it, naming the missing proof in one line, when it is stale, duplicate, invalid, already resolved, already handled with the required observable outcome, or unproven (its trigger needs inputs, states or call orders that nothing in the code produces). Never add defensive code for such inputs.
 - Before editing, identify any active review item that needs a breaking API or data-contract change, migration, permission change, or unresolved product-behavior choice. If one exists, present the affected item and concrete options in the question shape of [report and question format](references/report-format.md), then wait for direction before editing any files. Keep the batch atomic.
-- Fix the demonstrated outcome with the clearest safe root-cause patch, not necessarily the reviewer's suggested mechanism or the fewest files or lines. Do not add unrelated refactors, cleanups, or behavior changes.
+- Before editing, write the cause in one line: the wrong rule or assumption, not the symptom at the reported line. Search for the same cause with one search of its pattern in the finding's file and in the files that repeat the same rule or text, without reading the whole area. Repair a match in the same change only when the proof rule above holds for it, and report matches outside the files you may edit (owned paths when delegated) as suggestions. Repair a generated or packaged copy in its source. Fix the cause with the clearest safe patch, not necessarily the reviewer's suggested mechanism or the fewest files or lines. Do not add unrelated refactors, cleanups, or behavior changes.
+- Stop and rethink when a repair grows well beyond the finding, needs a new flag, parameter or special case, conflicts with another item's repair, reworks a place that an earlier fix shown in this conversation already changed, or a check shows a production regression. Write the cause again, compare it with one other approach (a repair at a different layer, or repairing the earlier fix's cause instead of adding to it), and take the one that adds fewer new paths. Never revert changes that neither this run nor an earlier fix in this conversation made; report the conflict instead. When the choice changes behavior, undo this item's own edits, mark it `blocked` with the options, and continue the others.
 - Shape every repair by the [clear-code rules](references/code-clarity.md): methods, splitting, error handling and comments. When several real failures require the same outcome, repair them at the project's existing error boundary.
 - Supplied knowledge or agent compatibility findings are repair items.
   Fix their documented inconsistency, links, or imports within supplied scope as "Replace, never append" in the
@@ -65,7 +66,7 @@ This skill is shared by Claude Code, Codex and Antigravity; do not assume a host
 
 1. Unless the user requests single-agent work or disables sub-agents, discover and use sub-agents when the active review items can be separated safely.
 2. Group active review items into at most three non-overlapping path or subsystem scopes. Delegate only independent groups.
-3. Give every implementation agent its review-item IDs, owned paths, relevant local context, constraints to preserve, and these rules: edit only owned paths (touching a test file only when it is in its owned paths for a finding); do not run tests, typechecks, linters, builds, commits, or checks; never weaken assertions or add new tests; do not edit shared planning/output files; return control before expanding edit scope.
+3. Give every implementation agent its review-item IDs, owned paths, relevant local context, constraints to preserve, the proof, cause and stop rules in `Scope and decisions`, and these rules: edit only owned paths (touching a test file only when it is in its owned paths for a finding); do not run tests, typechecks, linters, builds, commits, or checks; never weaken assertions or add new tests; do not edit shared planning/output files; return control before expanding edit scope, and return an item to the coordinator instead of asking the user.
 4. Allow parallel writers only when each agent has exclusive paths. Otherwise, use agents for focused investigation and have the coordinator apply the edits sequentially.
 5. Integrate delegated changes before starting verification. Resolve conflicts and preserve all accepted finding fixes.
 6. If sub-agents are unavailable or the review items are coupled, complete the same item-local workflow sequentially. Mention an unavailable-tooling fallback only when it caused the sequential mode.
@@ -75,11 +76,12 @@ This skill is shared by Claude Code, Codex and Antigravity; do not assume a host
 Run verification only after all accepted fixes are integrated.
 
 1. Read applicable repository instructions and identify existing targeted tests, typechecks, linters, or build commands for the combined changed areas.
-2. Run the smallest relevant existing checks once for the whole batch. Do not run a full suite unless repository instructions require it or the user asks.
-3. If a check fails because of this batch, apply the test-failure classification and update rules in `Scope and decisions` (never weaken assertions to force a pass), then rerun the affected check after any edit. Do not validate individual delegated patches in isolation.
-4. If a failing test remains (implementation-coupled, ambiguous contract, or another test that cannot be updated automatically), do not simply refuse and stop. Present the failing test, the diagnosis, and your concrete proposed fix (exactly how you would rewrite, update, or remove it), then ask the user in the question shape of [report and question format](references/report-format.md#questions) whether to apply that fix or leave the test unchanged. If the user confirms, apply the approved test fix and rerun the affected check before writing the final report; if the user declines, leave the test unchanged and report it as `test unchanged`.
-5. If a check is unavailable, fails for an apparent pre-existing reason, or cannot cover a finding, report that limitation plainly.
-6. Inspect the final diff only to confirm that it contains the intended fixes and no accidental out-of-scope edits; do not perform another code review.
+2. Read each changed hunk once: what input or path does it now break, and does its size fit the item it repairs? Repair what this finds before running checks.
+3. Run the smallest relevant existing checks once for the whole batch. Do not run a full suite unless repository instructions require it or the user asks.
+4. If a check fails because of this batch, apply the test-failure classification and update rules in `Scope and decisions` (never weaken assertions to force a pass); for a production regression, first apply the stop-and-rethink rule there. Then rerun the affected check after any edit. Do not validate individual delegated patches in isolation.
+5. If a failing test remains (implementation-coupled, ambiguous contract, or another test that cannot be updated automatically), do not simply refuse and stop. Present the failing test, the diagnosis, and your concrete proposed fix (exactly how you would rewrite, update, or remove it), then ask the user in the question shape of [report and question format](references/report-format.md#questions) whether to apply that fix or leave the test unchanged. If the user confirms, apply the approved test fix and rerun the affected check before writing the final report; if the user declines, leave the test unchanged and report it as `test unchanged`.
+6. If a check is unavailable, fails for an apparent pre-existing reason, or cannot cover a finding, report that limitation plainly.
+7. Inspect the final diff only to confirm that it contains the intended fixes and no accidental out-of-scope edits; do not perform another code review.
 
 ## Close the docs
 
@@ -97,10 +99,14 @@ options appear as statements under the blocked item:
 
 - **Fixed `F1` `path/to/file:42`** — unknown status saved as `draft` → mapped to the fallback.
 - **Fixed `S1` `path/to/helper:14`** — duplicate rules → the shared validator.
-- **Skipped `F2` `path/to/file:87`** — stale, duplicate or already handled.
+- **Skipped `F2` `path/to/file:87`** — reason in one line: stale, duplicate, already handled, or the missing proof.
 - **Blocked `F3` `path/to/file:19` — short title**
   - **Decision needed:** what must be decided, one line.
   - **Options:** one line each, what it gives and what it costs.
+
+Suggestions:  *(only when present)*
+
+- **`path/to/other:30`** — same cause outside the files this run may edit; what repairing it gives.
 
 Verification:
 
