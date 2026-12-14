@@ -3,4 +3,4 @@ interface:
   short_description: "Review project rules against global rules"
   default_prompt: "Use $hawk-project-rules-review to review this project's rules and agent config."
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

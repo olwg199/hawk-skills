@@ -16,7 +16,9 @@ description: >-
 
 Invocation text: $ARGUMENTS
 
-If that line is empty or shows a literal placeholder (for example in Codex), use any text after the skill name in the user's message. It describes the task to build, fix, investigate, or resume, together with recent chat context.
+If the invocation text is empty or a literal placeholder, use the entire user request.
+Strip the skill name only when it starts the request as a command.
+Use the input and recent chat context to identify the task to build, fix, investigate, or resume.
 
 Maintain a durable outcome for each task, proportional to its uncertainty and consequences. The coordinator alone edits records and project memory. Never store secrets, raw tool output, transcripts, or private reasoning there. User instructions and existing authorization take precedence. Never commit automatically.
 

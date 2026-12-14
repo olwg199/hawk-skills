@@ -60,16 +60,15 @@ secrets, and caches. Generated knowledge does not override project instructions.
 - Check applicable current docs/knowledge against changed behavior, contracts,
   command definitions, or placement. Require a demonstrated contradiction or a
   documented missing update; routine edits need not change every knowledge file.
-- Doc text the diff adds that breaks the [core rules](doc-writing.md#core-rules) is a P3 finding whose fix deletes,
-  merges or rewrites in place. Every doc fix the review proposes follows "Replace, never append" in the
-  [core rules](doc-writing.md#core-rules).
+- Cosmetic duplication alone is not a finding. Show which instruction, command or decision would mislead
+  a reader or break a required contract. Follow [Replace, never append](doc-writing.md#core-rules) for repairs.
 - Run `doc-tool.py open` and `touched` as [after work](doc-writing.md#after-work)
   says, on the docs that describe the work; they list places to read, not
   findings. A work item the change finished that is not `done`, an open
   question it answered that is still open, or a fact it made wrong is a
   documented missing update; review reports it and never closes docs itself.
 - Discover affected legacy `.codex/hawk-build.md`, its design notes,
-  `.codex/mobile-ui-builder.md`, and `.build/` history when no usable canonical
+  and `.build/` history when no usable canonical
   counterpart exists. If active affected records still need migration, make it
   a blocking finding and name source/destination paths. Give an explicit action,
   for example `$hawk-docs Migrate the affected Hawk records to
@@ -101,7 +100,7 @@ agent resolves them or reports a material limitation before deciding readiness.
 A normal task missing a known essential instruction, a documented command that
 no longer exists, a broken required import/link, demonstrated lost knowledge, or affected
 unmigrated active records is concrete evidence. Dates, wording preferences,
-duplication the change did not add, and missing tests are not blockers. Historical old paths
+cosmetic duplication, and missing tests are not blockers. Historical old paths
 and decisions remain provenance; inspect live routes and current knowledge.
 
 Keep accepted defects as ordinary prioritized `F1` findings with precise repair

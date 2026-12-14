@@ -2,3 +2,5 @@ interface:
   display_name: "Hawk Skills Update"
   short_description: "Pull hawk-skills updates and refresh links"
   default_prompt: "Use $hawk-skills-update to update hawk-skills and refresh installed links."
+policy:
+  allow_implicit_invocation: true

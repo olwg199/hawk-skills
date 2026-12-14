@@ -8,8 +8,6 @@ Current source and project instructions take precedence over stored notes.
 - Hawk Build design notes: `hawk-build/design/`, created when needed.
 - Hawk Build task records: `hawk-build/builds/`; the skill creates its history
   index there when recording new work.
-- Mobile UI Builder conventions: `hawk-mobile-ui-builder/project.md`, created
-  when that skill saves project-specific UI knowledge.
 
 Storage was moved from `.codex/` memory and `.build/` history. Existing record
 content, IDs, and historical path mentions are preserved. Old paths inside

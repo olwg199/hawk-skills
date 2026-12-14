@@ -2,3 +2,5 @@ interface:
   display_name: "Hawk Build"
   short_description: "Plan and build a feature, fix, or refactor"
   default_prompt: "Use $hawk-build to plan and build this task."
+policy:
+  allow_implicit_invocation: true

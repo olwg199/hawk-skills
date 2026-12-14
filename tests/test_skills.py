@@ -68,21 +68,6 @@ class SkillsLintTest(unittest.TestCase):
                 self.assertTrue(fm.get("description"))
                 self.assertIn("Invocation text: $ARGUMENTS", body)
 
-    def test_openai_yaml_matches_explicit_invocation(self):
-        for skill_dir in self.skill_dirs():
-            with self.subTest(skill=skill_dir.name):
-                openai_yaml = skill_dir / "agents" / "openai.yaml"
-                self.assertTrue(openai_yaml.is_file(), f"Missing {openai_yaml}")
-                yaml_text = openai_yaml.read_text(encoding="utf-8")
-                fm, _ = parse_frontmatter((skill_dir / "SKILL.md").read_text(encoding="utf-8"))
-                desc = fm.get("description", "").lower()
-                if "use only when the user" in desc:
-                    self.assertIn(
-                        "allow_implicit_invocation: false",
-                        yaml_text,
-                        f"{skill_dir.name} is explicit-only in description but lacks allow_implicit_invocation: false",
-                    )
-
     def test_relative_links_in_skill_markdown_resolve(self):
         for skill_dir in self.skill_dirs():
             for md_file in sorted(skill_dir.rglob("*.md")):

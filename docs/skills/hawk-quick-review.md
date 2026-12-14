@@ -12,8 +12,8 @@ Reviews your uncommitted local changes before a commit, with reviewer perspectiv
 - Every run covers all uncommitted changes, also right after fixes, unless you narrow the scope.
 - Fresh researchers (UI, logic, data, security, API, always simplification) gather candidates; they run on the host's
   middle tier or stronger, never above the chat's own model.
-- The main agent checks each candidate against the source and reports only evidence-backed findings (`F1`), up to three
-  each of simplification leads (`S1`) and test ideas (`T1`), plus a suggested commit message.
+- The main agent checks what users rely on in each area and groups failures by cause. Accepted limits of a
+  best-effort tool stay out of the findings. A broken guarantee or regression still blocks the commit.
 - Every run checks knowledge and agent compatibility, including that docs were closed after the work.
 - Read-only: fixes go to [hawk-fix-review-findings](hawk-fix-review-findings.md).
 

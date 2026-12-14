@@ -26,18 +26,16 @@ Codex).
 
 ## Maintaining these skills
 
-Edit `docs/agent-instruction-layout.md`, `docs/report-format.md`, `docs/review-core.md`, `docs/rules-comparison.md`, `docs/doc-writing.md` or
-`docs/code-clarity.md` once, then run `python3 scripts/sync-agent-instructions.py --write` to package them into the skills that use them
-(the layout into Build, Docs, Mobile UI Builder and Quick Review, the report format into every skill, the review core into Project Review and Quick Review, the rules comparison into
-Environment Setup and Project Rules Review, the doc-writing rules into Build, Docs, Fix Review Findings, Mobile UI Builder and Quick Review, the clear-code rules into Build, Fix Review Findings, Mobile UI Builder, Project Review and Quick Review, and
-some sections between marker lines into the global rules: the "Length" section of the report format into `environment/rules.md`,
-and the "Core rules" sections of doc-writing and clear-code rules into `environment/tools/`, which agents read before writing docs or code).
-Run `python3 scripts/sync-agent-instructions.py --check` to detect drift.
-Each installed skill contains its own copy and has no dependency on the other.
+Edit shared instructions in `docs/`. See `PACKAGES` and `SECTIONS` in the
+[sync script](../scripts/sync-agent-instructions.py) for the source files and their destinations.
+Run `python3 scripts/sync-agent-instructions.py --write` to refresh copies and use `--check` to detect drift.
 
-Validate skill metadata with the active Skill Creator's validator. A skill that runs only when its name is given ("explicitly invokes or names") says so in its
-description (Claude Code and Antigravity read only that) and sets `policy.allow_implicit_invocation: false` in `agents/openai.yaml`
-for Codex; SKILL.md frontmatter keeps only portable keys. Check actual local links
+Keep `hawk-docs` installed alongside Build, Quick Review and Fix Review Findings.
+Their documentation checks use [doc-tool.py](../skills/hawk-docs/scripts/doc-tool.py) from that skill.
+
+Validate skill metadata with the active Skill Creator's validator.
+Codex uses `policy.allow_implicit_invocation: true` in `agents/openai.yaml`. Keep only portable keys in SKILL.md frontmatter.
+Check actual local links
 and run `git diff --check`. Inspect host loading separately when relevant;
 file inspection alone does not establish runtime execution.
 

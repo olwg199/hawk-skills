@@ -4,9 +4,9 @@ description: >-
   Review one project's agent rules and agent config against the user's global rules: AGENTS.md, CLAUDE.md, CODEX.md,
   GEMINI.md, CLAUDE.local.md, nested rule files, everything they import or reference, and the project's Claude, Codex,
   Antigravity and MCP settings. Finds rules that repeat or contradict the global ones, stale references, layout problems
-  and settings that undo global protections, then fixes the project files only after the user picks Apply. Use only when
-  the user explicitly invokes or names `hawk-project-rules-review`, including `$hawk-project-rules-review` and
-  `/hawk-project-rules-review`. Do not use for the global or per-computer rules (that is hawk-environment-setup), for
+  and settings that undo global protections, then fixes the project files only after the user picks Apply.
+  Use when the user asks to review project agent rules or settings against global rules.
+  Do not use for the global or per-computer rules (that is hawk-environment-setup), for
   writing or migrating project docs (that is hawk-docs) or for reviewing code.
 ---
 
@@ -14,9 +14,9 @@ description: >-
 
 Invocation text: $ARGUMENTS
 
-If that line is empty or shows a literal placeholder (for example in Codex), use any text after the skill name in the
-user's message. It may name a project folder or a narrower focus; otherwise review the git repository of the current
-folder.
+If the invocation text is empty or a literal placeholder, use the entire user request.
+Strip the skill name only when it starts the request as a command.
+Use the requested project folder and focus. If no folder is given, review the current git repository.
 
 Compare what a project tells the agents with what the user's global rules already say, as
 [rules comparison](references/rules-comparison.md) describes. Read-only until the user picks Apply; then change only the
@@ -31,7 +31,7 @@ Read what applies to every project on this computer, whichever exist:
   (`~/.claude/hawk-tools/`, `~/.codex/hawk-tools/`, `~/.gemini/antigravity/hawk-tools/`).
 - Global agent config: `~/.claude/settings.json` (permissions, hooks, `attribution`, `includeCoAuthoredBy`), the
   user-scope `mcpServers` in `~/.claude.json`, `~/.codex/config.toml` (MCP servers, approval and sandbox settings),
-  `~/.gemini/config/hooks.json` and `~/.gemini/config/mcp_config.json`.
+  `~/.codex/hooks.json`, `~/.gemini/config/hooks.json` and `~/.gemini/config/mcp_config.json`.
 
 Never print secrets from these files (tokens, keys, `env` values); refer to them by name.
 
@@ -47,7 +47,7 @@ From the git root, list each file you read:
   and check each: it exists and still matches the code (for example, a named `npm run <script>` is in `package.json`, a
   named script is in the `scripts/` folder, and a documented folder layout matches the tree).
 - **Agent config:** `.claude/settings.json`, `.claude/settings.local.json`, `.codex/config.toml`, `.mcp.json`,
-  `.agents/hooks.json` and `.agents/mcp_config.json`.
+  `.codex/hooks.json`, `.agents/hooks.json` and `.agents/mcp_config.json`.
 
 Do not review project skills, commands, plugins or agents (`.claude/skills`, `.claude/commands`, `.claude/agents`,
 `.agents/skills`, `.agents/plugins`, `.agents/agents`), git settings, or rule files of other tools (`.cursor/rules`,

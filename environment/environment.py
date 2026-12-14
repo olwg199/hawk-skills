@@ -2,7 +2,7 @@
 """Install the owner's agent environment (the hawk-skills environment/ folder) into the home folder, or check it.
 Python 3.9 or later, standard library only.
 
-  apply    (default) write the rule files and hook copies home, merge Claude and Antigravity hook settings, set the git
+  apply    (default) write the rule files and hook copies home, merge agent hook settings, set the git
            hooks path and core.autocrlf input
   check    report the state of every item and scan environment/ for private data; change nothing
 
@@ -10,6 +10,7 @@ Every home file this script manages is a plain copy, never a link:
   ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md,  environment/rules.md + environment/<agent>/rules.md + this computer's own
   ~/.gemini/config/AGENTS.md                ~/.hawk-environment/local/<agent>.md (paths, installed tools; never in git)
   ~/.claude/hooks/hawk/*                    copies of environment/hooks/*
+  ~/.codex/hooks/hawk/*                     copies of environment/hooks/*
   ~/.gemini/config/hooks/hawk/*             copies of environment/hooks/*
   ~/.githooks/*                             copies of environment/git-hooks/*
   ~/.claude/hawk-tools/*,                   tool instructions: copies of environment/tools/* and this computer's
@@ -29,6 +30,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -56,11 +58,15 @@ TOOL_LINK = re.compile(r"\{tools\}/([\w-]+\.md)")
 # files in those folders (the user's own hooks) are left alone.
 COPIES = (
     ("hooks", ".claude/hooks/hawk"),
+    ("hooks", ".codex/hooks/hawk"),
     ("hooks", ".gemini/config/hooks/hawk"),
     ("git-hooks", ".githooks"),
 )
 COPY_FOLDERS = [dst for _, dst in COPIES] + [tools_dir for _, _, tools_dir in RULES]
 CLAUDE_HOOK_FOLDER = ".claude/hooks/hawk"
+CODEX_HOOK_FOLDER = ".codex/hooks/hawk"
+CODEX_HOOKS = ("no_ai_in_pr.py", "no_secret_output.py")
+HOOK_RUNNER = "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')"
 AGY_HOOK_FOLDER = ".gemini/config/hooks/hawk"
 # PreToolUse hooks this script registers: (script, Claude Code matcher), and (named hook, script, Antigravity tools).
 CLAUDE_HOOKS = (
@@ -154,6 +160,8 @@ def load_state():
 
 def status(rel, want, state):
     """ok, missing, outdated (written by this script and unchanged since) or CHANGED."""
+    if is_link(HOME / rel):
+        return "CHANGED"
     have = read_bytes(HOME / rel)
     if have is None:
         return "missing"
@@ -185,7 +193,16 @@ def guard_links(dry, chosen, stamp):
     """A copy folder that is a link (to a dotfiles folder, say) is CHANGED: nothing is written through it unless --replace
     names it, which moves the link to the backups. Return (lines, problems, folders left as links)."""
     lines, problems, blocked = [], 0, set()
+    for parent in reversed(Path(CODEX_HOOK_FOLDER).parents):
+        if parent != Path(".") and is_link(HOME / parent):
+            blocked.add(parent.as_posix())
+            lines.append(f"SETTINGS   ~/{parent.as_posix()} is a link. Use a regular directory before applying "
+                         "changes under it. The link and its target were left untouched.")
+            problems += 1
+            break
     for rel in COPY_FOLDERS:
+        if any(rel.startswith(folder + "/") for folder in blocked):
+            continue
         path = HOME / rel
         if not is_link(path):
             continue
@@ -260,14 +277,16 @@ def merge_json_settings(rel, update, dry, stamp, ok_line, dry_line, set_line):
     """Load ~/<rel> as a JSON object, apply update(want) in place, and check or write it with a backup."""
     path = HOME / rel
     try:
-        data = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
+        raw = path.read_bytes() if path.is_file() else b"{}"
+        data = json.loads(raw.decode("utf-8-sig"))
         if not isinstance(data, dict):
             raise TypeError
         want = json.loads(json.dumps(data))
         update(want)
     except (ValueError, AttributeError, TypeError):
         return f"SETTINGS   ~/{rel} is not valid JSON or has an unexpected shape; left unchanged", True
-    if want == data:
+    needs_utf8 = rel == ".codex/hooks.json" and raw.startswith(b"\xef\xbb\xbf")
+    if want == data and not needs_utf8:
         return ok_line, False
     if dry:
         return dry_line, False
@@ -289,10 +308,9 @@ def merge_settings(dry, stamp):
     user's other hooks stay, even in the same matcher entry. The registered command runs the
     script only when it exists, because a missing script would exit 2, which Claude Code treats as "block" for every
     shell command. The old file is copied to the backups before it is rewritten."""
-    runner = "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')"
     own = []
     for script, matcher in CLAUDE_HOOKS:
-        command = hook_command(f"{CLAUDE_HOOK_FOLDER}/{script}", runner)
+        command = hook_command(f"{CLAUDE_HOOK_FOLDER}/{script}", HOOK_RUNNER)
         own.append({"matcher": matcher, "hooks": [{"type": "command", "command": command}]})
 
     def is_own(hook):
@@ -321,6 +339,94 @@ def merge_settings(dry, stamp):
         dry_line="settings.json needs the attribution keys or the hawk hooks (apply sets them)",
         set_line="settings.json: attribution keys and hawk hooks set",
     )
+
+
+def is_python_launcher(prefix):
+    if os.name == "nt":
+        match = re.fullmatch(r"& '((?:[^']|'')+)'|\"([^\"]+)\"", prefix)
+        if not match:
+            return False
+        executable = match[1].replace("''", "'") if match[1] else match[2]
+    else:
+        try:
+            args = shlex.split(prefix)
+        except ValueError:
+            return False
+        if len(args) != 1 or shlex.quote(args[0]) != prefix:
+            return False
+        executable = args[0]
+    path = Path(executable)
+    return path.is_absolute() and re.fullmatch(r"(?:pythonw?|pypy)[\d.]*t?(?:\.exe)?", path.name, re.I) is not None
+
+
+def merge_codex_hooks(scripts, dry, stamp):
+    rel = ".codex/hooks.json"
+    if is_link(HOME / rel):
+        return ("SETTINGS   ~/.codex/hooks.json is a link. Keep its target intact and replace the link with "
+                "a regular copy of the settings before running apply again."), True
+    commands = {}
+    conflicts = set()
+    for script in scripts:
+        target = HOME / CODEX_HOOK_FOLDER / script
+        if os.name == "nt":
+            python = Path(sys.executable).as_posix().replace("'", "''")
+            path = target.as_posix().replace("'", "''")
+            suffix = f""" -I -c "{HOOK_RUNNER}" '{path}'"""
+            legacy = f' -I -c "{HOOK_RUNNER}" "{target.as_posix()}"'
+            commands[script] = (f"& '{python}'{suffix}", (suffix, legacy))
+        else:
+            suffix = " " + shlex.join(["-I", "-c", HOOK_RUNNER, str(target)])
+            commands[script] = (shlex.quote(sys.executable) + suffix, (suffix,))
+
+    def update(want):
+        hooks = want.setdefault("hooks", {})
+        entries = hooks.setdefault("PreToolUse", [])
+        if not isinstance(entries, list):
+            raise TypeError
+        missing = dict(commands)
+        for entry in entries:
+            actions = entry.get("hooks")
+            if not isinstance(actions, list):
+                raise TypeError
+            if entry.get("matcher") != "^Bash$":
+                continue
+            for action in actions:
+                if action.get("type") != "command":
+                    continue
+                current = action.get("command", "")
+                if "commandWindows" in action and "command_windows" in action:
+                    raise TypeError
+                override = action.get("commandWindows", action.get("command_windows")) if os.name == "nt" else None
+                for script, (command, suffixes) in commands.items():
+                    suffix = next((tail for tail in suffixes if tail in current), None)
+                    if suffix is None and not (override and any(tail in override for tail in suffixes)):
+                        continue
+                    missing.pop(script, None)
+                    if action.get("async") or (override is not None and override != command):
+                        conflicts.add(script)
+                    elif override is None and current != command:
+                        if current.endswith(suffix) and is_python_launcher(current.removesuffix(suffix)):
+                            action["command"] = command
+                        else:
+                            conflicts.add(script)
+        if missing:
+            actions = [{"type": "command", "command": cmd} for cmd, _ in missing.values()]
+            entries.append({"matcher": "^Bash$", "hooks": actions})
+
+    line, problem = merge_json_settings(
+        rel, update, dry, stamp,
+        ok_line="~/.codex/hooks.json already has {scripts}",
+        dry_line="~/.codex/hooks.json needs an update for {scripts} (apply sets them)",
+        set_line="~/.codex/hooks.json: registered {scripts}. Review and trust them in the CLI with /hooks",
+    )
+    if problem:
+        return line, True
+    names = ", ".join(script for script in commands if script not in conflicts)
+    if conflicts:
+        issue = (f"SETTINGS   ~/.codex/hooks.json: conflicting settings for {', '.join(sorted(conflicts))} left unchanged. "
+                 "Use synchronous hooks, check commandWindows or command_windows and keep custom steps in separate hooks.")
+        line = f"{issue}\n  {line}" if names else issue
+    return line.replace("{scripts}", names, 1), bool(conflicts)
 
 
 def merge_antigravity_hooks(dry, stamp):
@@ -393,6 +499,8 @@ def main():
     known = {f"~/{rel}" for rel in COPY_FOLDERS} | set(GIT_SETTINGS)
 
     files = {rel: want for rel, want in all_files.items() if not any(rel.startswith(b + "/") for b in blocked)}
+    codex_scripts = {f"{CODEX_HOOK_FOLDER}/{name}": name for name in CODEX_HOOKS
+                     if f"{CODEX_HOOK_FOLDER}/{name}" in files}
     for rel, want in files.items():
         st = status(rel, want, state)
         dst = HOME / rel
@@ -402,6 +510,7 @@ def main():
             state["files"][rel] = digest(want)
             continue
         if st == "CHANGED" and not chosen(f"~/{rel}"):
+            codex_scripts.pop(rel, None)
             problems += 1
             lines.append(f"CHANGED    ~/{rel} was edited at home or not written by this script; apply --replace ~/{rel} "
                          "backs it up and replaces it")
@@ -418,9 +527,14 @@ def main():
         state["files"][rel] = digest(want)
         lines.append(f"installed  ~/{rel}")
 
+    if codex_scripts:
+        line, problem = merge_codex_hooks(codex_scripts.values(), dry, stamp)
+        lines.append(line)
+        problems += problem
+
     # Files written earlier whose source is gone (a hook dropped from environment/): removed unless edited since.
     for rel in sorted(set(state["files"]) - set(all_files)):
-        if any(rel.startswith(b + "/") for b in blocked):
+        if any(rel.startswith(b + "/") for b in blocked) or is_link(HOME / rel):
             continue
         have = read_bytes(HOME / rel)
         if dry:

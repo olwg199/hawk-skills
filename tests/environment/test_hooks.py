@@ -26,6 +26,16 @@ COMMANDS = [
     ('gh pr create --title "Support philanthropic donors page"', False),
     ('gh issue comment 4 --body "ask anthropic"', True),
     ('gh pr create --head claude/fix-hooks --title "Fix hooks"', False),
+    ("gh pr edit -R owner/repo codex/fix --title Fix", False),
+    ("gh pr edit --title Fix\ngh pr edit codex/second --title Fix", False),
+    ("cat <<'EOF' | gh pr create --head codex/fix --title Fix --body-file -\nDetails\nEOF", False),
+    ("cat <<'EOF' | gh pr create --head codex/fix --title Fix --body-file -\nBy Codex\nEOF", True),
+    ('url=$(gh pr create --head codex/fix -t"Fix" -b"Done")', False),
+    ('gh pr edit 3 -t"Claude support"', True),
+    ('gh pr review -cb "OpenAI"', True),
+    ('gh pr comment --body "$(echo "Thanks Claude")"', True),
+    ('gh pr create --base codex/main --title "Fix" --body "By AI"', True),
+    ("gh pr edit --title 'Update `environment/codex/rules.md`'", False),
     ('gh pr create --title "Update CLAUDE.md and .claude/settings"', False),
     ('gh pr create --title "Update GEMINI.md, .gemini/config and .antigravity"', False),
     ('gh pr view 3 --json title', False),
@@ -34,6 +44,16 @@ COMMANDS = [
 ]
 # (command, blocked)
 SECRET_COMMANDS = [
+    (r"if (Test-Path .\.env) { Get-Content .\.env }", True),
+    (r"if ($ready) { gc .\.env.example }", False),
+    (r"Get-Content .\secrets.json", True),
+    ("Get-ChildItem Env:", True),
+    ("gci -Path Env: | Format-Table", True),
+    ("Get-Item Env:EXAMPLE", True),
+    ("Get-ChildItem Env: -Name", False),
+    ("Get-ChildItem Env: | Select-Object -ExpandProperty Name", False),
+    ("Get-ChildItem Env: | Select-Object Name,Value", True),
+    ("Get-ChildItem -Path src", False),
     ("cat .env", True),
     ("cat .env.local", True),
     ("cat .env.example", False),
@@ -107,6 +127,10 @@ MESSAGES = [
 ]
 # Plain sentences both checks must judge the same way: (text, forbidden).
 PARITY = [
+    ("Made by Codex", True),
+    ("Thanks OpenAI", True),
+    ("Reviewed by AI", True),
+    ("Update `environment/codex/rules.md`", False),
     ("Regenerated with new seed", False),
     ("Add mesh generated with TRELLIS", False),
     ("Support philanthropic donors page", False),

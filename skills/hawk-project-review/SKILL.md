@@ -5,9 +5,8 @@ description: >-
   file, symbol, or reported problem without requiring a commit diff. Traces how
   the requested area currently works, identifies concrete defects and
   improvement opportunities, and recommends proportionate fixes without editing
-  files. Use only when the user explicitly invokes or names
-  `hawk-project-review`, including `$hawk-project-review` and
-  `/hawk-project-review`. Do not auto-use for reviewing local changes before a
+  files. Use when the user asks to review existing code or behavior for defects
+  or improvements. Do not auto-use for reviewing local changes before a
   commit, implementing fixes, broad project onboarding, or open-ended
   exploration without an assessment goal.
 allowed-tools: Bash(git status:*), Bash(git log:*), Bash(git grep:*)
@@ -26,8 +25,9 @@ and inline comments. Before acting on an unclear request, follow [unclear reques
 
 Invocation text: $ARGUMENTS
 
-If that line is empty or shows a literal placeholder (for example in Codex), use any text after the skill name in the
-user's message plus recent chat context to identify the **target** (feature, subsystem, file, symbol, or problem),
+If the invocation text is empty or a literal placeholder, use the entire user request.
+Strip the skill name only when it starts the request as a command.
+Use the input and recent chat context to identify the **target** (feature, subsystem, file, symbol, or problem),
 **question**, **desired outcome**, and **lenses**.
 
 - Review current working state without requiring a commit diff; never substitute the current diff as an implicit target.

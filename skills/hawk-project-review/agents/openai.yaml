@@ -3,4 +3,4 @@ interface:
   short_description: "Review existing code and suggest fixes"
   default_prompt: "Use $hawk-project-review to review this part of the project."
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

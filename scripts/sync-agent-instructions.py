@@ -10,11 +10,11 @@ ALL_SKILLS = tuple(sorted(path.parent.name for path in (ROOT / "skills").glob("*
 PACKAGES = (
     (
         "agent-instruction-layout.md",
-        ("hawk-build", "hawk-docs", "hawk-mobile-ui-builder", "hawk-quick-review"),
+        ("hawk-build", "hawk-docs", "hawk-quick-review"),
     ),
     (
         "code-clarity.md",
-        ("hawk-build", "hawk-fix-review-findings", "hawk-mobile-ui-builder", "hawk-project-review", "hawk-quick-review"),
+        ("hawk-build", "hawk-fix-review-findings", "hawk-project-review", "hawk-quick-review"),
     ),
     (
         "doc-writing.md",
@@ -22,7 +22,6 @@ PACKAGES = (
             "hawk-build",
             "hawk-docs",
             "hawk-fix-review-findings",
-            "hawk-mobile-ui-builder",
             "hawk-quick-review",
         ),
     ),

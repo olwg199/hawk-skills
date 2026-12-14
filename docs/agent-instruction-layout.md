@@ -1,7 +1,6 @@
 # Shared instructions and knowledge layout
 
-Build, Docs, Mobile UI Builder and Quick Review use this one maintained specification. It is
-packaged inside each skill so none depends on another being installed.
+Build, Docs and Quick Review each include a copy of this shared specification.
 
 ## Startup instructions
 
@@ -35,7 +34,7 @@ conflict materially affects meaning or scope.
 
 ## Legacy records in normal work
 
-Skills that keep working records (Build, Mobile UI Builder) follow these rules until the records are migrated:
+Hawk Build follows these rules until its records are migrated:
 
 - Create `docs/generated/` when missing, with a README saying that skills maintain these working records, humans may
   read them, and current source and project instructions take precedence. Create a skill's subfolders only when their
@@ -97,7 +96,6 @@ Hawk destinations:
 - `.codex/hawk-build.md` → `docs/generated/hawk-build/project.md`
 - `.codex/hawk-build/design/` → `docs/generated/hawk-build/design/`
 - `.build/` records/index → `docs/generated/hawk-build/builds/`, retaining filenames
-- `.codex/mobile-ui-builder.md` → `docs/generated/hawk-mobile-ui-builder/project.md`
 
 ## Build history
 

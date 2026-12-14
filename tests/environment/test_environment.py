@@ -205,6 +205,44 @@ class EnvironmentTest(unittest.TestCase):
         code, out = self.run_env("apply")
         self.assertIn("settings.json already has", out)
 
+    def test_codex_rewrites_bom_with_backup_and_keeps_hook_order(self):
+        self.assertEqual(self.run_env("apply")[0], 0)
+        path = self.path(".codex/hooks.json")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        groups = data["hooks"]["PreToolUse"]
+        self.assertEqual(len(groups[0]["hooks"]), 2)
+        groups.append({"matcher": "^Bash$", "hooks": [{"type": "command", "command": "echo personal"}]})
+        original = json.dumps(data).encode("utf-8-sig")
+        path.write_bytes(original)
+        self.assertIn(".codex/hooks.json needs", self.run_env("check")[1])
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual(self.run_env("apply")[0], 0)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), data)
+        self.assertIn(original, [backup.read_bytes() for backup in self.backups("hooks.json")])
+        self.assertEqual(self.run_env("apply")[0], 0)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), data)
+
+    def test_codex_custom_hook_is_reported_without_replacement_or_duplication(self):
+        self.assertEqual(self.run_env("apply")[0], 0)
+        path = self.path(".codex/hooks.json")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        action = data["hooks"]["PreToolUse"][0]["hooks"][0]
+        original = action["command"]
+        changes = [{"async": True}, {"command": original + " 2>> hook.log"}, {"command": "audit && " + original}]
+        if os.name == "nt":
+            changes.extend([{"commandWindows": "echo custom"}, {"command_windows": "echo custom"}])
+        for change in changes:
+            with self.subTest(fields=list(change)):
+                action.clear()
+                action.update({"type": "command", "command": original})
+                action.update(change)
+                path.write_text(json.dumps(data), encoding="utf-8")
+                for mode in ("check", "apply"):
+                    code, out = self.run_env(mode)
+                    self.assertEqual(code, 1, out)
+                    self.assertIn("SETTINGS   ~/.codex/hooks.json", out)
+                    self.assertEqual(json.loads(path.read_text(encoding="utf-8")), data)
+
     def test_invalid_settings_are_a_problem_and_left_alone(self):
         self.path(".claude").mkdir()
         self.path(".claude/settings.json").write_text("{not json", encoding="utf-8")

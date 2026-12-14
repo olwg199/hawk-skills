@@ -1,27 +1,37 @@
-"""Claude Code and Antigravity PreToolUse hook: block a command or file read that would print a secret into the session.
+"""Best-effort check for common commands and file reads that accidentally print secrets.
 
-Rule 28 of environment/rules.md: secret values never reach the agent's output. A secret goes to a program by file path or through a script that
-prints only names. This hook blocks the usual ways of printing one: listing user secrets or the environment, printing a
-key file or a file from ~/Documents/Certificates, printing a Keychain password, and reading such files with the read
-tool. It looks for a printing command at the start of each command in the line without parsing the shell: a rare false
-block is cheaper than a leaked key. Templates such as .env.example hold no values and stay readable.
+Match command text and paths without evaluating shell expressions or inspecting output. Templates such as
+.env.example stay readable. Rule 28 in environment/rules.md applies even when this hook permits a command.
 """
 import json
 import re
 import sys
 
-NAME_START = r"(?:^|(?<=[\s/'\"=:(<{,*]))"
+NAME_START = r"(?:^|(?<=[\s/\\'\"=:(<{,*]))"
 KEY_FILE = r"[\w*-]+(?:\.[\w-]+)*\.(?:p8|pem|key|p12|keystore|jks)"
 ENV_FILE = r"\.env(?![\w.-]*\.(?:example|sample|template)\b)(?:\.[\w-]+)*"
 SECRET_FILE = (r"(?i:" + NAME_START + r"(?:" + KEY_FILE + r"|secrets\.json|" + ENV_FILE + r"))"
                r"(?=[\s'\")|;&<>*,}]|$)")
-SECRET_PLACE = r"(?i:Documents/Certificates|usersecrets)(?![^\s'\"]*\.md\b)"
-COMMAND_START = r"(?:^|[;&|(\n])\s*(?:sudo\s+)?"
-PRINTERS = "cat|head|tail|less|more|bat|strings|xxd|od|hexdump|base64|jq|grep|rg|awk|sed|pbcopy|open"
-PRINTER = COMMAND_START + r"(?:" + PRINTERS + r")\b"
+SECRET_PLACE = r"(?i:Documents[/\\]Certificates|usersecrets)(?![^\s'\"]*\.md\b)"
+COMMAND_START = r"(?:^|[;&|({\n])\s*(?:sudo\s+)?"
+PRINTERS = "head|tail|less|more|bat|strings|xxd|od|hexdump|base64|jq|grep|rg|awk|sed|pbcopy|open"
+POWERSHELL_PRINTERS = r"(?i:get-content|gc|cat|type|select-string|sls|format-hex)"
+PRINTER = COMMAND_START + r"(?:" + PRINTERS + "|" + POWERSHELL_PRINTERS + r")\b"
 ARGUMENTS = r"(?:>&|[^;&|\n])*"
+ENV_LISTING = re.compile(
+    COMMAND_START + r"""(get-childitem|gci|dir|ls|get-item|gi)\s+(?:-(?:literal)?path\s+)?['"]?env:[^;|&\n}]*""",
+    re.IGNORECASE,
+)
+NAMES_ONLY = re.compile(r"\s*\|\s*(?:select-object|select)\s+(?:-expandproperty\s+)?name\s*(?=$|[;|}\n])", re.I)
+
+ENV_OUTPUT = re.compile(
+    r'(?:^|[;{\n])\s*(?:(?:write-output|write-host|write|echo)\s+)?'
+    r'("?)\$(?:env:\w+|\{env:[^}\r\n]+\})\1[ \t]*(?=$|[;}\r\n]|#)',
+    re.IGNORECASE,
+)
 
 BASH_RULES = [
+    (ENV_OUTPUT, "prints environment values"),
     (re.compile(COMMAND_START + r"dotnet\s+user-secrets\s+list\b"), "lists user secret values"),
     (re.compile(COMMAND_START + r"printenv\b"), "prints environment values"),
     (re.compile(COMMAND_START + r"env\s*(?:$|[;&|)\n])"), "prints environment values"),
@@ -42,6 +52,11 @@ def blocked_reason(data):
         tool_input = data.get("tool_input") or {}
         command = str(tool_input.get("command") or "")
         path = str(tool_input.get("file_path") or "")
+    for listing in ENV_LISTING.finditer(command):
+        if listing[1].lower() not in ("get-item", "gi") and re.search(r"\s-name(?:\s|$)", listing[0], re.I):
+            continue
+        if not NAMES_ONLY.match(command, listing.end()):
+            return "prints environment values"
     for rule, what in BASH_RULES:
         if command and rule.search(command):
             return what

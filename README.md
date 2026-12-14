@@ -4,22 +4,29 @@ Personal agent skills for Claude Code, Codex and Antigravity: build, docs, revie
 
 ## Skills
 
-In development lifecycle order; pick the one the work needs.
-
 | Skill | What it does |
 |---|---|
 | [hawk-build](docs/skills/hawk-build.md) | Plans and carries out a feature, fix, refactor or investigation. |
-| [hawk-mobile-ui-builder](docs/skills/hawk-mobile-ui-builder.md) | Builds reusable mobile UI from screenshots. |
 | [hawk-docs](docs/skills/hawk-docs.md) | Writes, updates and organizes project docs, agent instructions and record migrations. |
 | [hawk-project-rules-review](docs/skills/hawk-project-rules-review.md) | Checks project rules and agent config against your global rules. |
 | [hawk-project-review](docs/skills/hawk-project-review.md) | Explains and assesses an existing project area. |
 | [hawk-quick-review](docs/skills/hawk-quick-review.md) | Reviews local changes before a commit. |
 | [hawk-fix-review-findings](docs/skills/hawk-fix-review-findings.md) | Fixes supplied review findings. |
-| [hawk-skills-update](docs/skills/hawk-skills-update.md) | Pulls skill updates and refreshes the installed links. |
+| [hawk-skills-update](docs/skills/hawk-skills-update.md) | Checks for skill updates or installs them and refreshes links on request. |
 | [hawk-environment-setup](docs/skills/hawk-environment-setup.md) | Applies the owner's personal agent environment (owner only). |
 
-Invoke a skill as `/hawk-build` in Claude Code or Antigravity, or `$hawk-build` in Codex; Claude Code and Antigravity
-also load skills by their description.
+## Using a skill
+
+All three agents can select a skill from its description. For example, ask “Review my uncommitted changes”
+to use [hawk-quick-review](docs/skills/hawk-quick-review.md).
+
+To pick a skill yourself, type its name and select it from the menu.
+
+| Agent | Example |
+|---|---|
+| Claude Code or Antigravity | `/hawk-build` |
+| Codex desktop app | `@hawk-build` |
+| Codex CLI | `$hawk-build` |
 
 ## Install
 
@@ -37,11 +44,11 @@ git clone https://github.com/olwg199/hawk-skills.git "$HOME\hawk-skills"
 powershell -ExecutionPolicy Bypass -File "$HOME\hawk-skills\install.ps1"
 ```
 
-The installer detects which agents are installed on this machine and links each skill into `~/.claude/skills/`,
-`~/.codex/skills/` and `~/.gemini/config/skills/` in one run. Options: `--all` / `-All` installs into all three even
-before an agent's first launch; `--claude-commands` / `-ClaudeCommands` adds `~/.claude/commands/` mirrors for old
-Claude Code versions. Reload the agent session afterwards; later updates come from
-[hawk-skills-update](docs/skills/hawk-skills-update.md).
+The installer links skills for each detected agent. It leaves personal rules and hooks unchanged.
+Reload the agent session after installation. For updates, use [hawk-skills-update](docs/skills/hawk-skills-update.md).
+
+- `--all` / `-All` installs for all three agents before their first launch.
+- `--claude-commands` / `-ClaudeCommands` adds command mirrors for older Claude Code versions.
 
 ## More
 

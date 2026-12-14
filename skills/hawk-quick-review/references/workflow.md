@@ -17,9 +17,10 @@ library code or docs the researcher will read:
      scratch, binary, cache, log, vendored, and secret-looking files and list skipped/excluded paths in the output.
    - Route from the file list and stats; open a hunk only when the list cannot show who owns it. Fetch the full diff
      only in single-agent mode.
-2. **Intent snapshot:** summarize the user's stated goal (never earlier review rounds/fixes). If unclear and materially
-   affects bug vs expected behavior, ask with 2–3 concise options when interactive; otherwise proceed and separate
-   stated intent from inference. Never use intent to suppress bugs, regressions, security issues, or broken contracts.
+2. **Intent snapshot:** for each area, state what users rely on, what is best-effort, and which limits the user
+   accepted. Include the cost of failure and the scale of the project. Separate stated requirements from inference.
+   If a missing decision changes what counts as a defect, ask as the report format directs. Keep earlier reports
+   out of the brief.
 3. **Repo instructions:** list for the brief the paths of applicable root and directory-local `AGENTS.md`,
    `AGENTS.override.md`, `CLAUDE.md`, optional `CODEX.md` / `GEMINI.md` if present, directly applicable `.codex/*.md` /
    `.agents/*.md` / `.agents/rules/*.md`; the researcher reads them and finds the affected docs/knowledge (excluding
@@ -39,7 +40,7 @@ assigned for code reading. The brief:
 
 ```text
 Read-only investigation of <bounded area> using <lenses> plus simplification. Do not edit files; run builds/tests only if the user explicitly requested verification.
-Question: <owned behavior, risk, or unresolved interaction>.
+Question: <which intended outcome fails, for whom, and under what supported conditions?>.
 Inputs: intent, focus notes, scope and diff command, assigned paths/untracked files, applicable instructions, clear-code rules (references/code-clarity.md), review core (references/review-core.md — read only Review lenses), candidate rules (absolute path of references/adjudication.md — read only Candidate reporting, Simpler approaches, High-value test suggestions), connecting contracts.
 What to read: your assigned diff, the project's own files it directly touches or depends on (definitions, callers, nearby tests), and the files the assignment names. Read beyond that only to settle a specific claim about the diff, naming the claim first. Read dependency sources (node_modules, vendored code, framework internals) only when a candidate depends on how the library itself behaves, and then only the function that settles it. Read docs only to confirm a specific guess, and only the section about it. Stop when every changed hunk is read and each concern is settled, ruled out or has its missing check named; a concern you cannot settle this way goes back as an unknown.
 Compatibility (in one researcher's brief only, with the whole eligible file list): after reading the diff, run the fast path or the full pass of the knowledge and agent compatibility check as defined in its section of the skill (absolute path of SKILL.md); when unsure, run the full pass. For the full pass, run the scoped checks of its reference (absolute path of references/knowledge-compatibility.md) and read what they require; the What to read bound does not limit this check. Return its candidates in the same packet shape.
@@ -52,9 +53,10 @@ Return a compact coverage summary (paths/behavior inspected, contracts checked, 
   follow-ups. Coverage summaries never appear in the final review.
 - For each candidate, read whatever settles it: current source, diff, callers, contracts, docs and counterevidence. Do
   not search for new findings yourself; a defect you notice while verifying goes through the same gate as researcher
-  candidates. Answer: exact initiating event? Normal supported usage? Concrete evidence? Requires another independent
-  failure? Proportional remedy? Would a maintainer block the commit?
-- Deduplicate code and compatibility candidates, and apply the
+  candidates. First establish what the area promises. Then check the trigger, consequence, evidence, independent
+  failures and cost of a proportionate remedy against the final finding gate.
+- Compare repeated reports by cause and observable outcome during adjudication only. Keep researchers fresh.
+  Deduplicate code and compatibility candidates, and apply the
   [final finding gate](adjudication.md#final-finding-gate-and-proportional-remedies) plus
   [simplification / test rules](adjudication.md#simpler-approaches). Never mention rejected candidates or scores.
 - Assign stable IDs (`F1`, `S1`, `T1`, …). Withhold readiness on any finding, `blocked`/`not verified` compatibility,

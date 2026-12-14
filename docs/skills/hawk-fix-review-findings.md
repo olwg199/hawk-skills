@@ -1,6 +1,6 @@
 # hawk-fix-review-findings
 
-Fixes the findings (`F1`) and simplification leads (`S1`) of a review you supply.
+Fixes supplied review findings (`F1`). Include optional simplifications (`S1`) by asking for them explicitly.
 
 ## When to use
 
@@ -12,8 +12,9 @@ Fixes the findings (`F1`) and simplification leads (`S1`) of a review you supply
 
 - Starts from each reported file and line and reads only the code it needs; never reruns the review.
 - Independent findings can go to up to three parallel subagents.
-- Fixes only findings the code or text proves; skips unproven corner cases and names the missing proof.
-- Names the cause and repairs the same proven cause in files that repeat it, found by one search.
+- Checks findings against the original goal. Skips accepted limitations and chooses repairs that fit the
+  risk and the project's complexity.
+- Groups related findings into one repair and preserves each finding ID in the report.
 - Stops to compare approaches when a fix grows, needs a special case, conflicts with another fix or reworks an
   earlier one; never reverts other people's changes.
 - Rereads its own changes for new breakage before running checks.

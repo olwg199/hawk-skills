@@ -23,8 +23,9 @@ in [doc-writing rules](references/doc-writing.md); read it before writing anythi
 
 Invocation text: $ARGUMENTS
 
-If that line is empty or shows a literal placeholder (for example in Codex), use any text after the skill name in the
-user's message. Together with recent chat context, it names the doc or topic and what should change.
+If the invocation text is empty or a literal placeholder, use the entire user request.
+Strip the skill name only when it starts the request as a command.
+Use the input and recent chat context to identify the doc or topic and what should change.
 
 ## Scope
 

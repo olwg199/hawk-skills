@@ -1,20 +1,22 @@
 # hawk-skills-update
 
-Pulls the latest published skills from GitHub and refreshes the installed links for Claude Code, Codex and Antigravity.
+Checks for published skill updates and installs them on request for Claude Code, Codex and Antigravity.
 
 ## When to use
 
-- To update the skill set. Not for the personal environment ([hawk-environment-setup](hawk-environment-setup.md)).
+- Ask whether updates are available, or ask to install them. For personal settings use [hawk-environment-setup](hawk-environment-setup.md).
 
 ## How it works
 
-- **Default:** only on `main`; fetches, pulls new commits and refreshes the links, so added, renamed and deleted skills
+- **Check only** — on `main`, fetches and names changed skills or reports that only other files changed.
+  It leaves the checkout and installed links untouched.
+- **Default update:** only on `main`; fetches, pulls new commits and refreshes the links, so added, renamed and deleted skills
   stay in sync. It never switches branches.
 - **`--local`:** refreshes the links from the current checkout without fetching, pulling or switching branches; use it
   to try local edits or a branch.
 - The installer switches an SSH clone of the official repository to HTTPS fetches and keeps SSH for pushes; any
   other `origin` is changed only after your yes.
-- Restart or reload the agent session afterwards.
+- Restart or reload the agent session after installation.
 
 ## Invoke
 

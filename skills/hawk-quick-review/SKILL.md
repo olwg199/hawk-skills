@@ -29,8 +29,11 @@ an unclear request, follow [unclear requests](references/report-format.md#unclea
 
 Invocation text: $ARGUMENTS
 
-If empty or literal placeholder (e.g. Codex), use text after the skill name in the user's message. Chat context supplies
-only the intent snapshot and the file list for "only the latest changes". Sort text into:
+If the invocation text is empty or a literal placeholder, use the entire user request.
+Strip the skill name only when it starts the request as a command.
+Carry the original goal, intended limits and project constraints into every assignment. Use chat history for
+"only the latest changes" and compare prior outcomes only during adjudication. Keep researchers independent
+of previous reports. Sort the input into:
 
 - **Scope:** default is all uncommitted changes (staged + unstaged vs `HEAD`, plus eligible untracked files), even right
   after earlier fixes. `staged` reviews only staged changes. Paths/globs with "only"/"just"/"limit to" narrow scope.

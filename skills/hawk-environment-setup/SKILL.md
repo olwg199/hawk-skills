@@ -2,7 +2,7 @@
 name: hawk-environment-setup
 description: >-
   Set up or update the owner's personal agent environment (global Claude, Codex and Antigravity rules, the
-  no-AI-in-commits, PR and secret hooks, Claude and Antigravity hook settings, git hooks) from the hawk-skills environment
+  no-AI-in-commits, PR and secret hooks, agent hook settings, git hooks) from the hawk-skills environment
   folder, on this computer. Use only when the user asks to set up, sync, update, check or repair their environment or
   global rules, or invokes `$hawk-environment-setup` or `/hawk-environment-setup`. Do not use for updating the skill set
   (that is hawk-skills-update) or for project-level rules (that is hawk-project-rules-review).
@@ -12,12 +12,14 @@ description: >-
 
 Invocation text: $ARGUMENTS
 
-If that line is empty or shows a literal placeholder (for example in Codex), use any text after the skill name in the
-user's message. It may say `check` (report only) or nothing (update and apply).
+If the invocation text is empty or a literal placeholder, use the entire user request.
+Strip the skill name only when it starts the request as a command.
+For `check` or a request to inspect without changes, run only steps 1 and 3 and report.
+Update and apply only for a bare skill command or a request to set up, update or repair the environment.
 
 The hawk-skills repository keeps the owner's environment in `environment/`. `environment/install.ps1` (Windows) and
 `environment/install.sh` (macOS, Linux) call `environment/environment.py`, which does all the work: it copies the rule
-files and hooks, merges `~/.claude/settings.json` and `~/.gemini/config/hooks.json` and sets git settings. This skill
+files and hooks, merges `~/.claude/settings.json`, `~/.codex/hooks.json` and `~/.gemini/config/hooks.json` and sets git settings. This skill
 runs it and reports; it never edits home files by hand. The hawk-skills installer only links skills and never
 applies the environment, so other users of these skills are not affected unless they run this skill.
 
@@ -90,8 +92,8 @@ applies the environment, so other users of these skills are not affected unless 
    - **Hooks:** a replaced git hook, or a hooks folder link (its target folder is left as it was): say what it did and
      offer it back (into `environment/git-hooks/` if shared).
    - **Settings:** compare the `settings.json` and `hooks.json` backups with the new files and list every value that
-     changed or disappeared; offer each back except `includeCoAuthoredBy`, `attribution`, `hawk-no-ai-in-pr` and
-     `hawk-no-secret-output`, which the commit, PR and secret rules require.
+     changed or disappeared. Offer each back except `includeCoAuthoredBy`, `attribution`, `hawk-no-ai-in-pr`,
+     `hawk-no-secret-output` and the Codex hook commands managed by `merge_codex_hooks` in `environment.py`.
    - **Git settings:** a replaced `core.hooksPath` or `core.autocrlf` is saved in `~/.hawk-environment-state.json`; name
      it.
    Ask in the question shape of the report format, in its all / one by one / none layout with one "Apply: …" option per
@@ -109,15 +111,15 @@ applies the environment, so other users of these skills are not affected unless 
 Ask the questions of steps 4 and 6 in one round: write the findings of each, then put all their questions into one
 call of the question tool, adding calls only when one call holds too few questions. When step 5 runs, it asks and
 writes first, in its own round, and step 6 then judges the written local files. Step 8 asks after apply, in its own
-round. For `check` alone, run steps 1 and 3 and report.
+round.
 
 ## Rules
 
 - Every home file is a copy, never a link: rule files, the tool folders (`~/.claude/hawk-tools/`,
   `~/.codex/hawk-tools/`, `~/.gemini/antigravity/hawk-tools/`, where Antigravity reads without asking),
-  `~/.claude/hooks/hawk/`, `~/.gemini/config/hooks/hawk/` and `~/.githooks/`. Edit shared files in `environment/` and
-  this computer's rules and tool instructions in `~/.hawk-environment/local/`, then apply; an edit made in a home copy shows as `CHANGED`. Other files in `~/.claude/hooks/` and
-  `~/.gemini/config/hooks/`, other named hooks in `~/.gemini/config/hooks.json`, and the rest of the user's settings are
+  `~/.claude/hooks/hawk/`, `~/.codex/hooks/hawk/`, `~/.gemini/config/hooks/hawk/` and `~/.githooks/`. Edit shared files in `environment/` and
+  this computer's rules and tool instructions in `~/.hawk-environment/local/`, then apply; an edit made in a home copy shows as `CHANGED`. Other files in `~/.claude/hooks/`, `~/.codex/hooks/` and
+  `~/.gemini/config/hooks/`, other hooks in both `hooks.json` files, and the rest of the user's settings are
   never touched.
 - **Nothing private in git.** `environment/` is published with hawk-skills: no user names, home folder paths, drive paths,
   hostnames, emails or tokens. `check` finds only this computer's user name, its home folder path and drive paths, reports
@@ -126,8 +128,9 @@ round. For `check` alone, run steps 1 and 3 and report.
   push while a `PRIVATE` line or such a detail remains.
 - Commit messages are checked by `~/.githooks/commit-msg`, which sees the exact message. PR, issue and release text is
   checked by the PreToolUse hook `no_ai_in_pr.py`, and a command or file read that would print a secret by
-  `no_secret_output.py`, both in `~/.claude/hooks/hawk/` and `~/.gemini/config/hooks/hawk/`; each registered entry runs its
+  `no_secret_output.py`, in each agent’s `hooks/hawk/` folder. Each registered entry runs its
   script only when the file exists, so a missing script never blocks other commands.
+  Codex runs both hooks on Bash commands after you review and trust them in `/hooks` in the CLI.
 - Before step 6 changes the local rules, the whole `~/.hawk-environment/local/` folder is copied to
   `~/.hawk-environment/local.bak/`: one copy, replaced each time step 6 changes the local rules, kept only to compare
   against; name it in the report.

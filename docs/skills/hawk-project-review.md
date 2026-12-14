@@ -5,7 +5,7 @@ what is wrong, and what to improve.
 
 ## When to use
 
-- Only when you name the skill.
+- Ask for a review of existing code or behavior to find defects or improvements.
 - For uncommitted changes use [hawk-quick-review](hawk-quick-review.md); to make the fixes use
   [hawk-build](hawk-build.md).
 

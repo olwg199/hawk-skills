@@ -5,19 +5,14 @@ High-value test suggestions; the final gate is the main agent's alone.
 
 ## Candidate reporting
 
-Forward a candidate when a specific changed-code signal supports a plausible
-consequential defect or useful simplification, even if the trigger, caller, or
-outcome is not fully verified. Name the missing link and how to check it. Do not
-require final confidence, proven trigger likelihood, or a blocking remedy. Do not
-invent evidence to complete a packet. Separate observed facts from assumptions,
-and mention counterevidence, such as an existing guard or error boundary whose
-adequacy remains uncertain.
+Identify the intended guarantee from the user's goal, contracts, tests and actual callers. Trace the changed
+path to a concrete loss. For a best-effort aid, explain what relied on the missed case. A tool accepting
+an input does not establish that a separate helper must understand it. Group variants by cause. For a
+consequential risk with one unresolved link, name the missing evidence and include counterevidence.
 
-Discard disproven concerns, unrelated or pre-existing code defects, pure style
-preferences, and generic speculation without a concrete code signal. The final
-gate does not suppress an evidence-backed candidate solely because verification
-is incomplete. Candidates are not findings or review limitations. Do not impose
-a top-N quota that hides material concerns; keep packets concise and deduplicated.
+Discard disproven concerns, unrelated or pre-existing code defects, pure style preferences and speculation.
+Stop once the evidence settles the failure. Do not enumerate more inputs just to produce another finding.
+Keep packets concise and deduplicated without imposing a quota on material concerns.
 
 Stop investigating a concern once it is supported enough for adjudication, ruled
 out, or has a clearly stated missing verification. Return consequential
@@ -87,11 +82,16 @@ never authorize test work.
 
 ## Final finding gate and proportional remedies
 
-Only the main agent applies this gate. Before a candidate becomes a final
-finding, prove the changed code path, the incorrect outcome, **and** that the
-initiating trigger is realistically likely in this project's current
-environment. Logical possibility, API fallibility, or the fact that an operation
-can throw is not trigger evidence.
+Only the main agent applies this gate. Judge failures against the intended guarantee and the consequences
+in this project. Unsupported variants of a best-effort safeguard are not defects by themselves.
+
+- A lightweight hook catches common accidents. Another way to spell a command, quote a string or format
+  output does not justify a finding, test suggestion or parser. Stop unless evidence shows a promised check
+  regressed, a real workflow depends on that case, or the change creates a concrete exposure.
+- A control relied on to enforce access, confidentiality or data integrity must uphold that guarantee even for
+  rare inputs. Judge its role from actual use. A best-effort label cannot excuse a broken security boundary.
+- For suggestions, weigh expected harm avoided against implementation and maintenance cost at this project's
+  scale. Omit disproportionate hardening. Cost shapes the remedy and never hides a proven defect.
 
 Require at least one of these forms of trigger evidence:
 
@@ -100,10 +100,18 @@ Require at least one of these forms of trigger evidence:
 - Production evidence, logs, or a reported incident.
 - A documented, reasonably common platform behavior applicable to this project's configuration.
 - A current caller or workflow that produces the state.
-- A user action supported by the application or documented operating procedure.
+- A documented workflow applicable to this project with a concrete failing step.
 
 Apply the gate as follows:
 
+- Require evidence of a realistic trigger and concrete impact. State who loses what if the change ships.
+  For a rare input, show why it matters here, such as a documented guarantee, a real caller, data loss
+  or a reachable security boundary. A theoretical permutation or a preference for broader coverage is not a finding.
+- Group variants by root cause. Give one representative failure and one proportionate remedy per cause.
+  If several patches would add exceptions to the same mechanism, consider a simpler boundary first.
+- On repeat reviews, compare the current behavior with the prior outcome and accepted limits. Reopen a
+  cause only with evidence that the intended guarantee still fails or has regressed. A different example
+  of an accepted limitation adds no new evidence. Preserve full coverage and report independent defects.
 - Discard triggers based only on manual corruption, unsupported file editing or
   operator behavior, arbitrary tampering, generic transient infrastructure
   errors, or simultaneous independent failures, unless project-specific evidence

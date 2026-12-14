@@ -1,8 +1,8 @@
 ---
 name: hawk-fix-review-findings
 description: >-
-  Fix explicitly supplied local code-review findings and nice-to-have
-  simplification leads. Use only when the user asks to address, fix, or
+  Fix supplied local code-review findings and specifically requested
+  simplifications. Use only when the user asks to address, fix, or
   remediate supplied review output, or invokes $hawk-fix-review-findings. Do not
   auto-use for general bug fixes, feature work, test suggestions, or a new code
   review.
@@ -10,7 +10,8 @@ description: >-
 
 # Hawk Fix Review Findings
 
-Treat the supplied review report as the scope of work. Repair its findings; do not turn this into a second general review.
+The supplied report sets the scope. The user's original goal and the project's contracts determine which
+items need repairs. Do not start a second general review.
 
 ## Clarify ambiguous requests
 
@@ -20,27 +21,41 @@ Before acting on an unclear request, follow [unclear requests](references/report
 
 Invocation text: $ARGUMENTS
 
-If that line is empty or shows a literal placeholder (for example in Codex), use any text after the skill name in the user's message. It may contain the review report, finding IDs to prioritize or skip, or other instructions for the steps below.
+If the invocation text is empty or a literal placeholder, use the entire user request.
+Strip the skill name only when it starts the request as a command.
+The input may include a review report, finding IDs to prioritize or skip, or instructions for the steps below.
 
 1. Before editing, read applicable root and directory-local `AGENTS.md`,
    `AGENTS.override.md`, `CLAUDE.md`, and referenced docs instructions. Read
    `CODEX.md` and `GEMINI.md` only if present; their absence is not a valid repair item. Use the review
    findings supplied in the request, recent conversation, or pasted report. If none are available, ask the user to provide them; do not run a new review unless explicitly asked.
-2. Include reported findings and **Nice-to-have simplification leads** by default. Test suggestions are advisory and outside this skill's scope.
+2. Include reported findings by default. Apply optional simplifications only when the user requests them. Test suggestions are advisory and outside this skill's scope.
 3. Treat user comments as instructions to prioritize, skip, or clarify listed items. Do not treat them as unrelated new work.
 4. Preserve `F1`, `F2`, … finding IDs and `S1`, `S2`, … simplification IDs when present. For legacy text without IDs, assign them in report order and show the mapping before acting on user comments.
 5. Track each item in your working notes for this run (no file): its ID, source location, requested outcome, and status: `active`, `fixed`, `skipped`, `blocked`, or `verification failed`. The report shows each item with its status; `fixed` and `skipped` are resolved, the others are not.
 
 ## Scope and decisions
 
-Work one active review item at a time:
+Group findings with the same proven cause under one repair, keeping each ID in the report. Work one cause at a time:
 
 - Start at its reported file and line. Read only the changed code, directly related definitions, callers, tests, or contracts needed to understand and repair it.
 - Expand investigation only when the local evidence requires it. Do not read or re-review the full diff, perform broad repository sweeps, or reopen general review questions.
-- Do not repeat the full review, but inspect enough local context to confirm the reported trigger and outcome. Fix a finding only when that context proves it: for a runtime finding, a real caller, input or state that the code actually produces, or an external boundary the code exposes (user input, files, network, public API), reaches the reported outcome; for a docs, instruction or simplification item, the cited contradiction, gap or duplicate is in the current text. Skip it, naming the missing proof in one line, when it is stale, duplicate, invalid, already resolved, already handled with the required observable outcome, or unproven (its trigger needs inputs, states or call orders that nothing in the code produces). Never add defensive code for such inputs.
+- Before editing, identify the intended guarantee, accepted limits and actual reliance for this area. Verify
+  the reported trigger and consequence against a caller, supported input, test or documented workflow.
+  For docs or requested simplifications, confirm the cited issue in the current text.
+- Mark an item `skipped` in one line if it is stale, duplicate, resolved, unproven or only extends an accepted
+  limitation. A reproducible example outside the intended scope does not expand the contract. Do not turn
+  it into a suggestion or another repair round. Preserve required protections and fix demonstrated regressions,
+  including rare failures of an actual security boundary.
 - Before editing, identify any active review item that needs a breaking API or data-contract change, migration, permission change, or unresolved product-behavior choice. If one exists, present the affected item and concrete options in the question shape of [report and question format](references/report-format.md), then wait for direction before editing any files. Keep the batch atomic.
 - Before editing, write the cause in one line: the wrong rule or assumption, not the symptom at the reported line. Search for the same cause with one search of its pattern in the finding's file and in the files that repeat the same rule or text, without reading the whole area. Repair a match in the same change only when the proof rule above holds for it, and report matches outside the files you may edit (owned paths when delegated) as suggestions. Repair a generated or packaged copy in its source. Fix the cause with the clearest safe patch, not necessarily the reviewer's suggested mechanism or the fewest files or lines. Do not add unrelated refactors, cleanups, or behavior changes.
-- Stop and rethink when a repair grows well beyond the finding, needs a new flag, parameter or special case, conflicts with another item's repair, reworks a place that an earlier fix shown in this conversation already changed, or a check shows a production regression. Write the cause again, compare it with one other approach (a repair at a different layer, or repairing the earlier fix's cause instead of adding to it), and take the one that adds fewer new paths. Never revert changes that neither this run nor an earlier fix in this conversation made; report the conflict instead. When the choice changes behavior, undo this item's own edits, mark it `blocked` with the options, and continue the others.
+- Choose a remedy proportionate to the risk and project complexity. Don't build a general parser to cover another
+  spelling of a command in a lightweight hook. Before adding an exception, compare a simpler design that preserves
+  the required behavior. Do the same if a fix grows, adds a flag
+  or parameter, conflicts with another fix, revisits an earlier repair or causes a regression. Name the cause and
+  compare fixing it at its source with patching the symptom. Skip variants without evidence of a remaining failure.
+  If choosing between remedies changes the intended behavior, undo only this item's edits, mark it `blocked` with
+  the options and continue. Never revert another session's work.
 - Shape every repair by the [clear-code rules](references/code-clarity.md): methods, splitting, error handling and comments. When several real failures require the same outcome, repair them at the project's existing error boundary.
 - Supplied knowledge or agent compatibility findings are repair items.
   Fix their documented inconsistency, links, or imports within supplied scope as "Replace, never append" in the
@@ -81,7 +96,8 @@ Run verification only after all accepted fixes are integrated.
 4. If a check fails because of this batch, apply the test-failure classification and update rules in `Scope and decisions` (never weaken assertions to force a pass); for a production regression, first apply the stop-and-rethink rule there. Then rerun the affected check after any edit. Do not validate individual delegated patches in isolation.
 5. If a failing test remains (implementation-coupled, ambiguous contract, or another test that cannot be updated automatically), do not simply refuse and stop. Present the failing test, the diagnosis, and your concrete proposed fix (exactly how you would rewrite, update, or remove it), then ask the user in the question shape of [report and question format](references/report-format.md#questions) whether to apply that fix or leave the test unchanged. If the user confirms, apply the approved test fix and rerun the affected check before writing the final report; if the user declines, leave the test unchanged and report it as `test unchanged`.
 6. If a check is unavailable, fails for an apparent pre-existing reason, or cannot cover a finding, report that limitation plainly.
-7. Inspect the final diff only to confirm that it contains the intended fixes and no accidental out-of-scope edits; do not perform another code review.
+7. Confirm that the final diff contains only the intended fixes. Stop after targeted verification and documentation
+   closure. Do not start another review or turn optional observations into a new repair cycle.
 
 ## Close the docs
 
@@ -99,7 +115,7 @@ options appear as statements under the blocked item:
 
 - **Fixed `F1` `path/to/file:42`** — unknown status saved as `draft` → mapped to the fallback.
 - **Fixed `S1` `path/to/helper:14`** — duplicate rules → the shared validator.
-- **Skipped `F2` `path/to/file:87`** — reason in one line: stale, duplicate, already handled, or the missing proof.
+- **Skipped `F2` `path/to/file:87`** — name the accepted limit, missing proof or other reason in one line.
 - **Blocked `F3` `path/to/file:19` — short title**
   - **Decision needed:** what must be decided, one line.
   - **Options:** one line each, what it gives and what it costs.

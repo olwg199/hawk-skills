@@ -7,8 +7,8 @@ param(
     [string[]]$Items
 )
 # Installs the owner's agent environment from this folder (see environment.py). Windows PowerShell 5.1 or later.
-# -Replace (apply only) also replaces CHANGED items after backing them up: the ones listed after it
-# (for example -Replace ~/.claude/CLAUDE.md core.hooksPath), or all of them when none are listed.
+# -Replace backs up and replaces named CHANGED items during apply, or every CHANGED item if none are named.
+# Linked parents reported as SETTINGS stay untouched even with -Replace.
 $ErrorActionPreference = "Stop"
 $Script = Join-Path $PSScriptRoot "environment.py"
 
@@ -17,7 +17,7 @@ foreach ($candidate in @("py", "python", "python3")) {
     $cmd = Get-Command $candidate -ErrorAction SilentlyContinue
     if ($cmd -and $cmd.Source -notlike "*WindowsApps*") { $Python = $cmd.Source; break }
 }
-if (-not $Python) { Write-Error "Python 3.9 or later is required (the Claude Code and Antigravity PR hooks run on it too). Install it and run again."; exit 1 }
+if (-not $Python) { Write-Error "Python 3.9 or later is required (the agent hooks run on it too). Install it and run again."; exit 1 }
 
 $Arguments = @($Script, $Mode)
 if ($Replace) { $Arguments += "--replace"; if ($Items) { $Arguments += $Items } }
