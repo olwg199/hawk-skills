@@ -1,12 +1,13 @@
 # Delegation
 
-Read only when independent workstreams justify delegation or a model-routing decision is needed. Keep small or tightly coupled builds single-agent. Never change architecture just to partition work.
+Use on either build path when delegation saves time or context after coordination and verification.
+Keep trivial or tightly coupled work local. Never change architecture just to partition work.
 
 ## Task packet
 
 Use fresh agent context when the host supports it; avoid inheriting the conversation or loading the complete build record. Supply only:
 
-- build ID and assigned approved work-item ID, objective, and acceptance requirements;
+- objective, authorized scope, acceptance requirements and any existing build and work-item IDs;
 - non-overlapping owned paths or subsystem, with relevant repository instructions and the clear-code rules (`code-clarity.md` in this skill's references);
 - required interfaces, dependencies, and constraints, including related decisions needed for this work;
 - focused verification commands or evidence;
@@ -14,15 +15,24 @@ Use fresh agent context when the host supports it; avoid inheriting the conversa
 
 The packet must be self-contained enough to execute safely. Include a necessary cross-item contract rather than the entire approved plan. If fresh context is unavailable, still keep the assignment focused. Agents may inspect relevant source and ask for missing contracts; they must escalate material ambiguity or scope changes to the coordinator.
 
-Launch independent agents in parallel when supported. The coordinator owns integration, conflict resolution, combined verification, and record updates. Agents return changed paths, each check as what was run and pass or fail, and unresolved issues. Include a failed attempt only when it changes the next approach or prevents repetition; omit transcripts and routine progress narration.
+Launch independent agents in parallel when supported. Continue other authorized work on unassigned paths
+until a dependency blocks further progress. The coordinator owns integration, conflict resolution, combined
+verification and records. Agents return evidence or changed paths, check results and unresolved issues.
+Include a failed attempt only when it changes the next approach or prevents repetition.
 
-Under **Delegated work**, record once: role, work-item ID, and whether the result was integrated. Reference this entry from **Implementation iterations** instead of repeating it.
+For full builds, record the role, work-item ID and integration status once under **Delegated work**.
+Reference that entry from **Implementation iterations**.
 
 ## Model routing
 
-Choose the model at the most granular level the host supports. Reserve a high-capability model for repository research, plan development and approval, architecture and interface decisions, migrations, security-sensitive work, conflict resolution, and final integration and verification.
+Prefer a capable lower-cost helper for bounded read-only research such as finding callers, comparing
+implementations or extracting relevant failures from logs. Ask for evidence and locations. Keep design
+judgment, planning, architecture, interface decisions, migrations, sensitive work and final verification
+with the coordinator. Delegation never bypasses approval gates.
 
-Use a lower-cost model only for implementation that is all of the following: isolated to an owned path or subsystem, mechanically specified by the approved plan, low risk to interfaces and persisted data, and independently verifiable with focused checks. Good candidates include small presentation changes, repetitive mechanical edits, and straightforward fixes with clear acceptance checks. Delegate test-artifact work only when the user's request explicitly included it and the task packet states the exact requested change. Escalate failing tests to the coordinator; do not let an implementer rewrite or delete a test artifact to make verification pass.
+For implementation, use a lower-cost editor only for exclusive paths, a precise authorized change, low
+risk to interfaces and persisted data, and a focused way to verify the result. Examples include small
+presentation changes, repetitive edits and straightforward fixes. Keep the test restrictions above.
 
 Do not route migrations, authentication or authorization, security controls, concurrency, persistence or data-contract changes, public API changes, cross-cutting refactors, or unresolved failures to a lower-cost model by default. Escalate a task to the higher-capability model when its scope expands, verification fails, or the implementer identifies an ambiguity that needs judgment.
 

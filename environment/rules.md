@@ -70,6 +70,20 @@ the work is done, never whether to ask.
     `AGENTS.md`, and before anything that renormalizes the repository: converting existing files, or adding the line-ending
     entries while `git ls-files --eol` shows files stored as `i/crlf`. (2026-10-21)
 
+## Delegation
+
+- Keep the user's chosen main model. Follow the user's instructions, the active skill and host limits.
+  Without asking separately, delegate bounded independent work when it saves time or context after handoff
+  and verification. Do a quick action yourself when handing it off costs more.
+- Match the role, tools and effort to the task. Prefer a lower-cost capable helper for searches, comparisons,
+  image checks and precise low-risk edits. If no named role fits, use a suitable standard subagent when
+  available. Follow the skill's fallback rules. Give each new task a fresh context with only the goal,
+  constraints, relevant references and any exclusive edit paths.
+  Reuse a run only for follow-ups on that task. Review and research stay read-only.
+- After delegating, continue independent authorized work. Wait only when further progress depends on a
+  pending result and no useful independent work remains. Never duplicate an assignment to fill time.
+  Verify the results, integrate changes and resolve conflicts before reporting.
+
 ## How the work is done
 
 14. **Plans in a fixed shape, in plain words.** A plan for a feature, a fix or a change uses the hawk-build plan shape: **Outcome**

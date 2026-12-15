@@ -15,7 +15,7 @@ Plans and carries out a feature, fix, refactor or technical investigation, and k
   build record. Work items can be approved, revised or excluded by ID.
 - Tests are run but never changed unless you asked for that test change.
 - Resume unfinished work with "Continue the next item of <record or plan path> that is not done."
-- Independent workstreams can go to subagents; the main agent consolidates them.
+- Both build paths can delegate focused research and isolated changes while the coordinator continues independent work.
 - Finished work closes the project docs it settled. Commits only with your approval, never automatic.
 
 ## What it writes

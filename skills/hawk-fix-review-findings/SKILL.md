@@ -82,11 +82,15 @@ Group findings with the same proven cause under one repair, keeping each ID in t
 
 This skill is shared by Claude Code, Codex and Antigravity; do not assume a host-specific agent API or model name.
 
-1. Unless the user requests single-agent work or disables sub-agents, discover and use sub-agents when the active review items can be separated safely.
-2. Group active review items into at most three non-overlapping path or subsystem scopes. Delegate only independent groups.
+1. Work alone if the user requests it. Otherwise prefer a capable lower-cost editor for even one independent F or S
+   when the cause is confirmed, the edit is low risk, the outcome is clear and the handoff saves work.
+   The coordinator decides scope and handles sensitive changes and ambiguous repairs.
+2. After resolving the batch decisions above, group related repairs by cause. Delegate up to three independent
+   groups with exclusive paths. Use read-only helpers for bounded evidence gathering when appropriate.
 3. Give every implementation agent its review-item IDs, owned paths, relevant local context, constraints to preserve, the proof, cause and stop rules in `Scope and decisions`, and these rules: edit only owned paths (touching a test file only when it is in its owned paths for a finding); do not run tests, typechecks, linters, builds, commits, or checks; never weaken assertions or add new tests; do not edit shared planning/output files; return control before expanding edit scope, and return an item to the coordinator instead of asking the user.
 4. Allow parallel writers only when each agent has exclusive paths. Otherwise, use agents for focused investigation and have the coordinator apply the edits sequentially.
-5. Integrate delegated changes before starting verification. Resolve conflicts and preserve all accepted finding fixes.
+5. Continue independent repairs on unassigned paths while agents work. If nothing independent remains, wait.
+   Integrate all results and resolve conflicts before starting combined verification.
 6. If sub-agents are unavailable or the review items are coupled, complete the same item-local workflow sequentially. Mention an unavailable-tooling fallback only when it caused the sequential mode.
 
 ## Combined verification

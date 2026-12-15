@@ -74,9 +74,10 @@ unless single-agent mode is requested or delegation is unavailable (explain fall
 
 ## Knowledge and agent compatibility pass
 
-Run a bounded compatibility pass on every invocation, even on an empty diff. One researcher gathers its evidence and
-picks the path after reading the diff; in single-agent mode or on an empty diff the main agent does. The main agent
-verifies the candidates and decides the status.
+Run one bounded compatibility pass per review. In delegated mode one researcher selects the path after reading
+the diff and gathers the evidence. Only the agent performing a full pass loads the full reference. The main agent
+checks coverage, verifies reported candidates and resolves specific gaps without repeating the pass.
+It decides the status and performs the pass itself in single-agent mode or on an empty diff.
 
 - **Fast path:** when the eligible diff touches only implementation/test code with no changes to docs, instruction files,
   scripts/commands, or public behavior/contracts, the pass verifies only applicable startup instructions

@@ -7,7 +7,9 @@ rules live in [shared review core](review-core.md); candidate reporting and the 
 ## Phase 1 — Inventory and routing
 
 In delegated mode the main agent inventories, resolves scope and writes the brief. Read hunks only as needed
-to attribute edits or route work. Leave defect discovery to the researchers.
+to attribute edits or route work. Leave defect discovery to the researchers. As results arrive, verify
+independent candidates and reconcile coverage while other assignments run. Wait for outstanding evidence
+before deciding readiness. Never repeat repository discovery just to stay busy.
 
 1. **Change inventory:**
    - Resolve [scope](../SKILL.md#invocation-focus) before reading diffs. For chat and latest, start with actual

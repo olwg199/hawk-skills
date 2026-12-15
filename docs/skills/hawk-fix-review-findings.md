@@ -11,7 +11,8 @@ By default, fixes reported findings (`F1`) and applies suggested simplifications
 ## How it works
 
 - Starts from each reported file and line and reads only the code it needs; never reruns the review.
-- Independent findings can go to up to three parallel subagents.
+- Even a single low-risk fix or simplification can go to a helper. The coordinator continues independent
+  repairs and verifies the combined result once.
 - Checks findings against the original goal. Skips accepted limitations and chooses repairs that fit the
   risk and the project's complexity.
 - Groups related findings into one repair and preserves each finding ID in the report.

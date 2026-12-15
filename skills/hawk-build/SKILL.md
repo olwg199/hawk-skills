@@ -50,7 +50,8 @@ Start both paths by reading applicable root and directory-local `AGENTS.md`,
 `AGENTS.override.md`, `CLAUDE.md`, and their referenced docs rules. Read `CODEX.md`
 and `GEMINI.md` only if present; never create or require them. Before delegation,
 pass the rules governing each owned path explicitly. The coordinator alone
-maintains shared instruction files and records.
+maintains shared instruction files and records. On either path, use [delegation and model routing](references/delegation.md)
+when a bounded lookup, comparison or isolated implementation is worth delegating or a model choice is needed.
 
 Keep records and legacy counterparts as [legacy records](references/agent-instruction-layout.md#legacy-records-in-normal-work)
 says. For Build, check legacy `.codex/hawk-build.md` and its linked notes before treating needed knowledge as missing,
@@ -108,7 +109,7 @@ Use the lightweight path when the requested outcome is clear, the change is loca
 
 ### Lightweight path
 
-Inspect applicable instructions and the owning code, make the authorized change, and run focused verification plus required repository checks. Apply the research and context-budget practices below, but load project knowledge only when needed. Work locally; skip the full template, plan approval, work-item statuses, milestone logs, and lifecycle references. Do not request approval again for a clear change the user already authorized.
+Inspect applicable instructions and the owning code, make the authorized change, and run focused verification plus required repository checks. Apply the research and context-budget practices below, but load project knowledge only when needed. Skip the full template, plan approval, work-item statuses, milestone logs, and lifecycle references. Do not request approval again for a clear change the user already authorized.
 
 At completion, upsert one short entry in the resolved active history index (default `docs/generated/hawk-build/builds/index.md`) with a stable lowercase build ID, date/title, status, request/outcome, changed paths, verification, and unresolved issue or `none` — skip this index entry for trivial edits that do not change behavior, contracts, or architecture (such as typos, minor copy, or small local formatting/wiring fixes). Include useful keywords in the title or outcome. Write it in the past tense as a snapshot of that date; once `complete`, it is never edited for later changes ([build history](references/knowledge.md#build-history-index)). This entry is the lightweight build record and history summary; no separate build file or self-link is needed. If a project plan already owns status, link to it and keep only the outcome and dated verification here. Otherwise, if pausing before completion, update the same entry with a dated `in progress` or `blocked` status. Resume with the fixed prompt above; read the owner and verify relevant current state. Close the project docs the change settled as [writing docs](#writing-docs) says, then report outcome, verification, unresolved issues, the index path (if written) and the `Docs:` line without full-lifecycle status fields.
 
@@ -118,11 +119,10 @@ Escalate when a concrete uncertainty or risk invalidates the lightweight criteri
 
 For a full build, read [full-build planning and execution](references/plan-format.md) before starting or resuming work. It owns the record structure, approval rules, implementation guidance, and checkpoints. Keep one task record, linking an existing owning plan instead of duplicating its working status; load other references only at their stated triggers:
 
-- [Delegation and model routing](references/delegation.md): when independent workstreams justify delegation or a model-routing decision is needed.
 - [Project knowledge and history](references/knowledge.md): when planning or completing knowledge maintenance, maintaining the full-build history index, or resolving note freshness.
 - [Git and finalization](references/finalization.md): when finalizing a full build or preparing a user-authorized related commit.
 
-Do not reread unchanged references already in context. Lightweight builds use only the shared rules and research practices here, plus the commit guidance when a commit is authorized.
+Do not reread unchanged references already in context. Lightweight builds use the shared rules and research practices here, plus the commit guidance when a commit is authorized.
 
 ## Research and context budget
 

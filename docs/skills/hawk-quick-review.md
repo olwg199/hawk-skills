@@ -19,7 +19,8 @@ Reviews uncommitted changes made in the current chat, including earlier turns an
   requested settings from those the host confirms.
 - The main agent checks what users rely on in each area and groups failures by cause. Accepted limits of a
   best-effort tool stay out of the findings. A broken guarantee or regression still blocks the commit.
-- Every run checks knowledge and agent compatibility, including that docs were closed after the work.
+- Every run checks knowledge and agent compatibility, including documentation closure. When delegated,
+  one reviewer gathers that evidence. The coordinator verifies findings as they arrive and follows up on gaps.
 - Read-only: fixes go to [hawk-fix-review-findings](hawk-fix-review-findings.md).
 
 ## Invoke
