@@ -54,8 +54,21 @@ unless single-agent mode is requested or delegation is unavailable (explain fall
 
 - **Model tier:** routine researcher uses the host's middle tier (never cheapest; if chat is below middle, use chat's
   model). Stronger researcher uses a higher tier only for a named consequential unresolved question (never above chat's
-  model; report why it was needed). In Codex, use `high` reasoning where supported. Report actual fallback if requested
-  settings cannot be selected.
+  model; report why it was needed).
+- **Reasoning:** choose effort separately from the model for each assignment. Keep the main agent's settings,
+  full coverage and evidence requirements unchanged.
+  - **Medium** is the default for UI behavior, application logic, APIs, data access and refactoring.
+    When in doubt between Low and Medium, use Medium.
+  - **Low** only for low-risk changes whose correctness can be checked locally, such as static styling,
+    copy, simple documentation or mechanical edits.
+  - **High** for every dedicated security reviewer and for work involving access decisions, payment
+    processing, financial integrity, complex concurrency or transactions, migrations risking data loss, complex
+    cross-system dependencies or a consequential unresolved question. Name the specific risk or question
+    before assigning High. File count or the presence of an API, database or auth code alone never qualifies.
+    Assign High directly when warranted. Any or all reviewers may use it without extra approval.
+- **Host support:** explicitly request the chosen effort when possible. If unavailable, use the nearest
+  suitable standard level. Never upgrade to High as a fallback. If the host controls effort, report that
+  limitation and any known fallback.
 - **Narrow assignment:** a small diff (one component or a few files) gets one researcher with a short question; the
   brief and what the researcher reads follow [phases and routing](references/workflow.md#phase-2--research-assignment).
 
@@ -87,6 +100,10 @@ per [shared review core](references/review-core.md).
 
 Review mode: single agent — delegation is unavailable in this host.  *(only when non-default)*
 Scope: this chat's uncommitted changes.  *(state the actual scope, including any limits)*
+
+Reviewers: <subagent count> · <assignment, model, reasoning and reason for each High>.  *(One line.
+Include escalations, group identical settings and use 0 when none ran. Label unconfirmed settings as
+requested or unknown. Only report actual settings the host confirms.)*
 
 Findings:  *(or "No issues found.")*
 

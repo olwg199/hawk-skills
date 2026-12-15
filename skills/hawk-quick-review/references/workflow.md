@@ -41,8 +41,10 @@ to attribute edits or route work. Leave defect discovery to the researchers.
    [build history](agent-instruction-layout.md#build-history)). In single-agent mode, the main agent does both itself.
 4. **Group & route:** group eligible changes by affected behavior and contracts (check every eligible change; never
    sample). Keep related changes with one researcher, who confirms moves/renames preserve imports, discovery,
-   registration and packaging. Add a separate researcher (normally <= 3 total) only for substantial separate context or independent
-   consequential risk (e.g., DB migration, auth, concurrency). Give every eligible path and connecting contract an owner.
+   registration and packaging. One researcher can cover several lenses. Split across up to three parallel reviewers
+   only for substantial independent context or risk. Assign a dedicated security reviewer only for a change
+   affecting security behavior. Give every eligible path and connecting contract an owner.
+   Apply the [model and reasoning policy](../SKILL.md#host-behavior-and-researcher-models) to each assignment.
 
 ## Phase 2 — Research assignment
 
@@ -63,8 +65,10 @@ Return a compact coverage summary (paths/behavior inspected, contracts checked, 
 
 ## Phase 3 — Main-agent adjudication
 
-- Verify researcher coverage against the inventory; route uncovered paths or cross-area contract questions to bounded
-  follow-ups. Coverage summaries never appear in the final review.
+- Verify researcher coverage against the inventory and route gaps to bounded follow-ups. If a Low task
+  proves more complex, escalate the open question to Medium. Escalate a consequential question still
+  unresolved at Medium to High. Pass only that question, relevant evidence and necessary context to a fresh
+  researcher. Do not repeat the area's review. Coverage summaries never appear in the final review.
 - For each candidate, read whatever settles it: current source, diff, callers, contracts, docs and counterevidence. Do
   not search for new findings yourself; a defect you notice while verifying goes through the same gate as researcher
   candidates. First establish what the area promises. Then check the trigger, consequence, evidence, independent
