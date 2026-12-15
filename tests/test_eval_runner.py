@@ -174,6 +174,33 @@ class CodexTests(GraderFileCase):
         observed = runner.Grader("forbidden", {"tool": "Bash", "min": "0", "max": "0"}, "")
         self.assertFalse(runner.grade_tool_used(observed, run).passed)
 
+    def test_review_count_matches_distinct_launched_agents(self):
+        def launch(agent_id, status="completed"):
+            return {"type": "item.completed", "item": {"type": "collab_tool_call", "tool": "spawn_agent",
+                    "status": status, "receiver_thread_ids": [agent_id]}}
+
+        events = [launch("first"), launch("first"), launch("retry", "failed"),
+                  {"type": "item.completed", "item": {"tool": "send_input", "type": "collab_tool_call",
+                   "status": "completed", "receiver_thread_ids": ["first"]}}, launch("second")]
+        for report, expected in [("**Reviewers** — 2 · logic, docs", True), ("Reviewers: 1", False),
+                                 ("**Reviewers** — Two reviewers", True), ("Reviewers: One reviewer", False),
+                                 ("Reviewers: 3", False), ("No issues found.", False)]:
+            with self.subTest(report):
+                run, _ = self.invoke(*events, {"type": "item.completed", "item": {
+                    "type": "agent_message", "text": report}}, {"type": "turn.completed"})
+                verdicts = runner.grade(EVALS_DIR / "quick-review-clean-diff", run, self.case_dir)
+                count = next(v for v in verdicts if v.grader == "reviewer-count")
+                self.assertIs(count.passed, expected)
+                self.assertIn("second", self.transcript.read_text())
+
+    def test_missing_agent_ids_are_not_a_confirmed_count(self):
+        run, _ = self.invoke(
+            {"type": "item.completed", "item": {"type": "collab_tool_call", "tool": "spawn_agent",
+                                               "status": "completed"}},
+            {"type": "item.completed", "item": {"type": "agent_message", "text": "Reviewers: 1"}},
+            {"type": "turn.completed"})
+        self.assertIsNone(runner.grade_reviewer_count(run).passed)
+
     def test_fix_gets_workspace_writes_and_failed_skill_read_does_not_count(self):
         (self.case_dir / "case.yaml").write_text("allowed_tools: [Read, Edit]\n")
         run, args = self.invoke(

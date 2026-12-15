@@ -65,6 +65,9 @@ Return a compact coverage summary (paths/behavior inspected, contracts checked, 
 
 ## Phase 3 — Main-agent adjudication
 
+- Before reporting, reconcile the reviewer count with successful launches by agent ID. Count each new
+  agent once, even if it did not finish. Exclude failed launches and follow-ups with the same agent.
+  If IDs are unavailable, use the host's confirmed launches. Report only settings the host confirms as actual.
 - Verify researcher coverage against the inventory and route gaps to bounded follow-ups. If a Low task
   proves more complex, escalate the open question to Medium. Escalate a consequential question still
   unresolved at Medium to High. Pass only that question, relevant evidence and necessary context to a fresh

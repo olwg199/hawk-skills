@@ -101,9 +101,9 @@ per [shared review core](references/review-core.md).
 Review mode: single agent — delegation is unavailable in this host.  *(only when non-default)*
 Scope: this chat's uncommitted changes.  *(state the actual scope, including any limits)*
 
-Reviewers: <subagent count> · <assignment, model, reasoning and reason for each High>.  *(One line.
-Include escalations, group identical settings and use 0 when none ran. Label unconfirmed settings as
-requested or unknown. Only report actual settings the host confirms.)*
+Reviewers: <count in digits> · <assignment, model, reasoning and reason for each High>.  *(Always include this
+separate line, even for one reviewer. Use 0 when none ran. Count distinct subagents started, including
+replacements and escalations. Group identical settings. Label unconfirmed settings as requested or unknown.)*
 
 Findings:  *(or "No issues found.")*
 

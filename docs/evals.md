@@ -40,6 +40,10 @@ Exit 0 means every check passed. Exit 1 means at least one failed, including an 
 Exit 2 with an unsupported summary means incomplete coverage. Invalid arguments also exit 2.
 A failed reporting check still fails the run even when the code works.
 
+For Codex quick reviews, `reviewer-count` compares the number on the Reviewers line with distinct
+subagent IDs from completed launches. The summary distinguishes events from agents. A missing ID
+makes this check unsupported. The count does not verify model or effort.
+
 ## Maintain cases
 
 The `runs` and `timeout_seconds` settings in `case.yaml` control repetition and task timeout. Graders use

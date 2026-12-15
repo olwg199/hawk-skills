@@ -131,7 +131,8 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
                 for name in re.findall(name_line, item.get("aggregated_output", "")):
                     calls.append({"tool": "Skill", "input": {"skill": name}, "subagent": False})
         elif item.get("tool") == "spawn_agent" and item.get("status") == "completed":
-            calls.append({"tool": "Agent", "input": {}, "subagent": False})
+            receivers = item.get("receiver_thread_ids") or []
+            calls.append({"tool": "Agent", "input": {"receiver_thread_ids": receivers}, "subagent": False})
     if transcript is not None:
         transcript.write_text("".join(json.dumps(call) + "\n" for call in calls))
     error = ""
@@ -214,6 +215,18 @@ def grade_command(grader: Grader, repo_dir: Path) -> Verdict:
     return Verdict(grader.name, completed.returncode == 0, f"exit {completed.returncode}{last_line}")
 
 
+def grade_reviewer_count(run: Run) -> Verdict:
+    launches = [call["input"].get("receiver_thread_ids") for call in run.tool_calls if call["tool"] == "Agent"]
+    if any(not ids for ids in launches):
+        return Verdict("reviewer-count", None, "Codex omitted a launched agent ID")
+    count = len({agent for ids in launches for agent in ids})
+    words = {"zero": "0", "one": "1", "two": "2", "three": "3", "ноль": "0", "один": "1", "два": "2", "три": "3"}
+    labels = re.findall(r"(?im)^[ \t>*-]*(?:reviewers|ревьюеры)[ \t*—–:-]+(\w+)\b", run.final_message)
+    lines = [words.get(value.lower(), value) for value in labels]
+    reason = f"{len(launches)} spawn events, {count} distinct agents, reported {', '.join(lines) or 'no count'}"
+    return Verdict("reviewer-count", lines == [str(count)], reason)
+
+
 def grade_tool_used(grader: Grader, run: Run) -> Verdict:
     pattern = re.compile(grader.settings.get("input_match", ""))
     matching = [call for call in run.tool_calls
@@ -274,6 +287,8 @@ def grade(case_dir: Path, run: Run, repo_dir: Path) -> list:
             verdicts.append(GRADE_REPOSITORY_BY_TYPE[grader_type](grader, repo_dir))
         else:
             verdicts.append(GRADE_BY_TYPE[grader_type](grader, run))
+    if run.provider == "codex" and case_dir.name.startswith("quick-review-"):
+        verdicts.append(grade_reviewer_count(run))
     return verdicts
 
 
@@ -320,6 +335,7 @@ def main() -> int:
     for case_dir in case_dirs:
         categories = {g.name: g.settings.get("category", DEFAULT_CATEGORIES[g.settings["type"]])
                       for g in read_graders(case_dir)}
+        categories["reviewer-count"] = "reporting"
         for run_number in range(1, case_setting(case_dir, "runs", 1) + 1):
             run_name = f"{case_dir.name}-{run_number}"
             print(run_name)
