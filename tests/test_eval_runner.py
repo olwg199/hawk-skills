@@ -10,10 +10,13 @@ from pathlib import Path
 from unittest import mock
 
 EVALS_DIR = Path(__file__).resolve().parents[1] / "evals"
+sys.path.insert(0, str(EVALS_DIR))
 SPEC = importlib.util.spec_from_file_location("eval_runner", EVALS_DIR / "run.py")
 runner = importlib.util.module_from_spec(SPEC)
 sys.modules["eval_runner"] = runner
 SPEC.loader.exec_module(runner)
+
+from fixture import Repository  # noqa: E402
 
 
 def assistant_event(tool, tool_input, parent=None):
@@ -95,10 +98,15 @@ class ReadGraderTests(GraderFileCase):
             "file grader without path": "---\ntype: file\npattern: x\n---\n",
             "file grader without pattern": "---\ntype: file\npath: shop/a.py\n---\n",
             "command grader without command": "---\ntype: command\n---\n",
+            "command grader chaining commands": "---\ntype: command\ncommand: git diff --quiet && python3 -c 1\n---\n",
+            "command grader with a pipe": "---\ntype: command\ncommand: cat a.txt | grep x\n---\n",
+            "budget without a limit": "---\ntype: budget\n---\n",
+            "budget limit not a number": "---\ntype: budget\nmax_cost_usd: cheap\n---\n",
+            "grader named usage": "---\ntype: regex\npattern: x\n---\n",
         }
         for problem, text in broken.items():
             with self.subTest(problem):
-                path = self.write_grader("broken", text)
+                path = self.write_grader("usage" if problem == "grader named usage" else "broken", text)
                 with self.assertRaises(ValueError):
                     runner.read_grader(path)
 
@@ -112,9 +120,13 @@ class ReadGraderTests(GraderFileCase):
         (self.case_dir / "graders" / "notes.txt").write_text("scratch", encoding="utf-8")
         self.assertEqual([grader.name for grader in runner.read_graders(self.case_dir)], ["ready"])
 
+    def test_budget_with_one_limit_loads(self):
+        path = self.write_grader("cost", "---\ntype: budget\nmax_cost_usd: 0.60\n---\n")
+        self.assertEqual(runner.read_grader(path).settings, {"type": "budget", "max_cost_usd": "0.60"})
+
     def test_every_eval_case_has_loadable_graders(self):
         for case_dir in sorted(EVALS_DIR.glob("*/")):
-            if not (case_dir / "scaffold.sh").exists():
+            if not (case_dir / "scaffold.py").exists():
                 continue
             with self.subTest(case_dir.name):
                 self.assertTrue(runner.read_graders(case_dir))
@@ -231,6 +243,178 @@ class CodexTests(GraderFileCase):
             self.assertEqual(verdict.passed, expected)
 
 
+def usage_event(message_id, input_tokens, output_tokens, parent=None, content=()):
+    return {"type": "assistant", "parent_tool_use_id": parent,
+            "message": {"id": message_id, "content": list(content),
+                        "usage": {"input_tokens": 2, "cache_creation_input_tokens": input_tokens - 2,
+                                  "cache_read_input_tokens": 0, "output_tokens": output_tokens}}}
+
+
+class UsageTests(unittest.TestCase):
+    def test_claude_run_records_cost_time_requests_and_helpers(self):
+        launch = {"type": "tool_use", "name": "Agent",
+                  "input": {"subagent_type": "hawk-sonnet-helper", "model": "sonnet"}}
+        opus = {"inputTokens": 4, "cacheCreationInputTokens": 60000, "cacheReadInputTokens": 64996}
+        sonnet = {"inputTokens": 2, "cacheCreationInputTokens": 14000, "cacheReadInputTokens": 15998}
+        report_turn = dict(result_event("No issues found."), total_cost_usd=0.40, duration_ms=60000,
+                           modelUsage={"opus": dict(opus, outputTokens=1500), "sonnet": dict(sonnet, outputTokens=600)})
+        helper_notice_turn = dict(result_event("No issues found."), total_cost_usd=0.42, duration_ms=30000,
+                                  modelUsage={"opus": dict(opus, outputTokens=1600),
+                                              "sonnet": dict(sonnet, outputTokens=600)})
+        run = runner.parse_transcript(stream(
+            usage_event("m1", 60000, 10, content=[launch]),
+            usage_event("m1", 60000, 10, content=[{"type": "text", "text": "Reviewing."}]),
+            usage_event("h1", 14000, 5, parent="toolu_1"),
+            usage_event("m2", 65000, 20),
+            report_turn,
+            helper_notice_turn), "")
+        usage = run.usage
+        self.assertEqual((usage.cost_usd, usage.duration_seconds, usage.requests), (0.42, 90, 3))
+        self.assertEqual((usage.main_input_tokens, usage.helper_input_tokens, usage.output_tokens),
+                         (125000, 30000, 2200))
+        self.assertEqual(usage.helpers, ["hawk-sonnet-helper/sonnet"])
+
+    def test_codex_run_records_tokens_but_no_cost(self):
+        events = stream({"type": "item.completed", "item": {"type": "agent_message", "text": "Done"}},
+                        {"type": "turn.completed", "usage": {"input_tokens": 3000, "output_tokens": 40}})
+        finished = subprocess.CompletedProcess([], 0, stdout=events, stderr="")
+        with mock.patch.object(runner.subprocess, "run", return_value=finished):
+            usage = runner.codex_exec("Review.", Path(tempfile.gettempdir()), "read-only", 60).usage
+        self.assertEqual((usage.cost_usd, usage.input_tokens(), usage.output_tokens), (None, 3000, 40))
+
+
+class BudgetTests(unittest.TestCase):
+    def verdict(self, settings, usage):
+        return runner.grade_budget(runner.Grader("budget", dict(type="budget", **settings), ""),
+                                   runner.Run("Report", [], "", usage=usage))
+
+    def test_run_within_every_limit_passes(self):
+        usage = runner.Usage(cost_usd=0.40, main_input_tokens=200000, helper_input_tokens=50000)
+        self.assertTrue(self.verdict({"max_cost_usd": "0.60", "max_input_tokens": "300000"}, usage).passed)
+
+    def test_run_over_one_limit_fails_and_names_it(self):
+        cases = {"max_cost_usd": runner.Usage(cost_usd=0.61, main_input_tokens=1),
+                 "max_input_tokens": runner.Usage(cost_usd=0.10, main_input_tokens=250000, helper_input_tokens=60000)}
+        for limit, usage in cases.items():
+            with self.subTest(limit):
+                verdict = self.verdict({"max_cost_usd": "0.60", "max_input_tokens": "300000"}, usage)
+                self.assertFalse(verdict.passed)
+                self.assertIn(limit, verdict.explanation)
+
+    def test_missing_measurement_is_unsupported(self):
+        self.assertIsNone(self.verdict({"max_cost_usd": "0.60"}, runner.Usage(main_input_tokens=100)).passed)
+
+
+class JudgeTests(unittest.TestCase):
+    def test_reads_the_verdict_from_the_first_word(self):
+        answers = {
+            "PASS\nFound it": (True, "Found it"),
+            "PASS: F1 names the line.": (True, "F1 names the line."),
+            "**FAIL** - misses the README": (False, "misses the README"),
+            "pass — close enough": (True, "close enough"),
+            "Not a PASS": (False, None),
+            "Passing all criteria": (False, None),
+            "": (False, None),
+        }
+        for answer, (passed, reason) in answers.items():
+            with self.subTest(answer):
+                verdict = runner.judge_verdict("criterion", answer)
+                self.assertEqual(verdict.passed, passed)
+                if reason:
+                    self.assertEqual(verdict.explanation, reason)
+                else:
+                    self.assertIn("no verdict", verdict.explanation)
+
+    def test_claude_judge_runs_without_tools_or_servers(self):
+        grader = runner.Grader("criterion", {"type": "llm"}, "Names the bug.")
+        answered = subprocess.CompletedProcess([], 0, stdout="PASS: names it\n")
+        with mock.patch.object(runner.subprocess, "run", return_value=answered) as execute:
+            verdict = runner.grade_llm(grader, runner.Run("Report", [], ""))
+        command = execute.call_args.args[0]
+        self.assertTrue(verdict.passed)
+        self.assertEqual(command[command.index("--tools") + 1], "")
+        self.assertIn("--strict-mcp-config", command)
+        self.assertEqual(command[command.index("--model") + 1], "sonnet")
+
+
+class CommandGraderTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.repo_dir = Path(self.folder.name)
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def test_python3_command_runs_with_this_python_and_reports_the_outcome(self):
+        (self.repo_dir / "total.txt").write_text("900", encoding="utf-8")
+        for expected, passed in [("900", True), ("1100", False)]:
+            command = f"python3 -c \"import pathlib; assert pathlib.Path('total.txt').read_text() == '{expected}'\""
+            with self.subTest(expected):
+                verdict = runner.grade_command(runner.Grader("total", {"type": "command", "command": command}, ""),
+                                               self.repo_dir)
+                self.assertEqual(verdict.passed, passed)
+
+    def test_data_untouched_check_fails_when_either_file_changes(self):
+        grader = runner.read_grader(EVALS_DIR / "fix-same-cause-nearby/graders/data-untouched.md")
+        original = {"prices.csv": "a,1.50\nc,2.00\nd, \n", "stock.csv": "a,4\nc,9\nd, \n"}
+        (self.repo_dir / "data").mkdir()
+        for changed in (None, "prices.csv", "stock.csv"):
+            with self.subTest(changed=changed):
+                for name, text in original.items():
+                    (self.repo_dir / "data" / name).write_bytes((text + ("e,0\n" if name == changed else "")).encode())
+                self.assertEqual(runner.grade_command(grader, self.repo_dir).passed, changed is None)
+
+
+class FixtureTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.root = Path(self.folder.name)
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def git(self, *arguments):
+        return subprocess.run(["git", *arguments], cwd=self.root, capture_output=True, text=True, check=True).stdout
+
+    def test_builds_a_commit_and_leaves_later_edits_uncommitted(self):
+        repo = Repository(self.root)
+        repo.write("shop/billing.py", "def total(a, b):\n    return a - b\n")
+        repo.commit("Add billing")
+        repo.replace("shop/billing.py", "a - b", "a + b")
+        repo.write("notes.md", "draft\n")
+        self.assertEqual(self.git("log", "--format=%s").strip(), "Add billing")
+        self.assertEqual(self.git("status", "--porcelain").splitlines(), [" M shop/billing.py", "?? notes.md"])
+
+    def test_commit_with_named_paths_leaves_other_files_untracked(self):
+        repo = Repository(self.root)
+        repo.write("billing.py", "x = 1\n")
+        repo.write("draft.md", "notes\n")
+        repo.commit("Add billing", ("billing.py",))
+        self.assertEqual(self.git("ls-files").split(), ["billing.py"])
+        self.assertEqual(self.git("status", "--porcelain").splitlines(), ["?? draft.md"])
+
+    def test_replace_refuses_text_that_is_not_there_exactly_once(self):
+        repo = Repository(self.root)
+        repo.write("a.py", "x = 1\nx = 1\n")
+        for old in ("y = 2", "x = 1"):
+            with self.subTest(old):
+                with self.assertRaises(ValueError):
+                    repo.replace("a.py", old, "z = 3")
+
+    def test_every_eval_case_builds_a_repository_with_uncommitted_changes(self):
+        for case_dir in sorted(path.parent for path in EVALS_DIR.glob("*/scaffold.py")):
+            with self.subTest(case_dir.name), tempfile.TemporaryDirectory() as root:
+                runner.build_case(case_dir, Path(root))
+                status = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True,
+                                        text=True, check=True).stdout
+                self.assertTrue(status.strip())
+
+    def test_every_case_keeps_a_shell_entry_for_claude_plugin_eval(self):
+        for case_dir in sorted(path.parent for path in EVALS_DIR.glob("*/scaffold.py")):
+            with self.subTest(case_dir.name):
+                self.assertIn("fixture.py", (case_dir / "scaffold.sh").read_text(encoding="utf-8"))
+
+
 class RunCountTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
@@ -238,7 +422,7 @@ class RunCountTests(unittest.TestCase):
         self.evals_dir = root / "evals"
         self.case_dir = self.evals_dir / "sample"
         (self.case_dir / "graders").mkdir(parents=True)
-        (self.case_dir / "scaffold.sh").write_text("true\n", encoding="utf-8")
+        (self.case_dir / "scaffold.py").write_text("def build(repo):\n    pass\n", encoding="utf-8")
         (self.case_dir / "graders" / "ready.md").write_text("---\ntype: regex\npattern: Ready\n---\n", encoding="utf-8")
         self.results_dir = root / "results"
 
@@ -249,7 +433,7 @@ class RunCountTests(unittest.TestCase):
         (self.case_dir / "case.yaml").write_text(case_yaml, encoding="utf-8")
         with mock.patch.object(runner, "EVALS_DIR", self.evals_dir), \
                 mock.patch.object(runner, "RESULTS_DIR", self.results_dir), \
-                mock.patch.object(runner, "run_case", return_value=[]) as run_case, \
+                mock.patch.object(runner, "run_case", return_value=runner.CaseResult([], runner.Usage())) as run_case, \
                 mock.patch.object(sys, "argv", ["run.py", "sample"]), \
                 mock.patch("builtins.print"):
             runner.main()
@@ -267,13 +451,16 @@ class RunCountTests(unittest.TestCase):
             output = self.results_dir / status
             with mock.patch.object(runner, "EVALS_DIR", self.evals_dir), \
                     mock.patch.object(runner, "RESULTS_DIR", output), \
-                    mock.patch.object(runner, "run_case", return_value=[runner.Verdict("ready", passed, "detail")]), \
+                    mock.patch.object(runner, "run_case", return_value=runner.CaseResult(
+                        [runner.Verdict("ready", passed, "detail")], runner.Usage(cost_usd=0.5, requests=3))), \
                     mock.patch.object(sys, "argv", ["run.py", "--provider", "codex", "sample"]), \
                     mock.patch("builtins.print"):
                 self.assertEqual(runner.main(), expected_exit)
             summary = json.loads(next(output.glob("*/summary.json")).read_text())
             self.assertEqual(summary["sample-1"]["ready"],
                              {"category": "reporting", "status": status, "reason": "detail"})
+            self.assertEqual((summary["sample-1"]["usage"]["cost_usd"], summary["sample-1"]["usage"]["requests"]),
+                             (0.5, 3))
 
 
 class ReportCriteriaTests(unittest.TestCase):
@@ -397,7 +584,8 @@ class GradeTests(GraderFileCase):
         repo_dir = self.case_dir / "repo"
         repo_dir.mkdir()
         (repo_dir / "marker").write_text("", encoding="utf-8")
-        grader = runner.Grader("marker-exists", {"type": "command", "command": "test -f marker"}, "")
+        command = "python3 -c \"import pathlib, sys; sys.exit(not pathlib.Path('marker').is_file())\""
+        grader = runner.Grader("marker-exists", {"type": "command", "command": command}, "")
         verdict = runner.grade_command(grader, repo_dir)
         self.assertTrue(verdict.passed)
         self.assertEqual(verdict.explanation, "exit 0")
@@ -405,7 +593,9 @@ class GradeTests(GraderFileCase):
     def test_command_grader_fails_on_nonzero_exit_with_the_last_error_line(self):
         repo_dir = self.case_dir / "repo"
         repo_dir.mkdir()
-        grader = runner.Grader("fails", {"type": "command", "command": "echo out; echo first >&2; echo last >&2; exit 3"}, "")
+        command = ("python3 -c \"import sys; print('out'); print('first', file=sys.stderr); "
+                   "print('last', file=sys.stderr); sys.exit(3)\"")
+        grader = runner.Grader("fails", {"type": "command", "command": command}, "")
         verdict = runner.grade_command(grader, repo_dir)
         self.assertFalse(verdict.passed)
         self.assertEqual(verdict.explanation, "exit 3: last")
@@ -413,7 +603,8 @@ class GradeTests(GraderFileCase):
     def test_command_grader_explains_with_stdout_when_stderr_is_empty(self):
         repo_dir = self.case_dir / "repo"
         repo_dir.mkdir()
-        grader = runner.Grader("fails", {"type": "command", "command": "echo first; echo last; exit 4"}, "")
+        command = "python3 -c \"print('first'); print('last'); raise SystemExit(4)\""
+        grader = runner.Grader("fails", {"type": "command", "command": command}, "")
         verdict = runner.grade_command(grader, repo_dir)
         self.assertFalse(verdict.passed)
         self.assertEqual(verdict.explanation, "exit 4: last")
@@ -421,7 +612,7 @@ class GradeTests(GraderFileCase):
     def test_command_grader_without_output_explains_with_the_exit_code_only(self):
         repo_dir = self.case_dir / "repo"
         repo_dir.mkdir()
-        grader = runner.Grader("silent", {"type": "command", "command": "exit 5"}, "")
+        grader = runner.Grader("silent", {"type": "command", "command": "python3 -c \"raise SystemExit(5)\""}, "")
         verdict = runner.grade_command(grader, repo_dir)
         self.assertFalse(verdict.passed)
         self.assertEqual(verdict.explanation, "exit 5")
@@ -429,7 +620,7 @@ class GradeTests(GraderFileCase):
     def test_command_grader_fails_when_the_command_times_out(self):
         repo_dir = self.case_dir / "repo"
         repo_dir.mkdir()
-        grader = runner.Grader("slow", {"type": "command", "command": "sleep 5"}, "")
+        grader = runner.Grader("slow", {"type": "command", "command": "python3 -c \"import time; time.sleep(5)\""}, "")
         with mock.patch.object(runner, "COMMAND_TIMEOUT_SECONDS", 0.2):
             verdict = runner.grade_command(grader, repo_dir)
         self.assertFalse(verdict.passed)

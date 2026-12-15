@@ -30,6 +30,8 @@ To pick a skill yourself, type its name and select it from the menu.
 
 ## Install
 
+Requires Git and Python 3.9 or newer; the scripts use only Python's standard library, so no packages are installed.
+
 macOS/Linux:
 
 ```bash

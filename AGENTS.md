@@ -1,8 +1,7 @@
 # Project instructions
 
 - Personal skills in this repo must use the `hawk-` prefix for folder names, `name:` frontmatter, and documented slash commands.
-- When changing install or update behavior, update both `install.sh` and `install.ps1` in the same change unless the change is explicitly platform-specific.
-- Keep the installers behaviorally equivalent where possible, but use native platform mechanisms: Bash for macOS/Linux and PowerShell for Windows. Do not make the Windows installer depend on Bash, Git Bash, or WSL.
+- Keep one installer, `install.py` (Python 3.9+, standard library only); `install.sh` and `install.ps1` only find Python and call it. Do not make the Windows installer depend on Bash, Git Bash, or WSL.
 - Installer cleanup must only remove links or tracked copies created by this repo, and must leave unrelated user skills alone.
 - Keep essential project-wide rules directly in `AGENTS.md`; `CLAUDE.md` imports them with `@AGENTS.md`. Put detailed area-specific guidance under `docs/` and say when to read it. Never demote an always-applicable rule to an on-demand docs link.
 - Skill reports and questions follow `docs/report-format.md` (packaged into every skill): the user's language, every problem as a full block, minor items one line, no closing question after finished work, and questions in its shape. Keep it host-neutral for Claude Code, Codex and Antigravity.

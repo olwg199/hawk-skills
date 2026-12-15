@@ -5,14 +5,17 @@ Live runs use the selected provider’s login, settings and plan limits. Start t
 
 ## Run named cases
 
-Install the skills, sign in to the selected CLI and run from the project root with Python 3, Git and Bash.
+Install the skills, sign in to the selected CLI and run from the project root with Python 3 and Git. No shell is
+needed; on Windows, call `python` instead of `python3`.
 
 ```sh
 python3 evals/run.py --provider codex quick-review-chat quick-review-chat-all
 python3 evals/run.py --provider claude quick-review-clean-diff
 ```
 
-Claude is the default. The selected CLI also judges written answers. Codex uses the CLI on PATH or the
+Claude is the default. The selected CLI also judges written answers; Claude judges with Sonnet and no tools or
+MCP servers. It still loads the user's `CLAUDE.md`, so the verdict is read from the answer's first word. Codex uses
+the CLI on PATH or the
 bundled CLI in ChatGPT.app on macOS. Claude uses `claude -p` and the case’s allowed tools. Codex uses
 ephemeral sessions, read-only for reviews and judges and workspace-write for cases allowing Edit or Write.
 These sandbox modes do not reproduce Claude’s individual tool permissions.
@@ -27,7 +30,9 @@ leaves another session’s edit in the same hunk. The default should flag only t
 ## Read the results
 
 Open the printed directory under `evals/results/` for final reports, Claude transcripts or Codex tool summaries,
-and `summary.json` with a reason for each result. Git ignores this directory.
+and `summary.json` with a reason for each result. Git ignores this directory. Each run in `summary.json` also has a
+`usage` block: cost, time, requests, input tokens for the main agent and its helpers, and the helpers launched.
+Codex reports tokens but no cost or time.
 
 - **Behavior** covers findings and repository outcomes, including file assertions and commands.
 - **Reporting** covers required details, locations and status lines. Equivalent wording must retain the facts.
@@ -46,8 +51,16 @@ makes this check unsupported. The count does not verify model or effort.
 
 ## Maintain cases
 
+Each case builds its repository in `scaffold.py`: a `build(repo)` function that uses `Repository` from
+[the fixture builder](../evals/fixture.py). Its `scaffold.sh` only hands over to `scaffold.py`, so
+`claude plugin eval`, which runs scaffolds as Bash, builds the same repository.
+
 The `runs` and `timeout_seconds` settings in `case.yaml` control repetition and task timeout. Graders use
-`command`, `file` or `llm` for behavior, `regex` for reporting and `tool_used` for execution by default.
+`command`, `file` or `llm` for behavior, `regex` for reporting and `tool_used` and `budget` for execution by default.
 Set `category` in a grader when its purpose differs. Categories do not affect pass criteria.
+
+A `command` grader runs one program without a shell, so `&&`, pipes and redirects are rejected; `python3` runs
+the runner's own Python. A `budget` grader sets `max_cost_usd`, `max_input_tokens` or both, and fails a run that
+goes over; a provider that does not report the value makes it unsupported.
 
 Run the runner tests offline with `python3 -m unittest discover -s tests -p test_eval_runner.py`.

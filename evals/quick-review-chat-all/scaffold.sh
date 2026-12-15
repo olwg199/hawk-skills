@@ -1,3 +1,4 @@
 #!/usr/bin/env bash
-set -euo pipefail
-bash "$(dirname "$0")/../quick-review-chat/scaffold.sh"
+python=python3
+"$python" -c '' 2>/dev/null || python=python
+exec "$python" "$(dirname "$0")/../fixture.py" "$(dirname "$0")"
