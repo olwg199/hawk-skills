@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the owner's agent environment from this folder (see environment.py). macOS and Linux.
+# Installs the owner's agent environment, including Claude and Codex roles, via environment.py on macOS and Linux.
 # Usage: ./install.sh [apply|check] [--replace [ITEM ...]]
 # --replace backs up and replaces named CHANGED items during apply, or every CHANGED item if none are named.
 # Linked parents reported as SETTINGS stay untouched even with --replace.

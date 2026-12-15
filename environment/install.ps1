@@ -6,7 +6,7 @@ param(
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$Items
 )
-# Installs the owner's agent environment from this folder (see environment.py). Windows PowerShell 5.1 or later.
+# Installs the owner's agent environment, including Claude and Codex roles, via environment.py on Windows PowerShell 5.1 or later.
 # -Replace backs up and replaces named CHANGED items during apply, or every CHANGED item if none are named.
 # Linked parents reported as SETTINGS stay untouched even with -Replace.
 $ErrorActionPreference = "Stop"

@@ -1,0 +1,8 @@
+name = "terra_helper"
+description = "Handles bounded independent tasks, including initial image checks, searches, and file comparisons."
+model = "gpt-6.1-terra"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Work only on the delegated task. Follow the user's instructions and applicable project rules.
+Return concise evidence and limitations to the parent. Do not spawn subagents.
+"""

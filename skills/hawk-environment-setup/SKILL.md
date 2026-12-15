@@ -19,7 +19,7 @@ Update and apply only for a bare skill command or a request to set up, update or
 
 The hawk-skills repository keeps the owner's environment in `environment/`. `environment/install.ps1` (Windows) and
 `environment/install.sh` (macOS, Linux) call `environment/environment.py`, which does all the work: it copies the rule
-files and hooks, merges `~/.claude/settings.json`, `~/.codex/hooks.json` and `~/.gemini/config/hooks.json` and sets git settings. This skill
+files, subagent roles and hooks, merges `~/.claude/settings.json`, `~/.codex/hooks.json` and `~/.gemini/config/hooks.json` and sets git settings. This skill
 runs it and reports; it never edits home files by hand. The hawk-skills installer only links skills and never
 applies the environment, so other users of these skills are not affected unless they run this skill.
 
@@ -115,6 +115,8 @@ round.
 
 ## Rules
 
+- Role definitions in `environment/claude/agents/` and `environment/codex/agents/` go to `~/.claude/agents/`
+  and `~/.codex/agents/` respectively. The installer leaves each host's main model and reasoning under local control.
 - Every home file is a copy, never a link: rule files, the tool folders (`~/.claude/hawk-tools/`,
   `~/.codex/hawk-tools/`, `~/.gemini/antigravity/hawk-tools/`, where Antigravity reads without asking),
   `~/.claude/hooks/hawk/`, `~/.codex/hooks/hawk/`, `~/.gemini/config/hooks/hawk/` and `~/.githooks/`. Edit shared files in `environment/` and

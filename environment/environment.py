@@ -10,7 +10,9 @@ Every home file this script manages is a plain copy, never a link:
   ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md,  environment/rules.md + environment/<agent>/rules.md + this computer's own
   ~/.gemini/config/AGENTS.md                ~/.hawk-environment/local/<agent>.md (paths, installed tools; never in git)
   ~/.claude/hooks/hawk/*                    copies of environment/hooks/*
+  ~/.claude/agents/*.md                    copies of environment/claude/agents/*.md
   ~/.codex/hooks/hawk/*                     copies of environment/hooks/*
+  ~/.codex/agents/*.toml                    copies of environment/codex/agents/*.toml
   ~/.gemini/config/hooks/hawk/*             copies of environment/hooks/*
   ~/.githooks/*                             copies of environment/git-hooks/*
   ~/.claude/hawk-tools/*,                   tool instructions: copies of environment/tools/* and this computer's
@@ -57,12 +59,14 @@ TOOL_LINK = re.compile(r"\{tools\}/([\w-]+\.md)")
 # Folders copied file by file: environment source -> home folder. Only the copied files belong to this script; other
 # files in those folders (the user's own hooks) are left alone.
 COPIES = (
-    ("hooks", ".claude/hooks/hawk"),
-    ("hooks", ".codex/hooks/hawk"),
-    ("hooks", ".gemini/config/hooks/hawk"),
-    ("git-hooks", ".githooks"),
+    ("hooks", ".claude/hooks/hawk", ""),
+    ("claude/agents", ".claude/agents", ".md"),
+    ("hooks", ".codex/hooks/hawk", ""),
+    ("codex/agents", ".codex/agents", ".toml"),
+    ("hooks", ".gemini/config/hooks/hawk", ""),
+    ("git-hooks", ".githooks", ""),
 )
-COPY_FOLDERS = [dst for _, dst in COPIES] + [tools_dir for _, _, tools_dir in RULES]
+COPY_FOLDERS = [dst for _, dst, _ in COPIES] + [tools_dir for _, _, tools_dir in RULES]
 CLAUDE_HOOK_FOLDER = ".claude/hooks/hawk"
 CODEX_HOOK_FOLDER = ".codex/hooks/hawk"
 CODEX_HOOKS = ("no_ai_in_pr.py", "no_secret_output.py")
@@ -142,9 +146,9 @@ def wanted():
         files.update({f"{tools_dir}/{name}": data for name, data in tools.items()})
     problems += [f"MISSING    {TOOLS_MARK}/{name} is named in the rules but is in neither environment/tools/ nor "
                  "~/.hawk-environment/local/tools/" for name in sorted(named - set(tools))]
-    for src, dst in COPIES:
+    for src, dst, suffix in COPIES:
         for path in sorted((REPO / src).iterdir()):
-            if path.is_file():
+            if path.is_file() and path.name.endswith(suffix):
                 files[f"{dst}/{path.name}"] = path.read_bytes()
     return files, problems
 

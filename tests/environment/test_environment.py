@@ -82,6 +82,41 @@ class EnvironmentTest(unittest.TestCase):
         self.assertNotIn("CHANGED", out)
         self.assertNotIn("  missing ", out)
 
+    def test_roles_are_installed_only_for_their_host_and_preserve_local_settings(self):
+        config = self.path(".codex/config.toml")
+        config.parent.mkdir()
+        local_config = b'model = "local-model"\nmodel_reasoning_effort = "low"\n'
+        config.write_bytes(local_config)
+        code, out = self.run_env("apply")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(config.read_bytes(), local_config)
+        for host, role in (("codex", "terra_helper.toml"), ("codex", "astra_advisor.toml"),
+                           ("claude", "hawk-sonnet-helper.md"), ("claude", "hawk-fable-advisor.md")):
+            target = self.path(f".{host}/agents") / role
+            self.assertEqual(target.read_bytes(), (ENV / host / "agents" / role).read_bytes())
+            self.assertFalse(is_link(target))
+            self.assertEqual(list(self.home.rglob(role)), [target])
+
+    def test_apply_preserves_edited_and_unrelated_roles(self):
+        code, out = self.run_env("apply")
+        self.assertEqual(code, 0, out)
+        edited = self.path(".codex/agents/terra_helper.toml")
+        unrelated = self.path(".codex/agents/local.toml")
+        edited.write_bytes(b'name = "edited"\n')
+        unrelated.write_bytes(b'name = "local"\n')
+        helper = self.path(".claude/agents/hawk-sonnet-helper.md")
+        reviewer = self.path(".claude/agents/code-reviewer.md")
+        helper.write_bytes(b"custom helper\n")
+        reviewer.write_bytes(b"personal reviewer\n")
+        code, out = self.run_env("apply")
+        self.assertEqual(code, 1, out)
+        self.assertIn("CHANGED    ~/.codex/agents/terra_helper.toml", out)
+        self.assertEqual(edited.read_bytes(), b'name = "edited"\n')
+        self.assertEqual(unrelated.read_bytes(), b'name = "local"\n')
+        self.assertIn("CHANGED    ~/.claude/agents/hawk-sonnet-helper.md", out)
+        self.assertEqual(helper.read_bytes(), b"custom helper\n")
+        self.assertEqual(reviewer.read_bytes(), b"personal reviewer\n")
+
     def test_local_rules_are_appended_and_updated(self):
         local = self.path(".hawk-environment/local/claude.md")
         local.parent.mkdir(parents=True)

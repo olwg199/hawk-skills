@@ -16,6 +16,8 @@ If you use these skills yourself, ignore `environment/` or replace its rules wit
 - Pulls on `main` (otherwise uses the files as they are), checks the home folder, applies and reports. Home files are
   copies, so a branch switch never breaks a running session.
 - A home file edited at home is replaced only after you agree, and the old one is backed up first.
+- [Claude Code](../../environment/claude/agents/) and [Codex](../../environment/codex/agents/) each receive
+  their own subagent roles. Your main model stays local.
 - Rules for one computer live outside git; the skill proposes them and offers to drop what the shared rules already
   cover.
 - Instructions for one tool are separate files, shared or for one computer, copied into every agent's own folder; the
