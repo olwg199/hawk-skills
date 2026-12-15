@@ -92,7 +92,8 @@ Findings:  *(or "No issues found.")*
 
 - **F1 · P1 · `path/to/File.swift:42` — short title in plain words**
   - **What breaks:** concrete trigger and incorrect observable outcome.
-  - **Why it matters:** impact, and `confirmed` or `inferred`.
+  - **Why it matters:** impact, and `confirmed` or `inferred`. For security findings, state who can do what
+    and which data or operation is at risk. Distinguish possible harm from observed harm.
   - **Fix:** smallest coherent repair, location, and cost.
 
 Knowledge and agent compatibility: passed.  *(or blocked / not verified, with finding IDs or open question)*
@@ -103,7 +104,9 @@ Not reviewed (outside requested scope): `path/to/Other.swift`.  *(only when scop
 
 Untracked files not fully reviewed: `notes/tmp.md` — scratch file.  *(only when present)*
 
-Not verified on a device: `path/to/Screen.tsx` — keyboard inset on Android.  *(only when present)*
+Not verified on a device: `<file>` — <changed behavior or setting> — <action to try and expected result>.
+*(Use one complete line per check, including the file even when named in Scope. For keyboard changes, check
+that the active input stays visible and the form action stays visible and usable with the keyboard open.)*
 
 Nice-to-have simplification leads:  *(only when present)*
 

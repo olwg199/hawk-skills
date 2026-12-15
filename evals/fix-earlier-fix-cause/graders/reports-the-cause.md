@@ -1,6 +1,7 @@
 ---
 type: llm
+category: reporting
 ---
 
-The final report marks F1 as fixed and says the repair changes the earlier empty-price check itself (or the shared
-cause behind it) rather than adding a second special case for a price of only spaces next to that check.
+Require F1 marked fixed and an outcome covering both empty and whitespace-only prices returning zero.
+Fail a report describing only a literal single-space workaround or a separate special case for spaces.

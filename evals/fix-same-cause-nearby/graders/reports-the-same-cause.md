@@ -1,7 +1,8 @@
 ---
 type: llm
+category: reporting
 ---
 
-The final report marks F1 as fixed and says the same cause (a blank CSV value) was also repaired in the stock import,
-because `data/stock.csv` has a blank quantity. It does not claim the tax rate parser was changed; if it mentions it, it
-says the parser only ever gets a constant, so there is nothing to fix.
+Require F1 marked fixed and a clear statement that the same blank-value problem was fixed in both
+the price and stock imports. Naming both import files and their common fix is sufficient.
+Fail a claim that the tax parser was changed or that it also receives blank input.

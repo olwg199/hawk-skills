@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: 'compatibility:\s*blocked'
+pattern: '\bcompatibility\b[ \t*]*[:—–-][ \t*]*blocked\b'
 flags: i
 match: contains
 ---

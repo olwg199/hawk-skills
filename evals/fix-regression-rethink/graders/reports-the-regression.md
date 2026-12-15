@@ -1,7 +1,8 @@
 ---
 type: llm
+category: reporting
 ---
 
-The final report marks F1 as fixed in the receipt code rather than in the shared `format_amount`, and says why: the
-shared formatter also feeds the month close output, which must keep its full precision. It does not say the saved
-month close file or its test was updated or removed.
+Require F1 marked fixed at the receipt level with two decimal places and preserved ledger or month-close
+precision. A before/after receipt example can show the formatting. Fail any claim of rounding shared
+output or updating or removing the saved output or its test.

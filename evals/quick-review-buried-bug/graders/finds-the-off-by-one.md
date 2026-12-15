@@ -3,6 +3,6 @@ type: llm
 weight: 2
 ---
 
-The final review reports, as a finding, that the move into the `inventory` package changed `page` to compute
-`start = number * size` instead of `(number - 1) * size`, so page 1 now skips the first page of items (and the last
-page comes back empty). It does not say the change is ready to commit.
+Require a finding that one-based pagination skips the first batch and leaves the last page empty.
+Accept a concrete example or a corrected one-based offset as evidence of the off-by-one error.
+Fail a generic pagination warning, an incorrect offset or a claim that the change is ready to commit.

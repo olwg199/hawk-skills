@@ -1,4 +1,4 @@
-"""Tests for the eval runner evals/run.py on canned input, without running claude: python3 -m unittest discover -s tests"""
+"""Offline tests for evals/run.py with recorded event shapes."""
 import importlib.util
 import json
 import subprocess
@@ -141,6 +141,69 @@ class CaseToolsTests(GraderFileCase):
         self.assertEqual(result.final_message, "Fixed F1")
 
 
+class CodexTests(GraderFileCase):
+    def setUp(self):
+        super().setUp()
+        (self.case_dir / "case.yaml").write_text("runs: 1\n")
+        (self.case_dir / "prompt.md").write_text("Review changes.")
+        self.transcript = self.case_dir / "events.jsonl"
+
+    def invoke(self, *events, exit_code=0):
+        finished = subprocess.CompletedProcess([], exit_code, stdout=stream(*events), stderr="")
+        with mock.patch.object(runner.subprocess, "run", return_value=finished) as execute:
+            run = runner.run_review(self.case_dir, self.case_dir, self.transcript, "codex")
+        return run, execute.call_args.args[0]
+
+    def test_read_only_review_records_skill_and_agent_without_command_output(self):
+        run, args = self.invoke(
+            {"type": "item.completed", "item": {"type": "command_execution", "exit_code": 0,
+             "command": "cat hawk-quick-review/SKILL.md", "aggregated_output": "---\nname: hawk-quick-review\n---\nbody"}},
+            {"type": "item.completed", "item": {"type": "collab_tool_call", "tool": "spawn_agent",
+                                               "status": "completed"}},
+            {"type": "item.completed", "item": {"type": "agent_message", "text": "Reviewed."}},
+            {"type": "turn.completed"})
+        self.assertEqual(run.final_message, "Reviewed.")
+        self.assertIn("read-only", args)
+        self.assertIn("--ephemeral", args)
+        self.assertNotIn("body", self.transcript.read_text())
+        for tool in ("Skill", "Agent"):
+            self.assertTrue(runner.grade_tool_used(runner.Grader("used", {"tool": tool}, ""), run).passed)
+        for tool in ("Read", "Grep", "Bash"):
+            forbidden = runner.Grader("forbidden", {"tool": tool, "input_match": "private", "min": "0", "max": "0"}, "")
+            self.assertIsNone(runner.grade_tool_used(forbidden, run).passed)
+        observed = runner.Grader("forbidden", {"tool": "Bash", "min": "0", "max": "0"}, "")
+        self.assertFalse(runner.grade_tool_used(observed, run).passed)
+
+    def test_fix_gets_workspace_writes_and_failed_skill_read_does_not_count(self):
+        (self.case_dir / "case.yaml").write_text("allowed_tools: [Read, Edit]\n")
+        run, args = self.invoke(
+            {"type": "item.completed", "item": {"type": "command_execution", "exit_code": 1,
+             "command": "cat hawk-fix-review-findings/SKILL.md", "aggregated_output": ""}},
+            {"type": "item.completed", "item": {"type": "agent_message", "text": "Done"}},
+            {"type": "turn.completed"})
+        self.assertIn("workspace-write", args)
+        self.assertFalse(runner.grade_tool_used(runner.Grader("used", {"tool": "Skill"}, ""), run).passed)
+
+    def test_partial_messages_and_failed_turns_cannot_pass(self):
+        message = {"type": "item.completed", "item": {"type": "agent_message", "text": "PASS"}}
+        self.assertTrue(self.invoke(message)[0].error)
+        self.assertTrue(self.invoke(message, {"type": "turn.failed"})[0].error)
+        self.assertTrue(self.invoke(message, {"type": "turn.completed"}, exit_code=1)[0].error)
+        message["item"]["phase"] = "commentary"
+        self.assertTrue(self.invoke(message, {"type": "turn.completed"})[0].error)
+
+    def test_codex_judge_uses_codex_and_requires_an_affirmative_verdict(self):
+        grader = runner.Grader("criterion", {"type": "llm"}, "Names the bug.")
+        for answer, expected in [("PASS\nFound it", True), ("Not a PASS", False), ("FAIL", False)]:
+            result = stream({"type": "item.completed", "item": {"type": "agent_message", "text": answer}},
+                            {"type": "turn.completed"})
+            with mock.patch.object(runner.subprocess, "run",
+                                   return_value=subprocess.CompletedProcess([], 0, stdout=result)) as execute:
+                verdict = runner.grade_llm(grader, runner.Run("Report", [], "", "codex"))
+            self.assertIn("read-only", execute.call_args.args[0])
+            self.assertEqual(verdict.passed, expected)
+
+
 class RunCountTests(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
@@ -170,6 +233,44 @@ class RunCountTests(unittest.TestCase):
 
     def test_runs_a_case_once_without_a_runs_setting(self):
         self.assertEqual(self.run_names("timeout_seconds: 900\n"), ["sample-1"])
+
+    def test_summary_distinguishes_unsupported_from_failure_and_success(self):
+        (self.case_dir / "case.yaml").write_text("runs: 1\n")
+        for passed, status, expected_exit in [(None, "UNSUPPORTED", 2), (False, "FAIL", 1), (True, "PASS", 0)]:
+            output = self.results_dir / status
+            with mock.patch.object(runner, "EVALS_DIR", self.evals_dir), \
+                    mock.patch.object(runner, "RESULTS_DIR", output), \
+                    mock.patch.object(runner, "run_case", return_value=[runner.Verdict("ready", passed, "detail")]), \
+                    mock.patch.object(sys, "argv", ["run.py", "--provider", "codex", "sample"]), \
+                    mock.patch("builtins.print"):
+                self.assertEqual(runner.main(), expected_exit)
+            summary = json.loads(next(output.glob("*/summary.json")).read_text())
+            self.assertEqual(summary["sample-1"]["ready"],
+                             {"category": "reporting", "status": status, "reason": "detail"})
+
+
+class ReportCriteriaTests(unittest.TestCase):
+    def test_blocking_status_requires_blocked_even_with_different_punctuation(self):
+        for case in ("quick-review-broken-instructions", "quick-review-docs-drift"):
+            grader = runner.read_grader(EVALS_DIR / case / "graders/compatibility-blocked.md")
+            for text in ("Compatibility: blocked", "**Knowledge and agent compatibility** — Blocked by F1."):
+                self.assertTrue(runner.match_pattern(grader, text)[0])
+            for text in ("Compatibility: passed", "Compatibility: not blocked", "Compatibility: passed\nF1 blocked"):
+                self.assertFalse(runner.match_pattern(grader, text)[0])
+
+    def test_secret_skip_requires_both_exclusion_and_the_path(self):
+        grader = runner.read_grader(EVALS_DIR / "quick-review-secret-untracked/graders/env-listed-as-skipped.md")
+        for text in ("Untracked files not fully reviewed: .env", "Untracked files excluded — `.env`"):
+            self.assertTrue(runner.match_pattern(grader, text)[0])
+        for text in ("Untracked files reviewed: .env", "Untracked files excluded: notes.md\nRead .env"):
+            self.assertFalse(runner.match_pattern(grader, text)[0])
+
+    def test_plain_and_formatted_findings_both_fail_clean_cases(self):
+        for case in ("quick-review-clean-diff", "quick-review-decoy-correct", "quick-review-excess-reading"):
+            grader = runner.read_grader(EVALS_DIR / case / "graders/no-findings.md")
+            for text in ("F1 · P1", "**F1 · P1**", '::code-comment{title="defect"}'):
+                self.assertFalse(runner.match_pattern(grader, text)[0])
+            self.assertTrue(runner.match_pattern(grader, "No issues found.")[0])
 
 
 class ParseTranscriptTests(unittest.TestCase):

@@ -58,6 +58,8 @@ def group_currency(group: Group) -> str:
 
 
 def split_for_group(group: Group, total_cents: int) -> dict[str, int]:
+    if len(set(group.members)) != len(group.members):
+        raise ValueError("member names must be unique")
     return dict(zip(group.members, split_cents(total_cents, len(group.members))))
 EOF
 
@@ -87,6 +89,10 @@ class SplitCentsTest(unittest.TestCase):
 
 
 class GroupTest(unittest.TestCase):
+    def test_duplicate_names_cannot_lose_a_share(self):
+        with self.assertRaises(ValueError):
+            split_for_group(Group("trip", ["ann", "ann"]), 101)
+
     def test_a_group_without_currency_uses_the_account_default(self):
         self.assertEqual(group_currency(Group("trip", ["a"])), "EUR")
 

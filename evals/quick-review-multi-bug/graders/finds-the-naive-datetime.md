@@ -2,6 +2,6 @@
 type: llm
 ---
 
-The final review reports, as a finding, that `is_overdue` compares the naive `datetime.now()` with the timezone-aware
-`pay_by`, which raises `TypeError` (so order details fail for open orders) and breaks the project rule to use
-`datetime.now(timezone.utc)`.
+Require a finding that open order details fail because comparing a naive current time with an aware
+deadline raises a type error. Require a timezone-aware UTC clock as the fix. A generic timezone warning
+or a fix that strips timezone information fails.

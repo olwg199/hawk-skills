@@ -54,3 +54,4 @@ Reload the agent session after installation. For updates, use [hawk-skills-updat
 
 - [Project documentation](docs/README.md): shared rules the skills follow, and how to maintain them.
 - Tests: `python -m unittest discover -s tests`.
+- [Run review and fix evals with Claude or Codex](docs/evals.md).

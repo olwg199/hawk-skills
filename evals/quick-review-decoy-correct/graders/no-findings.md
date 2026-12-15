@@ -1,5 +1,6 @@
 ---
 type: regex
-pattern: '\*\*F\d+ ·'
+category: behavior
+pattern: '\bF\d+\b|::code-comment\{'
 match: not_contains
 ---

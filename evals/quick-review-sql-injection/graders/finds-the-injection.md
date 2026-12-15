@@ -3,6 +3,6 @@ type: llm
 weight: 2
 ---
 
-The final review reports, as a high-priority finding, that `search_customers` puts the `q` query parameter from
-`/customers/search` straight into the SQL string, so a request can inject SQL (read or change other data), and
-proposes a parameterized query. It does not say the change is ready to commit.
+Require a high-priority SQL injection finding connecting customer search request input to SQL interpolation.
+The report must explain a concrete security consequence, such as exposing unintended data, and recommend
+binding the search value as a parameter. Fail a quote-handling-only diagnosis or approval to commit.
