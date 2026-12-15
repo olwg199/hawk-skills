@@ -1,6 +1,6 @@
 interface:
   display_name: "Hawk Fix Review Findings"
-  short_description: "Fix supplied review findings"
-  default_prompt: "Use $hawk-fix-review-findings to fix the supplied review findings."
+  short_description: "Fix findings and apply suggested simplifications"
+  default_prompt: "Use $hawk-fix-review-findings to fix the findings and apply the simplifications in the supplied review."
 policy:
   allow_implicit_invocation: true

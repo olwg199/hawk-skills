@@ -1,6 +1,6 @@
 # hawk-fix-review-findings
 
-Fixes supplied review findings (`F1`). Include optional simplifications (`S1`) by asking for them explicitly.
+By default, fixes reported findings (`F1`) and applies suggested simplifications (`S1`). Test suggestions (`T1`) stay advisory.
 
 ## When to use
 

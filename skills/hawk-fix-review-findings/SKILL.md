@@ -1,8 +1,8 @@
 ---
 name: hawk-fix-review-findings
 description: >-
-  Fix supplied local code-review findings and specifically requested
-  simplifications. Use only when the user asks to address, fix, or
+  Fix local review findings and apply the review's suggested simplifications
+  by default. Use only when the user asks to address, fix, or
   remediate supplied review output, or invokes $hawk-fix-review-findings. Do not
   auto-use for general bug fixes, feature work, test suggestions, or a new code
   review.
@@ -28,8 +28,10 @@ The input may include a review report, finding IDs to prioritize or skip, or ins
 1. Before editing, read applicable root and directory-local `AGENTS.md`,
    `AGENTS.override.md`, `CLAUDE.md`, and referenced docs instructions. Read
    `CODEX.md` and `GEMINI.md` only if present; their absence is not a valid repair item. Use the review
-   findings supplied in the request, recent conversation, or pasted report. If none are available, ask the user to provide them; do not run a new review unless explicitly asked.
-2. Include reported findings by default. Apply optional simplifications only when the user requests them. Test suggestions are advisory and outside this skill's scope.
+   supplied in the request or recent conversation, even if it contains only simplifications.
+   Ask for the report only if it is missing. Do not run a new review unless explicitly asked.
+2. By default, fix all reported findings (`F#`) and apply all reported simplifications (`S#`, including
+   **Nice-to-have simplification leads**). Test suggestions (`T#`) are advisory. Do not write new tests.
 3. Treat user comments as instructions to prioritize, skip, or clarify listed items. Do not treat them as unrelated new work.
 4. Preserve `F1`, `F2`, … finding IDs and `S1`, `S2`, … simplification IDs when present. For legacy text without IDs, assign them in report order and show the mapping before acting on user comments.
 5. Track each item in your working notes for this run (no file): its ID, source location, requested outcome, and status: `active`, `fixed`, `skipped`, `blocked`, or `verification failed`. The report shows each item with its status; `fixed` and `skipped` are resolved, the others are not.
@@ -42,7 +44,8 @@ Group findings with the same proven cause under one repair, keeping each ID in t
 - Expand investigation only when the local evidence requires it. Do not read or re-review the full diff, perform broad repository sweeps, or reopen general review questions.
 - Before editing, identify the intended guarantee, accepted limits and actual reliance for this area. Verify
   the reported trigger and consequence against a caller, supported input, test or documented workflow.
-  For docs or requested simplifications, confirm the cited issue in the current text.
+  For docs, confirm the cited issue in the current text. For simplifications, verify that the change
+  removes unnecessary complexity and preserves the required behavior.
 - Mark an item `skipped` in one line if it is stale, duplicate, resolved, unproven or only extends an accepted
   limitation. A reproducible example outside the intended scope does not expand the contract. Do not turn
   it into a suggestion or another repair round. Preserve required protections and fix demonstrated regressions,
