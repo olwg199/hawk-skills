@@ -10,7 +10,7 @@ Personal agent skills for Claude Code, Codex and Antigravity: build, docs, revie
 | [hawk-docs](docs/skills/hawk-docs.md) | Writes, updates and organizes project docs, agent instructions and record migrations. |
 | [hawk-project-rules-review](docs/skills/hawk-project-rules-review.md) | Checks project rules and agent config against your global rules. |
 | [hawk-project-review](docs/skills/hawk-project-review.md) | Explains and assesses an existing project area. |
-| [hawk-quick-review](docs/skills/hawk-quick-review.md) | Reviews local changes before a commit. |
+| [hawk-quick-review](docs/skills/hawk-quick-review.md) | Reviews this chat’s uncommitted changes by default. Use `all` or `full` for the whole worktree. |
 | [hawk-fix-review-findings](docs/skills/hawk-fix-review-findings.md) | Fixes supplied review findings. |
 | [hawk-skills-update](docs/skills/hawk-skills-update.md) | Checks for skill updates or installs them and refreshes links on request. |
 | [hawk-environment-setup](docs/skills/hawk-environment-setup.md) | Applies the owner's personal agent environment (owner only). |

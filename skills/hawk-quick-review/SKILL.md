@@ -1,10 +1,10 @@
 ---
 name: hawk-quick-review
 description: >-
-  Review local uncommitted changes before a commit: reviewer perspectives picked
-  from what changed, fresh researchers and main-agent judgment, evidence-backed
-  findings, simplification leads, test ideas, a knowledge and agent
-  compatibility check, and a suggested commit message. Use only when the user
+  Review this chat's uncommitted changes before a commit by default, or all
+  uncommitted changes on an explicit all or full request. Choose reviewers based on
+  what changed, verify findings, check knowledge and agent compatibility, and
+  suggest simplifications, tests and a commit message. Use only when the user
   explicitly asks to review local code, changes, or the worktree before commit,
   or invokes `$hawk-quick-review` or `/hawk-quick-review`. Do not auto-use for
   general questions about review practices or review skills.
@@ -31,16 +31,19 @@ Invocation text: $ARGUMENTS
 
 If the invocation text is empty or a literal placeholder, use the entire user request.
 Strip the skill name only when it starts the request as a command.
-Carry the original goal, intended limits and project constraints into every assignment. Use chat history for
-"only the latest changes" and compare prior outcomes only during adjudication. Keep researchers independent
-of previous reports. Sort the input into:
+Carry the original goal, intended limits and project constraints into every assignment. Use the current chat to
+identify edits. Compare prior findings only during adjudication. Keep researchers independent of previous reports.
 
-- **Scope:** default is all uncommitted changes (staged + unstaged vs `HEAD`, plus eligible untracked files), even right
-  after earlier fixes. `staged` reviews only staged changes. Paths/globs with "only"/"just"/"limit to" narrow scope.
-  "Only the latest changes" covers files edited in this chat since its previous review (if none, report
-  `Nothing changed since the previous review.`; if unclear, review all and say so).
-- **Directives:** single-agent / sub-agent requests, "no questions", explicit verification commands, untracked files to
-  include. (`fresh` and `full` mean the default.)
+- **Default:** review only uncommitted edits attributable to this chat, including earlier turns and fixes.
+  `fresh` keeps that scope. Never widen the scope when attribution is unclear.
+- **All or full:** review the whole uncommitted change set only when `all` or `full` explicitly describes the
+  review scope, including “review all uncommitted changes”. Ignore incidental uses such as “check all error paths”.
+- **Other scopes:** `staged` selects the index plus any eligible untracked files explicitly named for inclusion.
+  “Only the latest changes” selects this chat's remaining
+  edits since its previous review, or the chat default for a first review. Explicit “only”, “just” or “limit to”
+  paths/globs select those paths. Apply path limits within any other explicit scope.
+- **Directives:** single-agent or sub-agent requests, “no questions”, explicit verification commands and named
+  untracked files to include. Never stage, unstage or stash changes for a review.
 - **Focus notes:** concerns to emphasize across all reviewers (default "general review"); never suppress serious issues
   outside focus.
 
@@ -83,7 +86,7 @@ per [shared review core](references/review-core.md).
 ### Code review
 
 Review mode: single agent — delegation is unavailable in this host.  *(only when non-default)*
-Scope: staged changes only.  *(only when scoped)*
+Scope: this chat's uncommitted changes.  *(state the actual scope, including any limits)*
 
 Findings:  *(or "No issues found.")*
 
@@ -94,7 +97,7 @@ Findings:  *(or "No issues found.")*
 
 Knowledge and agent compatibility: passed.  *(or blocked / not verified, with finding IDs or open question)*
 
-Ready to commit from review perspective.  *(only when all readiness conditions hold; or "Ready to commit the requested scope from review perspective.")*
+Ready to commit the requested scope from review perspective.  *(Only when ready. Use "Ready to commit from review perspective." only for unrestricted `all` or `full` reviews.)*
 
 Not reviewed (outside requested scope): `path/to/Other.swift`.  *(only when scoped)*
 
@@ -116,5 +119,6 @@ Generated with hawk-quick-review
 
 ---
 
-For an empty eligible change set, report `Nothing to review.` (or `Nothing changed since the previous review.`), still
-output the compatibility line and its findings, and omit the commit message.
+For an empty chat scope, report `No uncommitted changes from this chat.` Use `Nothing changed since the previous review.`
+for an empty latest scope and `Nothing to review.` for other empty scopes. If attribution is uncertain, report the gap
+instead of claiming nothing changed. Still run the compatibility pass and omit readiness and the commit message.

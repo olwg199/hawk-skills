@@ -116,7 +116,7 @@ or `not verified` in one line, naming finding IDs or the open question. Known de
 `not verified`. Both prevent readiness. Unrelated docs intentionally left unread
 are not a limitation and cannot block readiness. Never list inspected paths; a
 complete applicable static pass with no defects can be `passed`;
-do not imply runtime host execution. For an empty eligible change set, report
-`Nothing to review.` for code plus this section/findings, without a commit message.
+do not imply runtime host execution. For an empty scope, follow the skill's
+[output rules](../SKILL.md#output) and include this status and any compatibility findings.
 Review never repairs files: give exact actions for a user-requested migration,
 `hawk-docs`, or remediation. This is a readiness gate, not a Git hook.

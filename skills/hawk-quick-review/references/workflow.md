@@ -6,17 +6,31 @@ rules live in [shared review core](review-core.md); candidate reporting and the 
 
 ## Phase 1 — Inventory and routing
 
-In delegated mode the main agent only inventories, routes and writes the brief; it does not read the hunks, source,
-library code or docs the researcher will read:
+In delegated mode the main agent inventories, resolves scope and writes the brief. Read hunks only as needed
+to attribute edits or route work. Leave defect discovery to the researchers.
 
 1. **Change inventory:**
-   - Default: `git diff HEAD --name-status` and `git diff HEAD --stat` (`git diff --cached` for `staged`, `-- <paths>`
-     for path scope; combine `--cached` and unstaged if `HEAD` is unavailable).
-   - Untracked: `git status --short --untracked-files=all` (`staged` excludes untracked unless requested). Review
-     commit-eligible source/config/test/migration/doc files (including relevant `docs/generated/` Markdown); skip
+   - Resolve [scope](../SKILL.md#invocation-focus) before reading diffs. For chat and latest, start with actual
+     edits visible in this conversation, including delegated work and identified user edits. Include both paths
+     of renames and any deletions. Reading or mentioning a file, its timestamp or its staging state proves nothing
+     about authorship. Use no transcript scanner, tracking files or temporary index.
+   - Start with `git status --short --untracked-files=all -- <paths>`. Keep explicit path limits in every
+     scope. Never run a path-limited command with an empty path list.
+   - For `staged`, inspect only `git diff --cached -- <paths>` plus explicitly included untracked files.
+     In other scopes, for tracked paths with changes in both status columns or without a `HEAD`, inspect
+     `git diff --cached -- <paths>` and `git diff -- <paths>` separately, even if the combined diff is empty.
+     Apply the selected scope to each version and identify which version contains any defect.
+     For other tracked paths, use `git diff HEAD --name-status` and `git diff HEAD --stat` with the same limits.
+   - For chat and latest scopes only, compare each hunk with edits visible in the conversation. Include only
+     attributable lines, even within a shared hunk. Exclude unrelated, committed or reverted edits. If history
+     is incomplete or changes overlap inseparably, review the known portion and identify the gap. Never silently
+     include the entire file.
+   - A known empty selection goes directly to the empty-scope compatibility pass.
+   - Review eligible source, config, test, migration and doc changes, including relevant `docs/generated/`
+     Markdown and untracked files within the resolved scope. Skip
      scratch, binary, cache, log, vendored, and secret-looking files and list skipped/excluded paths in the output.
-   - Route from the file list and stats; open a hunk only when the list cannot show who owns it. Fetch the full diff
-     only in single-agent mode.
+   - Give each researcher the selected paths and any hunk or line limits, including the compatibility researcher.
+     Read surrounding code only for context. Findings must concern the selected changes or governing contracts.
 2. **Intent snapshot:** for each area, state what users rely on, what is best-effort, and which limits the user
    accepted. Include the cost of failure and the scale of the project. Separate stated requirements from inference.
    If a missing decision changes what counts as a defect, ask as the report format directs. Keep earlier reports
@@ -59,6 +73,8 @@ Return a compact coverage summary (paths/behavior inspected, contracts checked, 
   Deduplicate code and compatibility candidates, and apply the
   [final finding gate](adjudication.md#final-finding-gate-and-proportional-remedies) plus
   [simplification / test rules](adjudication.md#simpler-approaches). Never mention rejected candidates or scores.
+- Limit readiness and the suggested message to the reviewed scope. Never imply the entire index is ready from a
+  chat-only review. Withhold readiness if attribution gaps leave requested edits unreviewed.
 - Assign stable IDs (`F1`, `S1`, `T1`, …). Withhold readiness on any finding, `blocked`/`not verified` compatibility,
   skipped important untracked files, unresolved consequential questions, or required unrun repo checks. Simplification
   leads and test ideas never block readiness.

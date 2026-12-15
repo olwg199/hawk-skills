@@ -1,6 +1,6 @@
 # hawk-quick-review
 
-Reviews your uncommitted local changes before a commit, with reviewer perspectives picked from what changed.
+Reviews uncommitted changes made in the current chat, including earlier turns and fixes.
 
 ## When to use
 
@@ -9,7 +9,9 @@ Reviews your uncommitted local changes before a commit, with reviewer perspectiv
 
 ## How it works
 
-- Every run covers all uncommitted changes, also right after fixes, unless you narrow the scope.
+- Only the default and latest reviews filter changes by chat ownership, even within a shared file.
+  They report gaps in the chat history and review only known edits.
+- Other scopes include eligible changes regardless of author. No review changes the Git index.
 - Fresh researchers (UI, logic, data, security, API, always simplification) gather candidates; they run on the host's
   middle tier or stronger, never above the chat's own model.
 - The main agent checks what users rely on in each area and groups failures by cause. Accepted limits of a
@@ -20,15 +22,16 @@ Reviews your uncommitted local changes before a commit, with reviewer perspectiv
 ## Invoke
 
 - Claude Code / Antigravity: `/hawk-quick-review`; Codex: `$hawk-quick-review`
+- Whole worktree: `/hawk-quick-review all` or `/hawk-quick-review full`
 - Focus: `/hawk-quick-review Make sure data consistency is not compromised`
 - Staged only: `/hawk-quick-review staged`
+- Staged plus a named new file: `/hawk-quick-review staged include untracked src/new.ts`
 - Some paths only: `/hawk-quick-review only src/api check error handling`
 - Since the previous review in this chat: `/hawk-quick-review only the latest changes`
 - Explicit parallel researchers: `$hawk-quick-review using parallel sub-agents`
 
-Text after the command is focus; only `staged`, "only the latest changes" or paths after "only", "just" or "limit to"
-narrow the scope. Changes outside it are listed as not reviewed, and readiness covers only that scope. It is a review
-step you run, not an installed Git hook.
+“Review all uncommitted changes” selects the whole worktree. “Check all error paths” sets a focus within
+the current scope. A path limit such as `all only src/api` restricts both the review and its readiness statement.
 
 ![hawk-quick-review output in Codex](../assets/hawk-quick-review-codex.png)
 
