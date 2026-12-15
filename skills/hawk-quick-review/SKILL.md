@@ -103,8 +103,9 @@ Review mode: single agent — delegation is unavailable in this host.  *(only wh
 Scope: this chat's uncommitted changes.  *(state the actual scope, including any limits)*
 
 Reviewers: <count in digits> · <assignment, model, reasoning and reason for each High>.  *(Always include this
-separate line, even for one reviewer. Use 0 when none ran. Count distinct subagents started, including
-replacements and escalations. Group identical settings. Label unconfirmed settings as requested or unknown.)*
+separate line, even for one reviewer. Use 0 when none ran. Include replacements and escalations.
+[Check child session metadata](references/workflow.md#phase-3--main-agent-adjudication) before grouping
+identical settings. Label each unconfirmed field as requested or unknown.)*
 
 Findings:  *(or "No issues found.")*
 

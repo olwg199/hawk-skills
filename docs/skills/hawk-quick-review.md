@@ -15,8 +15,8 @@ Reviews uncommitted changes made in the current chat, including earlier turns an
 - Up to three independent reviewers work in parallel and check for simplifications. Reasoning defaults to Medium.
   Low suits simple local checks. Dedicated security reviews and complex, high-risk questions use High.
   Follow-ups focus on the unresolved question.
-- The report lists the reviewer count, models, reasoning and why each High was needed. It distinguishes
-  requested settings from those the host confirms.
+- The report lists the reviewer count, models, reasoning and why each High was needed. It checks child
+  session metadata when available and labels unconfirmed values as requested or unknown.
 - The main agent checks what users rely on in each area and groups failures by cause. Accepted limits of a
   best-effort tool stay out of the findings. A broken guarantee or regression still blocks the commit.
 - Every run checks knowledge and agent compatibility, including documentation closure. When delegated,

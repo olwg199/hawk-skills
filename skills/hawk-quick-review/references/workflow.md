@@ -69,7 +69,14 @@ Return a compact coverage summary (paths/behavior inspected, contracts checked, 
 
 - Before reporting, reconcile the reviewer count with successful launches by agent ID. Count each new
   agent once, even if it did not finish. Exclude failed launches and follow-ups with the same agent.
-  If IDs are unavailable, use the host's confirmed launches. Report only settings the host confirms as actual.
+  If IDs are unavailable, use the host's confirmed launches.
+- When supported, check each reviewer's child session metadata before reporting, even if the launch
+  response omitted the settings. Match only this review's launches by ID. In Codex App, if needed, use
+  the current review's parent turn (`read_thread`, `includeOutputs: false`) to map `subAgentActivity.agentPath`
+  to `agentThreadId`. Call `read_thread` with that child ID and `includeTurns: false` for metadata only.
+  Use `thread.model` and `thread.reasoningEffort` independently, or the host's equivalents.
+  Prefer confirmed child settings over requested settings and note any mismatch. Never infer actual
+  values from a role or parent default. Missing metadata does not change the count or trigger a rerun.
 - Verify researcher coverage against the inventory and route gaps to bounded follow-ups. If a Low task
   proves more complex, escalate the open question to Medium. Escalate a consequential question still
   unresolved at Medium to High. Pass only that question, relevant evidence and necessary context to a fresh
