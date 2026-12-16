@@ -5,18 +5,13 @@
 The coordinator must run `~/.hawk-tools/submit-review.py` from the project root before publishing a final
 Quick Review or Fix report. This applies on Codex, Claude Code and Antigravity. No submission is needed for
 intermediate questions. The tool validates structure. The coordinator still verifies the evidence.
+For just one format, run `python3 "$HOME/.hawk-tools/submit-review.py" --guide review` or `--guide fix`.
 
 ## Submit
 
 Send one UTF-8 JSON object on standard input. Use a quoted heredoc in a POSIX shell. On Windows pipe a
 single-quoted PowerShell here-string to `python "$HOME/.hawk-tools/submit-review.py"` with UTF-8 output encoding.
 Keep commands and report values separate. Never include secrets or raw logs. Never write drafts in the project.
-
-```sh
-python3 "$HOME/.hawk-tools/submit-review.py" <<'JSON'
-{"version":1,"type":"review","language":"en","scope":"all","reviewers":[],"single_reason":"Direct local check","findings":[],"simplifications":[],"suggested_tests":[],"compatibility":"passed","ready":true,"commit":"Add cart item counting."}
-JSON
-```
 
 - Exit 1 and `accepted: false` return an `errors` list. Correct all reported fields and resubmit the same
   work. Do not repeat the investigation or edits. If the tool is missing or blocked, report the blocker
@@ -26,8 +21,7 @@ JSON
 - Only when the eval runner explicitly requests it, add `--eval` immediately after the installed script
   path. Send JSON on stdin and keep stdout for the tool alone. Every response includes the tool's
   resolved path in `tool`, including validation errors. On success the tool returns `data` and `review_id`
-  without writing a file. For a saved-review Fix it also returns the verified F/S IDs as top-level
-  `source_ids` for offline validation. Return exactly the bare ID. The runner saves the JSON and renders the report.
+  without writing a file. Return exactly the bare ID. The runner saves the JSON and renders the report.
 
 ## Format v1
 
@@ -36,6 +30,12 @@ Use `language` `ru` or `en` for labels. Paths are project-relative, lines are po
 a reviewer count. Use empty arrays for required collections without entries, omit absent optional fields.
 
 ### Review
+
+```sh
+python3 "$HOME/.hawk-tools/submit-review.py" <<'JSON'
+{"version":1,"type":"review","language":"en","scope":"all","reviewers":[],"single_reason":"Direct local check","findings":[],"simplifications":[],"suggested_tests":[],"compatibility":"passed","ready":true,"commit":"Add cart item counting."}
+JSON
+```
 
 All keys in the example are required except where stated below.
 
@@ -75,6 +75,7 @@ Stop on project mismatch, an invalid record or a linked path. Never search for t
 
 - Set `source` to the exact `rev-…` ID and omit `source_ids` for a saved review. For legacy input
   (older text without an ID or the recovery case above), use `legacy` with all assigned F and S IDs.
+  For a saved-review Fix, `--eval` returns verified F/S IDs as top-level `source_ids` for offline validation.
 - Report every F and S exactly once, including skipped items. Do not implement T items. Each item requires
   the five keys shown. Status is `active`, `fixed`, `skipped`, `blocked` or `verification failed`. For
   `blocked` name the decision in `summary` and add `options` as a list of lines.

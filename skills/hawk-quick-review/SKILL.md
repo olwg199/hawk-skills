@@ -8,7 +8,7 @@ description: >-
   explicitly asks to review local code, changes, or the worktree before commit,
   or invokes `$hawk-quick-review` or `/hawk-quick-review`. Do not auto-use for
   general questions about review practices or review skills.
-allowed-tools: Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(python *diff-size.py*), Bash(python3 "$HOME/.hawk-tools/submit-review.py" *), Bash(python "$HOME/.hawk-tools/submit-review.py" *)
+allowed-tools: Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(python *diff-size.py*), Bash(python3 "$HOME/.hawk-tools/submit-review.py" *), Bash(python "$HOME/.hawk-tools/submit-review.py" *), Bash(python3 "$HOME/.hawk-tools/format-question.py" *), Bash(python "$HOME/.hawk-tools/format-question.py" *)
 ---
 
 # Hawk Quick Review
@@ -22,6 +22,9 @@ Read [shared review core](references/review-core.md) for lenses, defect criteria
 comments; read [phases and routing](references/workflow.md) for Phase 1–3 details and
 [adjudication](references/adjudication.md) before Phase 3 (or before reviewing in single-agent mode). Before acting on
 an unclear request, follow [unclear requests](references/report-format.md#unclear-requests).
+For clear solo reviews, skip delegation, `report-format.md` and detailed submission guides.
+The tool renders the full finding blocks. If a decision blocks review, follow
+[Questions](references/report-format.md#questions) before asking.
 
 ## Invocation focus
 
@@ -78,14 +81,7 @@ paths, secrets, payments, schema and data changes. Size and domain alone never t
 - A user's single-agent or sub-agent request overrides this. If delegation is unavailable, review alone and explain
   the fallback once.
 
-**Model selection:** keep the main agent's settings. Use the host's configured model, role and reasoning
-for each assignment. Prefer a lean read-only role with file access, search and read-only shell. If no
-suitable role is configured, use a capable helper for parallel research or a stronger reviewer for expert
-work. Request the selected effort where supported. Otherwise use the nearest standard level without an
-automatic upgrade to High. Report any host limitation or fallback. Keep coverage and evidence requirements unchanged.
-
-- **Narrow assignment:** a delegated diff in one component or a few files gets one researcher with a short question; the
-  brief follows [phases and routing](references/workflow.md#phase-2--research-assignment).
+Keep the main agent’s settings. Only when delegating, read [model selection and assignments](references/delegation.md) before launch.
 
 ## Knowledge and agent compatibility pass
 
@@ -112,20 +108,33 @@ open question; never list inspected paths). `blocked` and `not verified` prevent
 
 ## Output
 
-The coordinator must follow [submit-review.py](references/submit-review.md) for every final review,
-including empty scopes. Submit version 1, type `review`. Correct rejected fields and retry until accepted.
-Publish only the accepted Markdown with its ID, plus [inline comments](references/review-core.md) for
-findings on supported hosts. In eval mode return only the accepted ID. If submission cannot run, report
-the blocker without a substitute report. This private submission is the only permitted report write outside
-the project. Follow [report and question format](references/report-format.md) for content and language.
+From the project root the coordinator must run `python3 "$HOME/.hawk-tools/submit-review.py"`
+(`python` on Windows) for every final review. Send UTF-8 JSON on stdin, one line per text field in the
+user's language. Keep JSON separate from shell code. Never include secrets or raw logs. This private
+submission is the only report write. Keep reports concise and use the project's commit language (default English).
+Use this contract directly. Only for missing details use `--guide review` or the [reference](references/submit-review.md).
+
+- Required: `version: 1`, `type: review`, `language: en|ru`, `scope`, arrays `reviewers`, `findings`,
+  `simplifications`, `suggested_tests` (empty if none), `compatibility`, boolean `ready` and `commit`.
+  Use `all` or `full` only for unrestricted scope. For zero reviewers add `single_reason`.
+- F entries: `id, priority, file, line, title, problem, impact, evidence, fix`. Give trigger and outcome,
+  harm, `confirmed` or `inferred`, repair location and cost. S/T entries: `id, file, line, summary`.
+  Use project-relative paths and positive lines. Include `compatibility_note` with IDs or the question
+  unless passed. Optional line arrays: `not_reviewed, not_re_reviewed, untracked, device, checks, limitations`.
+  Put blocking gaps, skipped important files and required unrun checks in `limitations`.
+- Correct rejected fields and retry without repeating review. Publish only accepted `report` with ID and
+  [inline comments](references/review-core.md), no closing question. Only in requested eval mode add
+  `--eval` and return just `review_id`. If unavailable, report the blocker without a substitute.
 
 State the actual scope. Only list out-of-scope edits under Not reviewed, including a note when an edit
 shares a file and will go into the same commit. Reconcile reviewer launches and [check child session
-metadata](references/workflow.md#phase-3--main-agent-adjudication). Explain each expert or High assignment.
+metadata](references/delegation.md#reviewer-accounting) only if reviewers ran. Explain each expert or High assignment.
 Include concrete security impact and distinguish observed harm from possible harm. For device-only checks,
 name the file, action and expected behavior. For keyboard changes check visibility of the active input and
 visibility and usability of the form action with the keyboard open.
 
 For an empty chat scope, report `No uncommitted changes from this chat.` Use `Nothing changed since the previous review.`
 for an empty latest scope and `Nothing to review.` for other empty scopes. If attribution is uncertain, report the gap
-instead of claiming nothing changed. Still run the compatibility pass and omit readiness and the commit message.
+instead of claiming nothing changed. Still run the compatibility pass. Put the message in `empty`, set
+`ready: false`, omit `commit` and leave S/T lists empty. Only blocking compatibility findings may
+accompany it. Name their IDs in `compatibility_note`. The renderer omits readiness.

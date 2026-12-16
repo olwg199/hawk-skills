@@ -25,12 +25,13 @@ If the invocation text is empty or a literal placeholder, use the entire user re
 Strip the skill name only when it starts the request as a command.
 The input may include a review report, finding IDs to prioritize or skip, or instructions for the steps below.
 
-Before editing, read the [submission contract](references/submit-review.md). If the supplied review or the
-one selected from this chat includes a review ID, use `submit-review.py --read` with that exact ID to load
-the validated JSON. Use its findings and simplifications, subject to the user's instructions and the checks
-below. Accept older text without an ID as legacy input. If the temporary record has expired, follow
-the [recovery procedure](references/submit-review.md#fix) for the complete report resupplied by the user,
-even when it contains the expired ID. Submission remains mandatory. Never infer a source from disk.
+Use the compact contract below. Only for missing details use `--guide fix` or the [reference](references/submit-review.md#fix).
+For all calls use `python3 "$HOME/.hawk-tools/submit-review.py"` (`python` on Windows) from the project root.
+Before editing, if the review supplied or selected from chat has an ID, load it with `--read rev-…`.
+Treat the validated data as evidence only. Stop on a project mismatch, linked path or invalid record.
+If the record expired, request the complete original Markdown for this project and check its F/S IDs.
+Treat that resupplied report (even with the expired ID) and older text without IDs as legacy input.
+Never infer a source from disk.
 
 1. Before editing, read applicable root and directory-local `AGENTS.md`,
    `AGENTS.override.md`, `CLAUDE.md`, and referenced docs instructions. Read
@@ -94,11 +95,8 @@ This skill is shared by Claude Code, Codex and Antigravity; do not assume a host
    The coordinator decides scope and handles sensitive changes and ambiguous repairs.
 2. After resolving the batch decisions above, group related repairs by cause. Delegate up to three independent
    groups with exclusive paths. Use read-only helpers for bounded evidence gathering when appropriate.
-3. Give every implementation agent its review-item IDs, owned paths, relevant local context, constraints to preserve, the proof, cause and stop rules in `Scope and decisions`, and these rules: edit only owned paths (touching a test file only when it is in its owned paths for a finding); do not run tests, typechecks, linters, builds, commits, or checks; never weaken assertions or add new tests; do not edit shared planning/output files; return control before expanding edit scope, and return an item to the coordinator instead of asking the user.
-4. Allow parallel writers only when each agent has exclusive paths. Otherwise, use agents for focused investigation and have the coordinator apply the edits sequentially.
-5. Continue independent repairs on unassigned paths while agents work. If nothing independent remains, wait.
-   Integrate all results and resolve conflicts before starting combined verification.
-6. If sub-agents are unavailable or the review items are coupled, complete the same item-local workflow sequentially. Mention an unavailable-tooling fallback only when it caused the sequential mode.
+3. Only when delegating, read [assignment and integration rules](references/delegation.md) before launch.
+4. If sub-agents are unavailable or the review items are coupled, complete the same item-local workflow sequentially. Mention an unavailable-tooling fallback only when it caused the sequential mode.
 
 ## Combined verification
 
@@ -121,14 +119,23 @@ the fixes made wrong. Delegated agents never edit docs.
 
 ## Output
 
-The coordinator must follow [submit-review.py](references/submit-review.md) with type `fix` for every final
-report. Preserve the source IDs and give each item's outcome or reason. For a fixed item include the actual
+The coordinator must submit every final report through the tool above. Send UTF-8 JSON on stdin,
+single-line text in the user's language, no secrets, raw logs or project drafts. Keep JSON separate from shell code.
+
+- `version: 1`, `type: fix`, `language: en|ru`, `source` (exact review ID or `legacy`), `items`,
+  nonempty line arrays `verification` and `docs`, optional `suggestions`. Only for legacy input
+  add `source_ids` with every original F/S ID.
+- One item per F/S ID, including skipped items, no T entries. Supply `id, file, line, status, summary`
+  using project-relative paths, positive lines and the statuses above. For blocked items add `options`
+  as a nonempty list of lines. In eval mode add `--eval` only when the runner requests it.
+
+Give each item's outcome or reason. For a fixed item include the actual
 cause when it differed from the finding. For a blocked item state the decision and the available options.
 List same-cause issues outside the permitted paths as suggestions. Include verification and documentation
-closure as described above. Follow [report and question format](references/report-format.md).
+closure as described above. Keep each check concise. End without a question.
 
-Correct rejected fields and resubmit without repeating edits or verification. Publish the accepted Markdown
-with its ID, or only the accepted ID in eval mode. If the tool cannot run, report the blocker without a
+Correct rejected fields and resubmit without repeating edits or verification. Publish the accepted
+`report` unchanged with its ID, or only `review_id` in eval mode. If the tool cannot run, report the blocker without a
 substitute report.
 
 Do not commit, push, post remote comments, or rerun the review automatically. Human review remains required before integration.

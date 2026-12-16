@@ -34,8 +34,8 @@ applies the environment, so other users of these skills are not affected unless 
    `environment/install.sh check`). Each output line says what its status means. Every line other than `ok` is an item:
    `CHANGED` waits for step 4, and `PRIVATE` blocks any commit (see Rules).
 4. **Decide on `CHANGED` items.** For each one, show the user what it holds that the repository version does not (for a
-   rule file, the rules missing from the repository version; for a hook, what it does), then ask in the question shape of
-   the report format, in its all / one by one / none layout:
+   rule file, the rules missing from the repository version; for a hook, what it does), then follow
+   [Questions](references/report-format.md#questions) in the all / one by one / none layout:
    - **Replace all** (recommended), **one by one** (then one "Replace: <item>" option per item, multi-select), or
      **Keep all for now**. With one item: "Replace: <item>" or "Keep it for now".
    - A replaced item is moved to the backups, the repository version is installed, and step 8 offers back whatever is

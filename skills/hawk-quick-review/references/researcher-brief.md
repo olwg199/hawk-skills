@@ -32,6 +32,21 @@ does not limit this check. Return its candidates in the same packet shape.
 
 ## Return
 
+Stop investigating a concern once it is supported enough for adjudication, ruled
+out, or has a clearly stated missing verification. Return consequential
+interaction questions to the coordinator with source references instead of
+expanding into adjacent systems. Then continue the remaining assigned changes
+before returning the coverage summary.
+
+In each packet, give the current repo-relative path and line range, plus a brief
+fix-location note if behavior spans files. Cite source locations for evidence
+and counterevidence so the main agent can verify them directly. Attach
+removed-code or missing-block concerns to the nearest surviving owner line. Rate
+claim confidence from 0–100 as a rough judgment, not a calibrated probability,
+and describe trigger reachability/frequency and impact or improvement value
+separately. Mark unknown links as unknown; neither serious impact nor a high
+score substitutes for evidence. No numeric floor applies to candidates.
+
 A compact coverage summary (paths and behavior inspected, contracts checked, gaps) and candidate packets: category,
 current path/lines, claim, concrete signal, trigger and suspected outcome or simpler alternative, supporting evidence,
 counterevidence, unknowns, exact missing verification, claim confidence, and impact/value separately. Do not discard a

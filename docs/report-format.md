@@ -67,19 +67,17 @@ Before acting on a user message, read it, the recent chat and the project eviden
 ## Questions
 
 Ask only when the user opens a discussion (asks to discuss, or ends the message with a question) or when work is
-truly blocked on a decision only the user can make (the skill's clarification and approval gates). Before asking,
-write the choice in this shape, as short blocks rather than running prose:
+truly blocked on a decision only the user can make (the skill's clarification and approval gates).
+For a missing fact or plain yes/no with no trade-offs, ask one short line directly.
 
-- **Question:** one or two lines on what is being decided and why it matters now.
-- **Options:** one block per option:
-  - **<Option name>:** what it is (one sentence for any unfamiliar tool, model or term)
-    - Good: what it gives.
-    - Bad: what it costs or risks.
-    - Cost: time, size, files or behaviour that change.
-
-  Every item the user can accept on its own (a step, a change, a file, a part of an option) must stay pickable on its
-  own; an "all" option never replaces the per-item choice.
-- **Recommendation:** the option you recommend and why, in one line.
+For choices, run `python3 "$HOME/.hawk-tools/format-question.py"` (`python` on Windows) with UTF-8 JSON
+on stdin. Keep values single-line and separate from shell code. Supply `language` (`ru` or `en`),
+`question` (decision and why now), `options` (2–4, preferred first), and `recommendation` (why the first).
+Each option needs a unique `label`, `description` (explain unfamiliar terms), `good` (benefit),
+`bad` (risk) and `cost` (time, size or behavior changed). Correct rejected fields and retry.
+Show the accepted `report` and use the returned `options` as labels. For an unavailable tool or other
+language, write equivalent localized blocks directly. Formatting never asks, approves or executes.
+Keep every independently selectable item available in the per-item round.
 
 Then ask through the host's structured question tool when it has one (Claude Code: `AskUserQuestion`; Codex: its
 structured user-input tool; Antigravity: `ask_question`), with 2–4 options per question, the recommended ones first, and
@@ -88,8 +86,7 @@ and say so in the question. With two or more items, first ask one single-choice 
 none. After "one by one", ask multi-select questions with one option per item, grouped by topic (up to 4 items per
 question, as many questions as the tool takes in one call, then further rounds). A single item gets two options: do it,
 or leave it as is. Without such a tool, or when it has no multi-select, list the items numbered in plain chat after the
-blocks and ask once which to take (all, none, or their numbers). A missing fact or a plain yes/no, with no options to
-compare, needs no blocks: ask it in chat as one short line; no question tool is needed.
+blocks and ask once which to take (all, none, or their numbers).
 
 Work starts only from the user's command or from a picked option that names the action and lists what will run
 ("Apply: …", or a gate option such as "Replace: …", in the user's language). Until then, any other answer or picked

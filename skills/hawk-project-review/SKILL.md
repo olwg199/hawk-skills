@@ -9,7 +9,7 @@ description: >-
   or improvements. Do not auto-use for reviewing local changes before a
   commit, implementing fixes, broad project onboarding, or open-ended
   exploration without an assessment goal.
-allowed-tools: Bash(git status:*), Bash(git log:*), Bash(git grep:*)
+allowed-tools: Bash(git status:*), Bash(git log:*), Bash(git grep:*), Bash(python3 "$HOME/.hawk-tools/format-question.py" *), Bash(python "$HOME/.hawk-tools/format-question.py" *)
 ---
 
 # Hawk Project Review
