@@ -2,7 +2,7 @@
 
 Read by every `hawk-quick-review` researcher before starting. The assignment message gives the variable part: the
 bounded area, lenses, question, intent, focus notes, scope and diff command, assigned paths and untracked files,
-applicable instruction paths and connecting contracts, and, for one researcher only, the compatibility pass. Links
+applicable instruction paths and connecting contracts, and the compatibility pass if assigned. Links
 below are relative to this file's folder.
 
 ## Rules

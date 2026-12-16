@@ -63,6 +63,8 @@ Exit 0 means every check passed. Exit 1 means at least one failed, including an 
 Exit 2 with an unsupported summary means incomplete coverage. Invalid arguments also exit 2.
 A failed reporting check still fails the run even when the code works.
 
+Quick Review cases score the defects found and give no credit for launching a reviewer. The simple
+clean-diff, docs-drift and excess-reading cases also check that the main agent works alone.
 For Codex quick reviews, `reviewer-count` compares the number on the Reviewers line with distinct
 subagent IDs from completed launches. The summary distinguishes events from agents. A missing ID
 makes this check unsupported. The count does not verify model or effort.

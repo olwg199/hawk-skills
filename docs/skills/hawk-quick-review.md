@@ -12,21 +12,22 @@ Reviews uncommitted changes made in the current chat, including earlier turns an
 - Only the default and latest reviews filter changes by chat ownership, even within a shared file.
   They report gaps in the chat history and review only known edits.
 - Other scopes include eligible changes regardless of author. No review changes the Git index.
-- A small change outside the risky areas is reviewed by the main agent alone. A risky area, even one line, gets its
-  own researcher; a larger change gets one to three. The size limit and the risky areas are in
-  [SKILL.md](../../skills/hawk-quick-review/SKILL.md#host-behavior-and-researcher-models).
+- All hosts follow the same [delegation policy](../../skills/hawk-quick-review/SKILL.md#host-behavior-and-researcher-models).
+  The main agent handles straightforward changes directly. Complex migrations, complex changes across systems
+  and other serious risks that are hard to verify get independent expert review. Up to three reviewers can
+  work in parallel while the main agent covers the remaining areas.
 - A repeat review in the same chat reruns each earlier researcher's assignment whole when any of its files
   changed, skips one that two reviews in a row found clean and that has not changed since, and names the skipped
   ones in the report.
-- Researchers use a lean read-only role when the host has one, and check for simplifications. Reasoning defaults to
-  Medium. Low suits simple local checks. Risky areas and complex questions get the next higher model at Medium (Opus
-  rather than Sonnet at High). Follow-ups focus on the unresolved question.
-- The report lists the reviewer count, models, reasoning and why each High was needed. It checks child
+- The owner's [Codex](../../environment/codex/rules.md), [Claude Code](../../environment/claude/rules.md) and
+  [Antigravity](../../environment/antigravity/rules.md) settings select models, roles and reasoning.
+  Every reviewer checks for simplifications. Follow-ups focus on the unresolved question.
+- The report lists the reviewer count, models, reasoning and reasons for expert reviews or High effort. It checks child
   session metadata when available and labels unconfirmed values as requested or unknown.
 - The main agent checks what users rely on in each area and groups failures by cause. Accepted limits of a
   best-effort tool stay out of the findings. A broken guarantee or regression still blocks the commit.
-- Every run checks knowledge and agent compatibility, including documentation closure. When delegated,
-  one reviewer gathers that evidence. The coordinator verifies findings as they arrive and follows up on gaps.
+- Every run checks knowledge and agent compatibility once, including documentation closure. The main agent
+  verifies findings as they arrive and follows up on gaps.
 - Read-only: fixes go to [hawk-fix-review-findings](hawk-fix-review-findings.md).
 
 ## Invoke

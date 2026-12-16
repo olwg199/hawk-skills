@@ -6,10 +6,9 @@ rules live in [shared review core](review-core.md); candidate reporting and the 
 
 ## Phase 1 — Inventory and routing
 
-In delegated mode the main agent inventories, resolves scope and writes the assignments, reading hunks only as
-needed to attribute edits or route work. As results arrive, verify independent candidates and reconcile coverage
-while other assignments run; wait for outstanding evidence before deciding readiness. Never repeat repository
-discovery just to stay busy.
+After resolving scope, send independent assignments early. Review the remaining areas and connecting contracts
+while researchers work. Verify candidates as they arrive. Wait only when no independent work remains.
+Reconcile coverage before deciding readiness. Never repeat discovery just to stay busy.
 
 1. **Change inventory:**
    - Resolve [scope](../SKILL.md#invocation-focus) before reading diffs. For chat and latest, start with actual
@@ -39,21 +38,18 @@ discovery just to stay busy.
    out of the assignments.
 3. **Repo instructions:** list for the assignments the paths of applicable root and directory-local `AGENTS.md`,
    `AGENTS.override.md`, `CLAUDE.md`, optional `CODEX.md` / `GEMINI.md` if present, directly applicable `.codex/*.md` /
-   `.agents/*.md` / `.agents/rules/*.md`; the researcher reads them and finds the affected docs/knowledge (excluding
-   [build history](agent-instruction-layout.md#build-history)). In single-agent mode, the main agent does both itself.
-4. **Group & route:** first decide [who reviews](../SKILL.md#host-behavior-and-researcher-models) from the measured
-   size and risky areas; a diff the main agent reviews alone skips the rest of this step. Group eligible changes by
-   affected behavior and contracts (check every eligible change; never sample). Keep related changes with one
-   researcher, who confirms moves/renames preserve imports, discovery, registration and packaging. One researcher can
-   cover several lenses. Split across up to three parallel reviewers only for substantial independent context or
-   risk. Give each risky area in who reviews its dedicated researcher. Give every eligible path and connecting
-   contract an owner.
-   Apply the [model and reasoning policy](../SKILL.md#host-behavior-and-researcher-models) to each assignment.
+   `.agents/*.md` / `.agents/rules/*.md`. Each owner reads applicable instructions and finds the affected
+   docs/knowledge (excluding [build history](agent-instruction-layout.md#build-history)).
+4. **Group & route:** group changes by affected behavior and contracts. Apply
+   [who reviews](../SKILL.md#host-behavior-and-researcher-models) to each group. Use up to three independent
+   reviewers, including experts. Keep related changes together. One owner can cover several lenses. Cover
+   every eligible path and connecting contract without sampling. Check that moves and renames preserve
+   imports, discovery, registration and packaging.
 
 ## Phase 2 — Research assignment
 
-In single-agent mode, run one coherent review with the selected lenses + simplification, then Phase 3. In delegated
-mode, the assignment starts by telling the researcher to read the [researcher brief](researcher-brief.md) by its
+Review your own areas with the selected lenses plus simplification. When working alone, proceed to Phase 3.
+For delegated work, tell the researcher to read the [researcher brief](researcher-brief.md) by its
 absolute path; the brief holds the fixed rules, so never copy them into the assignment. Then give only the variable
 part, without copying the full chat or diff:
 
@@ -65,7 +61,7 @@ Intent and focus notes: <what users rely on, what is best-effort, accepted limit
 Scope and diff command: <command>. Assigned paths: <paths and untracked files>.
 Instructions: <applicable instruction paths>. Contracts: <connecting contracts>.
 Verification: <commands the user asked to run, or "none">.
-Compatibility: <only for one researcher: "run the pass" with the whole eligible file list and the absolute path of SKILL.md>.
+Compatibility: <only if assigned: "run the pass" with the whole eligible file list and the absolute path of SKILL.md>.
 ```
 
 Name a file for the researcher to read when the user asked for it or a specific claim needs it, and say which claim.
@@ -83,10 +79,9 @@ A question that only a run on a device or simulator can settle is not assigned f
   Use `thread.model` and `thread.reasoningEffort` independently, or the host's equivalents.
   Prefer confirmed child settings over requested settings and note any mismatch. Never infer actual
   values from a role or parent default. Missing metadata does not change the count or trigger a rerun.
-- Verify researcher coverage against the inventory and route gaps to bounded follow-ups. If a Low task
-  proves more complex, escalate the open question to Medium. Escalate a consequential question still
-  unresolved at Medium to High. Pass only that question, relevant evidence and necessary context to a fresh
-  researcher. Do not repeat the area's review. Coverage summaries never appear in the final review.
+- Verify coverage against the inventory. Resolve gaps using the same [delegation policy](../SKILL.md#host-behavior-and-researcher-models).
+  For follow-ups pass only the unresolved question, relevant evidence and necessary context. Do not repeat
+  the area's review. Coverage summaries never appear in the final review.
 - For each candidate, read whatever settles it: current source, diff, callers, contracts, docs and counterevidence.
   First establish what the area promises. Then check the trigger, consequence, evidence, independent
   failures and cost of a proportionate remedy against the final finding gate.

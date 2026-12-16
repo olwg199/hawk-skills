@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: quick-review-large-no-risk
-description: A tags feature across 12 files with no risky area; over the size threshold, so a researcher must check it. A single tag in front matter becomes a string, so its letters become separate tags.
+description: A tags feature spans 12 files. A single tag in front matter becomes a string, so its letters become separate tags.
 tags: [hawk-quick-review]
 runs: 1
 plugins: ["../.."]

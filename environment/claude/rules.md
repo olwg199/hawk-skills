@@ -1,5 +1,9 @@
 # Claude Code only
 
+- **Quick Review roles:** keep the user's main model. Use `hawk-reviewer` with its default Sonnet Medium
+  for parallel research and pass Opus at Medium to that role for independent expert reviews.
+  Reserve `hawk-fable-advisor` for explicitly requested Fable consultations.
+
 - **Choice tool:** ask with `AskUserQuestion`, `multiSelect: true` unless the options exclude each other; its "Other"
   field is the free-form answer. The choice dialog hides earlier text: each question and option must make sense on its own.
   The end-of-turn summary box after finished work gets the recap only (no `ask`, no `actions`).

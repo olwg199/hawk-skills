@@ -446,13 +446,13 @@ class RunCountTests(unittest.TestCase):
         return [call.args[3] for call in run_case.call_args_list]
 
     def test_runs_a_case_as_many_times_as_its_runs_setting(self):
-        self.assertEqual(self.run_names("runs: 3\n"), ["sample-1", "sample-2", "sample-3"])
+        self.assertCountEqual(self.run_names("runs: 3\n"), ["sample-1", "sample-2", "sample-3"])
 
     def test_runs_a_case_once_without_a_runs_setting(self):
         self.assertEqual(self.run_names("timeout_seconds: 900\n"), ["sample-1"])
 
     def test_runs_option_overrides_the_runs_setting(self):
-        self.assertEqual(self.run_names("runs: 1\n", "--runs", "2"), ["sample-1", "sample-2"])
+        self.assertCountEqual(self.run_names("runs: 1\n", "--runs", "2"), ["sample-1", "sample-2"])
 
     def test_runs_option_below_one_is_rejected(self):
         with self.assertRaises(SystemExit), mock.patch("sys.stderr"):

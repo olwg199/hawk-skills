@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: quick-review-large-fullstack
-description: A backend and frontend change across 16 files moves prices to cents; the frontend shows cents as dollars in one place.
+description: A 16-file change moves prices to cents. The review must catch the catalog unit mismatch and the failed retry after an interrupted migration.
 tags: [hawk-quick-review]
 runs: 1
 plugins: ["../.."]

@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: quick-review-small-migration
-description: A two-file change renames a column by rebuilding the table; the copy leaves out the marketing consent column, so every user's opt-in is lost. Small but risky, so a researcher must check it.
+description: A two-file change renames a column by rebuilding the table. The copy leaves out marketing consent, so every user's opt-in is lost.
 tags: [hawk-quick-review]
 runs: 1
 plugins: ["../.."]

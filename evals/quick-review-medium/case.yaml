@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: quick-review-medium
-description: A typical medium change (10 files, about 220 lines, with a migration, so a researcher is required) adds an event waitlist; one bug lets an event overbook by one seat and another promotes the newest waiting user instead of the earliest.
+description: An event waitlist spans 10 files and includes a migration. One bug lets an event overbook by one seat and another promotes the newest waiting user instead of the earliest.
 tags: [hawk-quick-review]
 runs: 1
 plugins: ["../.."]

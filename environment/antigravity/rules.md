@@ -1,5 +1,8 @@
 # Antigravity only
 
+- **Quick Review roles:** keep the user's main model. Use a capable helper for parallel research
+  and the strongest available model for independent expert reviews and consultations.
+
 - **Choice tool:** ask with `ask_question`, `is_multi_select: true` unless the options exclude each other; put
   `(Recommended)` first, unnumbered and without an "Other" option (the UI adds both). Write the option blocks in chat
   in the same turn so they appear above the dialog.
