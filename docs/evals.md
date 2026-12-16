@@ -56,6 +56,8 @@ uncached input (total minus cached per run) and output. A dash means unavailable
 no cache breakdown. Codex provides no dollar cost or split by file, tool or instruction.
 
 New Quick Review and Fix cases require [submission](submit-review.md) through the installed tool.
+Codex uses one `--input-json` argument on POSIX and a UTF-8 stdin pipeline in PowerShell.
+Claude Code uses `--file` outside the project. Both use `--eval` and return only the accepted ID.
 The runner identifies submissions by the installed tool path in its JSON output. It excludes both
 accepted and rejected submissions from command checks. Only a successful submission with a matching
 final ID and valid data counts as a report. Before grading,

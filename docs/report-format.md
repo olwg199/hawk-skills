@@ -71,7 +71,10 @@ truly blocked on a decision only the user can make (the skill's clarification an
 For a missing fact or plain yes/no with no trade-offs, ask one short line directly.
 
 For choices, run `python3 "$HOME/.hawk-tools/format-question.py"` (`python` on Windows) with UTF-8 JSON
-on stdin. Keep values single-line and separate from shell code. Supply `language` (`ru` or `en`),
+in the same invocation. In Codex on POSIX use `--input-json '<JSON>'` and encode apostrophes as `\u0027`.
+In Codex on PowerShell set `$OutputEncoding = [System.Text.UTF8Encoding]::new($false)` for the call
+and pipe a single-quoted here-string to Python on stdin. Other callers can use stdin. Never include secrets.
+Keep values single-line and separate from shell code. Supply `language` (`ru` or `en`),
 `question` (decision and why now), `options` (2–4, preferred first), and `recommendation` (why the first).
 Each option needs a unique `label`, `description` (explain unfamiliar terms), `good` (benefit),
 `bad` (risk) and `cost` (time, size or behavior changed). In Claude Code write it with the file-writing

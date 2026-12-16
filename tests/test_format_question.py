@@ -31,6 +31,13 @@ class FormatQuestionTests(unittest.TestCase):
             for field in ("Description", "Good", "Bad", "Cost"):
                 self.assertEqual(result["report"].count("— " + field), 2)
 
+    def test_argument_and_stdin_return_the_same_question_and_errors(self):
+        for data in (self.example(), dict(self.example(), options=[])):
+            value = json.dumps(data)
+            proc = subprocess.run([sys.executable, str(SCRIPT), "--input-json", value],
+                                  stdin=subprocess.DEVNULL, capture_output=True)
+            self.assertEqual((proc.returncode, json.loads(proc.stdout)), self.run_cli(value.encode()))
+
     def test_file_input_is_read_only_from_outside_the_project(self):
         with tempfile.TemporaryDirectory() as temp:
             project = Path(temp) / "project"

@@ -11,6 +11,6 @@
 - Migrate legacy `.codex/` / `.build/` records only when the user explicitly requests migration (through `hawk-docs` migration mode); ordinary documentation requests never authorize record migration.
 - When reviewing local changes, always include Knowledge and agent compatibility; concrete scoped defects block readiness. Only the coordinator edits shared documentation and instructions.
 
-For skill authoring or README changes, read [authoring conventions](docs/project-rules.md).
+For skill authoring, tool calls, eval adapters or README changes, read [authoring conventions](docs/project-rules.md).
 For documentation or agent setup changes, read the [shared layout](docs/agent-instruction-layout.md)
 and [working-with-agents guide](docs/working-with-agents.md).

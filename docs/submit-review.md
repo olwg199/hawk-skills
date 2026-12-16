@@ -7,11 +7,26 @@ For just one format, run `python3 "$HOME/.hawk-tools/submit-review.py" --guide r
 
 ## Submit
 
-Send one UTF-8 JSON object on standard input. Use a quoted heredoc in a POSIX shell. On Windows pipe a
-single-quoted PowerShell here-string to `python "$HOME/.hawk-tools/submit-review.py"` with UTF-8 output encoding.
-Claude Code refuses a command that contains JSON. There, write the JSON with the file-writing tool to the
-session's temporary directory outside the project. Then run
-`python "$HOME/.hawk-tools/submit-review.py" --file "<path>"` as a command of its own.
+Send one UTF-8 JSON object in the same invocation. Use `python` on Windows.
+
+- Codex on POSIX: pass `--input-json` and the whole object as one argument. Single-quote the
+  JSON and encode apostrophes in values as `\u0027`. Avoid heredocs and interactive stdin in read-only mode.
+- Codex on PowerShell: pipe a single-quoted here-string to Python in one call. Replace the placeholder
+  with the complete JSON object. The script block keeps the encoding change local.
+
+```powershell
+& {
+    $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    @'
+<JSON>
+'@ | python "$HOME/.hawk-tools/submit-review.py"
+}
+```
+
+- Claude Code: use the file-writing tool in the session's temporary directory outside the project,
+  then run `python3 "$HOME/.hawk-tools/submit-review.py" --file "<path>"` as a standalone command.
+- Other callers can send UTF-8 JSON on stdin. Python callers can use `subprocess.run` with `input`.
+
 Keep commands and report values separate. Never include secrets or raw logs. Never write drafts in the project.
 
 - Exit 1 and `accepted: false` return an `errors` list. Correct all reported fields and resubmit the same
@@ -20,7 +35,7 @@ Keep commands and report values separate. Never include secrets or raw logs. Nev
 - On exit 0 and `accepted: true`, publish the decoded `report` Markdown including its ID, without rewriting
   it. Add the host's inline comments separately where supported. Never print the raw envelope to the user.
 - Only when the eval runner explicitly requests it, add `--eval` immediately after the installed script
-  path. Send JSON on stdin or with `--file` and keep stdout for the tool alone. Every response includes the tool's
+  path, before any input option. Keep stdout for the tool alone. Every response includes the tool's
   resolved path in `tool`, including validation errors. On success the tool returns `data` and `review_id`
   without writing a file. Return exactly the bare ID. The runner saves the JSON and renders the report.
 
@@ -33,9 +48,7 @@ a reviewer count. Use empty arrays for required collections without entries, omi
 ### Review
 
 ```sh
-python3 "$HOME/.hawk-tools/submit-review.py" <<'JSON'
-{"version":1,"type":"review","language":"en","scope":"all","reviewers":[],"single_reason":"Direct local check","findings":[],"simplifications":[],"suggested_tests":[],"compatibility":"passed","ready":true,"commit":"Add cart item counting."}
-JSON
+python3 "$HOME/.hawk-tools/submit-review.py" --input-json '{"version":1,"type":"review","language":"en","scope":"all","reviewers":[],"single_reason":"Direct local check","findings":[],"simplifications":[],"suggested_tests":[],"compatibility":"passed","ready":true,"commit":"Add cart item counting."}'
 ```
 
 All keys in the example are required except where stated below.

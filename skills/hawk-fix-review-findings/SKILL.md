@@ -121,8 +121,12 @@ the fixes made wrong. Delegated agents never edit docs.
 
 The coordinator must submit every final report through the tool above, as a command of its own, never
 joined to `cd` or another command. In Claude Code write the UTF-8 JSON with the file-writing tool to a file
-in the session's temporary directory outside the project and pass `--file "<path>"`; on other hosts send it
-on stdin. Use single-line text in the user's language, no secrets, raw logs or project drafts. Keep JSON
+in the session's temporary directory outside the project and pass `--file "<path>"`.
+In Codex on POSIX pass `--input-json '<JSON>'` in the same call (after `--eval` when requested).
+Encode apostrophes as `\u0027`. Avoid heredocs and interactive stdin.
+In Codex on PowerShell set `$OutputEncoding = [System.Text.UTF8Encoding]::new($false)` for the call
+and pipe a single-quoted here-string to Python on stdin. Omit `--input-json`.
+Other hosts can use stdin. Use single-line text in the user's language, no secrets, raw logs or project drafts. Keep JSON
 separate from shell code.
 
 - `version: 1`, `type: fix`, `language: en|ru`, `source` (exact review ID or `legacy`), `items`,

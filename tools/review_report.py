@@ -4,9 +4,20 @@ import sys
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 
-def read_input(file):
+def add_input_arguments(parser):
+    inputs = parser.add_mutually_exclusive_group()
+    inputs.add_argument("--input-json", metavar="JSON", help="pass one JSON argument instead of stdin")
+    inputs.add_argument("--file", metavar="PATH", help="read UTF-8 JSON from a file outside the project")
+
+
+def read_input(file, input_json=None):
+    if input_json is not None:
+        return input_json
     if file is None:
-        return sys.stdin.buffer.read().decode("utf-8-sig")
+        value = sys.stdin.buffer.read().decode("utf-8-sig")
+        if not value.strip():
+            raise ValueError("Empty stdin. Supply --input-json or --file in the same invocation.")
+        return value
     path = Path(file).resolve()
     project = Path.cwd().resolve()
     if path == project or project in path.parents:

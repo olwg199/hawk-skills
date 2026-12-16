@@ -329,6 +329,10 @@ def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path, provider: 
         prompt += ("\n\nEval mode: submit the final " + kind +
                    " through submit-review.py --eval using the skill's JSON contract. Correct any errors "
                    "and retry. Reply with only the accepted review_id. Do not print the report again.")
+        if provider == "codex":
+            prompt += (" On POSIX pass --input-json with the complete JSON as one argument, no heredoc. "
+                       "In PowerShell pipe a single-quoted here-string to Python on UTF-8 stdin instead. "
+                       "Supply the input in the same call, never interactively.")
         tools.extend(["Bash(python3 *submit-review.py*)", "Bash(python *submit-review.py*)"])
     timeout = case_setting(case_dir, "timeout_seconds", 900)
     if provider == "codex":

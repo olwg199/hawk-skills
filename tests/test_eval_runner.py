@@ -325,6 +325,41 @@ class SubmissionTests(unittest.TestCase):
         saved = json.loads((self.root / f"{case}-1.report.json").read_text())
         self.assertEqual(saved, {k: v for k, v in receipt.items() if k != "tool"})
 
+    def test_same_report_via_codex_argument_and_claude_file(self):
+        project = self.root / "project"
+        project.mkdir()
+        report = dict(self.review, single_reason="Проверка user's cart — 10%")
+        file = self.root / "review input.json"
+        for provider in ("codex", "claude"):
+            with self.subTest(provider=provider):
+                for valid in (False, True):
+                    payload = json.dumps(report if valid else dict(report, ready="yes"), ensure_ascii=False)
+                    if provider == "codex":
+                        args = ["--input-json", payload.replace("'", r"\u0027")]
+                    else:
+                        file.write_bytes(payload.encode("utf-8"))
+                        args = ["--file", str(file)]
+                    result = subprocess.run([sys.executable, str(self.tool), "--eval", *args], cwd=project,
+                                            stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8")
+                    receipt = json.loads(result.stdout)
+                    self.assertEqual(result.returncode, 0 if valid else 1)
+                    self.assertIs(receipt["accepted"], valid)
+                    if not valid:
+                        self.assertIn("ready", " ".join(receipt["errors"]))
+                self.assertEqual(receipt["data"], report)
+                if provider == "codex":
+                    events = self.codex_events(receipt)
+                else:
+                    call = assistant_event("Bash", {"command": self.command})
+                    call["message"]["content"][0]["id"] = "submit"
+                    reply = {"type": "tool_result", "tool_use_id": "submit", "content": result.stdout}
+                    events = [call, {"type": "user", "message": {"content": [reply]}},
+                              result_event(receipt["review_id"])]
+                case = "quick-review-" + provider
+                self.assertTrue(self.simulate(case, provider, events)[0].passed)
+                self.assert_saved(case, receipt)
+        self.assertEqual(list(project.iterdir()), [])
+
     def test_codex_uses_tool_output_independently_of_shell_syntax(self):
         receipt = self.receipt(self.review)
         for command in ("printf '%s' ... | python3 ...", "pwsh.exe -Command ..."):

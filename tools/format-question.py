@@ -4,7 +4,7 @@ import json
 import sys
 
 sys.dont_write_bytecode = True
-from review_report import decode, read_input, text
+from review_report import add_input_arguments, decode, read_input, text
 
 
 def validate(data):
@@ -63,14 +63,14 @@ def render(data):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Format a question from UTF-8 JSON on stdin or in a file.",
+        description="Format a question from UTF-8 JSON. Defaults to stdin.",
         epilog='{"language":"en|ru", "question":"...", "options":[{"label":"...", "description":"...", '
                '"good":"...", "bad":"...", "cost":"..."}], "recommendation":"reason"}. '
                'Supply 2–4 options with the recommended one first.')
-    parser.add_argument("--file", metavar="PATH", help="read the JSON from a file outside the project instead of stdin")
+    add_input_arguments(parser)
     args = parser.parse_args()
     try:
-        data = decode(read_input(args.file))
+        data = decode(read_input(args.file, args.input_json))
         errors = validate(data)
     except (ValueError, OSError, RecursionError) as error:
         errors = [str(error)]

@@ -8,10 +8,20 @@
   and a compressed rule can drop a behavior (decided 2026-12-16, after a shortened finding gate lost bug findings in
   the evals). Remove real duplicates only. Add a rule for an eval failure only when it repeats in at least 2 of 3
   runs.
-- A tool in `tools/` that takes JSON or other structured text must also read it from a file (`--file`,
-  through `read_input` in `tools/review_report.py`), and the skill text must name that way: Claude Code refuses
-  a command that contains JSON, so stdin alone works in Codex and fails there. In a skill's `allowed-tools`
-  write the rule as `Bash(python *<tool>.py*)` and `Bash(python3 *<tool>.py*)`; a rule with a quoted `"$HOME"`
-  path does not match. Before a commit that adds or changes a tool call in a skill, ask the owner to run one
-  eval case that uses it with `--provider claude`.
 - [Live evals](evals.md) cover review and fix behavior. They use the selected provider’s plan limits and require the owner’s explicit request.
+
+## Cross-host tool calls
+
+- Keep one Python validator and one JSON response on stdout. Use `add_input_arguments` and `read_input`
+  from `tools/review_report.py` for JSON tools. Keep stdin for direct callers. In Python pass an
+  argument list or `subprocess.run(..., input=...)`. Never reconstruct a report from shell commands.
+- Specify the input route by host and shell. Codex on POSIX uses `--input-json` with one argument.
+  In read-only zsh, a heredoc can fail before Python starts because it needs a temporary file.
+  In PowerShell, Codex pipes UTF-8 JSON to stdin because Windows PowerShell 5.1 can strip quotes
+  from native arguments. See the [submission examples](submit-review.md#submit).
+  Claude Code can reject inline JSON. Use its file-writing tool outside the project and pass `--file`.
+  Keep Claude commands standalone and use `Bash(python *<tool>.py*)` and `Bash(python3 *<tool>.py*)`
+  in skill permissions. Keep sensitive values out of commands and reports.
+- When an input route changes, exercise all three offline with the same data, including errors. For evals,
+  verify the returned ID and saved payload for both providers. Before committing a changed skill tool
+  call, ask the owner about a live case on both providers. Never launch paid runs without approval.

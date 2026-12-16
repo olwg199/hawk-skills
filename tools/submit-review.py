@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from review_report import decode, read_input, render, validate
+from review_report import add_input_arguments, decode, read_input, render, validate
 
 
 def storage(review_id):
@@ -47,7 +47,7 @@ def guide(kind):
 def submit(args):
     if args.read:
         return {"accepted": True, "review_id": args.read, "data": read_review(args.read)}
-    data = decode(read_input(args.file))
+    data = decode(read_input(args.file, args.input_json))
     source_ids = None
     if isinstance(data, dict) and data.get("type") == "fix" and data.get("source") not in (None, "legacy"):
         source = read_review(data["source"])
@@ -71,12 +71,12 @@ def submit(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Submit a review or fix as UTF-8 JSON on stdin from the project root.")
+    parser = argparse.ArgumentParser(description="Submit a review or fix as UTF-8 JSON from the project root. Defaults to stdin.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--read", metavar="REVIEW_ID", help="load an accepted review from this project")
     modes.add_argument("--eval", action="store_true", help="send the accepted record to the eval runner without writing")
     modes.add_argument("--guide", choices=("review", "fix"), help="show one submission format without reading stdin")
-    parser.add_argument("--file", metavar="PATH", help="read the JSON from a file outside the project instead of stdin")
+    add_input_arguments(parser)
     args = parser.parse_args()
     try:
         if args.guide:
