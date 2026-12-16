@@ -97,7 +97,7 @@ class SubmitTests(unittest.TestCase):
         one = self.submit(review())
         two = self.submit(dict(review(), language="ru", scope="chat"))
         self.assertNotEqual(one["review_id"], two["review_id"])
-        self.assertIn("Ревьюеры: 0", two["report"])
+        self.assertIn("**Reviewers:** 0", two["report"])
         self.assertIn("requested scope", two["report"])
         self.assertEqual(self.submit("", "--read", one["review_id"])["data"], review())
         self.submit("", "--read", "../report.json", ok=False)
@@ -135,7 +135,7 @@ class SubmitTests(unittest.TestCase):
         del data["single_reason"]
         self.submit(data, ok=False)
         person["reason"] = "Data loss"
-        self.assertIn("Reviewers: 1", self.submit(data)["report"])
+        self.assertIn("**Reviewers:** 1", self.submit(data)["report"])
         self.submit(dict(data, reviewers=[person, person]), ok=False)
         empty = dict(review(), empty="Nothing to review.", ready=False)
         del empty["commit"]

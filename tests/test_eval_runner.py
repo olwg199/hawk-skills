@@ -349,7 +349,7 @@ class SubmissionTests(unittest.TestCase):
         verdicts = self.simulate("quick-review-demo", "codex", events + self.codex_events(receipt))
         self.assertEqual([(v.grader, v.passed) for v in verdicts], [("title", True), ("reviewer-count", True)])
         self.assert_saved("quick-review-demo", receipt)
-        self.assertIn("Reviewers: 0", (self.root / "quick-review-demo-1.md").read_text())
+        self.assertIn("**Reviewers:** 0", (self.root / "quick-review-demo-1.md").read_text())
         run = runner.Run("Reviewers: 1", [], "", "codex", submission=receipt)
         self.assertTrue(runner.grade_reviewer_count(run).passed)
         run.tool_calls = [{"tool": "Agent", "input": {"receiver_thread_ids": ["a"]}}]

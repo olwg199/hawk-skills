@@ -190,70 +190,73 @@ def render(data, review_id):
     def location(item):
         return f"`{item['file']}:{item['line']}`"
 
-    def section(key, en, ru):
-        if data.get(key):
-            output.append("**" + tr(en, ru) + "**")
-            output.extend("- " + value for value in data[key])
+    def lines(*values):
+        return "  \n".join(values)
 
-    output = []
+    def section(key, en, ru=None):
+        if data.get(key):
+            title = tr(en, ru) if ru else en
+            blocks.append("\n".join([f"**{title}**", *("- " + value for value in data[key])]))
+
+    blocks = []
     if data["type"] == "fix":
         skill = "hawk-fix-review-findings"
-        output.append("### " + tr("Fix review findings", "Исправления по ревью"))
+        blocks.append("### " + tr("Fix review findings", "Исправления по ревью"))
         statuses = {"active": "В работе", "fixed": "Исправлено", "skipped": "Пропущено",
                     "blocked": "Заблокировано", "verification failed": "Проверка не прошла"}
+        items = []
         for item in data["items"]:
             status = tr(item["status"].capitalize(), statuses[item["status"]])
-            output.append(f"- **{status} {item['id']} {location(item)}** — {item['summary']}")
-            output.extend("  - " + option for option in item.get("options", []))
+            items.append(f"- **{status} {item['id']} {location(item)}** — {item['summary']}")
+            items.extend("  - " + option for option in item.get("options", []))
+        blocks.append("\n".join(items))
         section("suggestions", "Suggestions", "Предложения")
         section("verification", "Verification", "Проверка")
         section("docs", "Docs", "Документация")
     else:
         skill = "hawk-quick-review"
-        output.append("### " + tr("Code review", "Ревью изменений"))
-        output.append(tr("Scope", "Область") + " — " + data["scope"])
-        if not data["reviewers"]:
-            output.append(tr("Review mode", "Режим ревью") + " — " + data["single_reason"])
+        blocks.append("### Code review")
         reviewers = []
         for item in data["reviewers"]:
             detail = f"{item['assignment']} · {item['model']} · {item['reasoning']}"
-            if item.get("reason"):
-                detail += " — " + item["reason"]
-            reviewers.append(detail)
-        count = tr("Reviewers: ", "Ревьюеры: ") + str(len(reviewers))
-        output.append(" · ".join([count] + reviewers))
+            reviewers.append(detail + (" — " + item["reason"] if item.get("reason") else ""))
+        header = [f"**Scope:** {data['scope']}"]
+        if not reviewers:
+            header.append(f"**Review mode:** {data['single_reason']}")
+        count = f"**Reviewers:** {len(reviewers)}"
+        header.append(count + " — " + reviewers[0] if len(reviewers) == 1 else count)
+        several = ["- " + detail for detail in reviewers] if len(reviewers) > 1 else []
+        blocks.append("\n".join([lines(*header), *several]))
         if data.get("empty"):
-            output.append(data["empty"])
+            blocks.append(f"**{data['empty']}**")
         elif not data["findings"]:
-            output.append(tr("No issues found.", "Замечаний нет."))
+            blocks.append("**Findings:** No issues found.")
+        if data["findings"]:
+            blocks.append("**Findings**")
         for item in data["findings"]:
-            evidence = tr(item["evidence"], "подтверждено" if item["evidence"] == "confirmed" else "предположение")
-            output.append(f"- **{item['id']} · {item['priority']} · {location(item)} — {item['title']}**")
-            output.append("  - **" + tr("What breaks", "Что ломается") + "** — " + item["problem"])
-            output.append("  - **" + tr("Why it matters", "Почему важно") + f"** — {item['impact']} ({evidence})")
-            output.append("  - **" + tr("Fix", "Исправление") + "** — " + item["fix"])
-        compatibility = tr("Knowledge and agent compatibility", "Знания и совместимость агентов")
-        output.append(compatibility + ": " + data["compatibility"] +
-                      (" — " + data["compatibility_note"] if data.get("compatibility_note") else ""))
+            blocks.append("\n".join([
+                f"- **{item['id']} · {item['priority']} · {location(item)} — {item['title']}**",
+                f"  - **What breaks:** {item['problem']}",
+                f"  - **Why it matters:** {item['impact']} ({item['evidence']})",
+                f"  - **Fix:** {item['fix']}"]))
+        status = [f"**Knowledge and agent compatibility:** {data['compatibility']}" +
+                  (" — " + data["compatibility_note"] if data.get("compatibility_note") else "")]
         if data["ready"]:
-            output.append("Ready to commit from review perspective." if data["scope"] in ("all", "full")
-                          else "Ready to commit the requested scope from review perspective.")
-        for key, en, ru in [
-            ("not_reviewed", "Not reviewed (outside requested scope)", "Вне области ревью"),
-            ("not_re_reviewed", "Not re-reviewed", "Повторно не проверялись"),
-            ("untracked", "Untracked files not fully reviewed", "Не проверены полностью неотслеживаемые файлы"),
-            ("device", "Not verified on a device", "Не проверено на устройстве"),
-            ("checks", "Checked", "Проверено"), ("limitations", "Limitations", "Ограничения")
-        ]:
-            for value in data.get(key, []):
-                output.append(tr(en, ru) + ": " + value)
-        for key, en, ru in [("simplifications", "Nice-to-have simplification leads", "Упрощения"),
-                            ("suggested_tests", "Suggested tests", "Предлагаемые тесты")]:
+            status.append("**Ready to commit from review perspective.**" if data["scope"] in ("all", "full")
+                          else "**Ready to commit the requested scope from review perspective.**")
+        blocks.append(lines(*status))
+        for key, title in [("not_reviewed", "Not reviewed (outside requested scope)"),
+                           ("not_re_reviewed", "Not re-reviewed"),
+                           ("untracked", "Untracked files not fully reviewed"),
+                           ("device", "Not verified on a device"),
+                           ("checks", "Checked"), ("limitations", "Limitations")]:
+            section(key, title)
+        for key, title in [("simplifications", "Nice-to-have simplification leads"),
+                           ("suggested_tests", "Suggested tests")]:
             if data[key]:
-                output.append("**" + tr(en, ru) + "**")
-                for item in data[key]:
-                    output.append(f"- **{item['id']} {location(item)}** — {item['summary']}")
+                blocks.append("\n".join([f"**{title}**", *(
+                    f"- **{item['id']} {location(item)}** — {item['summary']}" for item in data[key])]))
         if data.get("commit"):
-            output.append(tr("Suggested commit message", "Предлагаемый коммит") + ": " + data["commit"])
-    output.extend([f"ID: `{review_id}`", "Generated with " + skill])
-    return "  \n".join(output)
+            blocks.append(f"**Suggested commit message:** {data['commit']}")
+    blocks.append(f"ID: `{review_id}` · Generated with {skill}")
+    return "\n\n".join(blocks)

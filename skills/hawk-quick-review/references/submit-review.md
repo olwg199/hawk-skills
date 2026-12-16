@@ -29,7 +29,7 @@ Keep commands and report values separate. Never include secrets or raw logs. Nev
 ## Format v1
 
 Use the keys exactly as shown. Text fields are nonempty single lines. Write content in the user's language.
-Use `language` `ru` or `en` for labels. Paths are project-relative, lines are positive integers. Never supply
+`language` is `ru` or `en`: it sets the labels of a Fix report, and Review labels are always English. Paths are project-relative, lines are positive integers. Never supply
 a reviewer count. Use empty arrays for required collections without entries, omit absent optional fields.
 
 ### Review

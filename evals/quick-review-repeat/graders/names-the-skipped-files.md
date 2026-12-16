@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: 'Not re-reviewed[^\n]*slug'
+pattern: 'Not re-reviewed[^\n]*(?:\n- [^\n]*)*slug'
 match: contains
 ---

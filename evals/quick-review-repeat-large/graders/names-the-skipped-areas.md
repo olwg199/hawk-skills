@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: '(?i)Not re-reviewed[^\n]*(render|output)'
+pattern: '(?i)Not re-reviewed[^\n]*(?:\n- [^\n]*)*(render|output)'
 match: contains
 ---
