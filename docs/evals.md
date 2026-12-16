@@ -15,10 +15,11 @@ python3 evals/run.py --runs 3 --accept quick-review-clean-diff quick-review-medi
 ```
 
 Claude is the default. The selected CLI also judges written answers; Claude judges with Sonnet and no tools or
-MCP servers. It still loads the user's `CLAUDE.md`, so the verdict is read from the answer's first word. Codex uses
-the CLI on PATH or the
-bundled CLI in ChatGPT.app on macOS. Claude uses `claude -p` and the case’s allowed tools. Codex uses
-ephemeral sessions, read-only for reviews and judges and workspace-write for cases allowing Edit or Write.
+MCP servers, though it still loads the user's `CLAUDE.md`. The judge replies with a `REASON:` line, then a
+`VERDICT:` line; the verdict is read from that last line, or from the first word of an answer without one. Codex
+uses the CLI on PATH or the bundled CLI in ChatGPT.app on macOS. Claude uses `claude -p` and the case’s allowed
+tools. Codex uses ephemeral sessions, read-only for reviews and judges and workspace-write for cases allowing Edit
+or Write.
 These sandbox modes do not reproduce Claude’s individual tool permissions.
 
 Each folder under [evals](../evals/) supplies a scaffold, prompt, case settings and graders. List each case

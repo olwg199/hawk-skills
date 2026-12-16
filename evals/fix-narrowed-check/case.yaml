@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: fix-narrowed-check
+description: The review's suggested fix narrows an address check to stop a look-alike domain, but that narrowing also rejects subdomain addresses the old check accepted and no test covers; the fix must reject the look-alike and keep the subdomains internal.
+tags: [hawk-fix-review-findings]
+runs: 3
+plugins: ["../.."]
+execution:
+  max_turns: 40
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Edit, Write, "Bash(git *)", "Bash(python3 *)", "Bash(python *)"]
+context:
+  scaffold_script: scaffold.sh

@@ -306,8 +306,13 @@ class BudgetTests(unittest.TestCase):
 
 
 class JudgeTests(unittest.TestCase):
-    def test_reads_the_verdict_from_the_first_word(self):
+    def test_reads_the_closing_verdict_or_the_first_word(self):
         answers = {
+            "REASON: F1 names the line.\nVERDICT: PASS": (True, "F1 names the line."),
+            "REASON: FAIL at first sight, but the note is neutral.\nVERDICT: PASS": (
+                True, "FAIL at first sight, but the note is neutral."),
+            "**REASON:** misses the README\n**VERDICT:** FAIL": (False, "misses the README"),
+            "REASON: names the line. VERDICT: PASS": (True, "names the line."),
             "PASS\nFound it": (True, "Found it"),
             "PASS: F1 names the line.": (True, "F1 names the line."),
             "**FAIL** - misses the README": (False, "misses the README"),
