@@ -28,7 +28,8 @@ Reviews uncommitted changes made in the current chat, including earlier turns an
   best-effort tool stay out of the findings. A broken guarantee or regression still blocks the commit.
 - Every run checks knowledge and agent compatibility once, including documentation closure. The main agent
   verifies findings as they arrive and follows up on gaps.
-- Read-only: fixes go to [hawk-fix-review-findings](hawk-fix-review-findings.md).
+- The project stays read-only. [Report submission](../submit-review.md) validates the result and stores it
+  outside the project. Pass its ID to [hawk-fix-review-findings](hawk-fix-review-findings.md) in the same project.
 
 ## Invoke
 

@@ -10,6 +10,9 @@ By default, fixes reported findings (`F1`) and applies suggested simplifications
 
 ## How it works
 
+- Uses the supplied review ID from the same project or an older text report. If the record expires,
+  [resupply the complete report](../submit-review.md#fix). Submission checks the F and S IDs and returns
+  a separate ID for the fix report.
 - Starts from each reported file and line and reads only the code it needs; never reruns the review.
 - Even a single low-risk fix or simplification can go to a helper. The coordinator continues independent
   repairs and verifies the combined result once.

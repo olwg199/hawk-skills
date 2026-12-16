@@ -7,6 +7,7 @@
 - [Instruction layout](agent-instruction-layout.md): agent instruction files, working records and their
   migration.
 - [Report and question format](report-format.md): how skills write reports, findings and questions.
+- [Submitting a review or fix](submit-review.md): the shared JSON contract, report IDs and validation errors.
 - [Shared review core](review-core.md): review lenses, defect criteria and priority rules.
 - [Rules comparison](rules-comparison.md): how local or project rules are compared with the global ones.
 - [Doc-writing rules](doc-writing.md): how project docs are written and updated.

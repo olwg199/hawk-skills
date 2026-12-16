@@ -26,6 +26,7 @@ PACKAGES = (
         ),
     ),
     ("report-format.md", ALL_SKILLS),
+    ("submit-review.md", ("hawk-quick-review", "hawk-fix-review-findings")),
     ("review-core.md", ("hawk-project-review", "hawk-quick-review")),
     ("rules-comparison.md", ("hawk-environment-setup", "hawk-project-rules-review")),
 )

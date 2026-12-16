@@ -8,7 +8,7 @@ description: >-
   explicitly asks to review local code, changes, or the worktree before commit,
   or invokes `$hawk-quick-review` or `/hawk-quick-review`. Do not auto-use for
   general questions about review practices or review skills.
-allowed-tools: Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(python *diff-size.py*)
+allowed-tools: Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(python *diff-size.py*), Bash(python3 "$HOME/.hawk-tools/submit-review.py" *), Bash(python "$HOME/.hawk-tools/submit-review.py" *)
 ---
 
 # Hawk Quick Review
@@ -105,56 +105,19 @@ open question; never list inspected paths). `blocked` and `not verified` prevent
 
 ## Output
 
-Format per [report and question format](references/report-format.md): short sections and bullet lists, no tables/JSON/
-fenced code blocks unless needed, no closing question, omit conditional lines when inapplicable. Attach inline comments
-per [shared review core](references/review-core.md).
+The coordinator must follow [submit-review.py](references/submit-review.md) for every final review,
+including empty scopes. Submit version 1, type `review`. Correct rejected fields and retry until accepted.
+Publish only the accepted Markdown with its ID, plus [inline comments](references/review-core.md) for
+findings on supported hosts. In eval mode return only the accepted ID. If submission cannot run, report
+the blocker without a substitute report. This private submission is the only permitted report write outside
+the project. Follow [report and question format](references/report-format.md) for content and language.
 
----
-
-### Code review
-
-Review mode: single agent — 4 files, 120 changed lines, directly verifiable.  *(only when no researcher ran; say why)*
-Scope: this chat's uncommitted changes.  *(state the actual scope, including any limits)*
-
-Reviewers: <count in digits> · <assignment, model, reasoning and reason for each expert review or High>.  *(Always, 0 when none ran;
-include replacements and escalations. [Check child session metadata](references/workflow.md#phase-3--main-agent-adjudication)
-before grouping identical settings; label each unconfirmed field as requested or unknown.)*
-
-Findings:  *(or "No issues found.")*
-
-- **F1 · P1 · `path/to/File.swift:42` — short title in plain words**
-  - **What breaks:** concrete trigger and incorrect observable outcome.
-  - **Why it matters:** impact, and `confirmed` or `inferred`. For security findings, state who can do what
-    and which data or operation is at risk. Distinguish possible harm from observed harm.
-  - **Fix:** smallest coherent repair, location, and cost.
-
-Knowledge and agent compatibility: passed.  *(or blocked / not verified, with finding IDs or open question)*
-
-Ready to commit the requested scope from review perspective.  *(Only when ready. Use "Ready to commit from review perspective." only for unrestricted `all` or `full` reviews.)*
-
-Not reviewed (outside requested scope): `path/to/Other.swift`.  *(only when scoped; add "goes into the same commit" for an edit sharing a reviewed file)*
-
-Not re-reviewed: `path/or/area` — clean in the last two reviews in this chat and unchanged since.  *(only on repeat reviews)*
-
-Untracked files not fully reviewed: `notes/tmp.md` — scratch file.  *(only when present)*
-
-Not verified on a device: `<file>` — <changed behavior or setting> — <action to try and expected result>.
-*(One complete line per check, naming the file even when Scope names it. For keyboard changes, check that the active
-input and the form action stay visible and usable with the keyboard open.)*
-
-Nice-to-have simplification leads:  *(only when present)*
-
-- **S1 `path/to/Helper.swift:14`** — what to change and what it gives; optional.
-
-Suggested tests:  *(only when present)*
-
-- **T1 `path/to/Mapper.swift:31`** — scenario and regression value.
-
-Suggested commit message: Add resilient status mapping for imported orders.
-
-Generated with hawk-quick-review
-
----
+State the actual scope. Only list out-of-scope edits under Not reviewed, including a note when an edit
+shares a file and will go into the same commit. Reconcile reviewer launches and [check child session
+metadata](references/workflow.md#phase-3--main-agent-adjudication). Explain each expert or High assignment.
+Include concrete security impact and distinguish observed harm from possible harm. For device-only checks,
+name the file, action and expected behavior. For keyboard changes check visibility of the active input and
+visibility and usability of the form action with the keyboard open.
 
 For an empty chat scope, report `No uncommitted changes from this chat.` Use `Nothing changed since the previous review.`
 for an empty latest scope and `Nothing to review.` for other empty scopes. If attribution is uncertain, report the gap

@@ -1,6 +1,8 @@
 """Offline tests for evals/run.py with recorded event shapes."""
 import importlib.util
 import json
+import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -194,16 +196,23 @@ class CodexTests(GraderFileCase):
         events = [launch("first"), launch("first"), launch("retry", "failed"),
                   {"type": "item.completed", "item": {"tool": "send_input", "type": "collab_tool_call",
                    "status": "completed", "receiver_thread_ids": ["first"]}}, launch("second")]
-        for report, expected in [("**Reviewers** — 2 · logic, docs", True), ("Reviewers: 1", False),
-                                 ("**Reviewers** — Two reviewers", True), ("Reviewers: One reviewer", False),
-                                 ("Reviewers: 3", False), ("No issues found.", False)]:
-            with self.subTest(report):
-                run, _ = self.invoke(*events, {"type": "item.completed", "item": {
-                    "type": "agent_message", "text": report}}, {"type": "turn.completed"})
-                verdicts = runner.grade(EVALS_DIR / "quick-review-clean-diff", run, self.case_dir)
-                count = next(v for v in verdicts if v.grader == "reviewer-count")
-                self.assertIs(count.passed, expected)
-                self.assertIn("second", self.transcript.read_text())
+        run, _ = self.invoke(*events, {"type": "item.completed", "item": {
+            "type": "agent_message", "text": "Reviewers: 2"}}, {"type": "turn.completed"})
+        self.assertIn("second", self.transcript.read_text())
+        for reported in (0, 1, 2, 3):
+            with self.subTest(reported=reported):
+                reviewers = [{"id": str(i)} for i in range(reported)]
+                run.submission = {"data": {"reviewers": reviewers}}
+                self.assertIs(runner.grade_reviewer_count(run).passed, reported == 2)
+
+    def test_reviewer_count_uses_submission_even_when_text_conflicts(self):
+        for actual, reported in [(0, 0), (1, 1), (0, 1), (1, 0)]:
+            with self.subTest(actual=actual, reported=reported):
+                calls = [{"tool": "Agent", "input": {"receiver_thread_ids": [str(i)]}} for i in range(actual)]
+                reviewers = [{"id": str(i)} for i in range(reported)]
+                run = runner.Run(f"Reviewers: {1 - reported}", calls, "", "codex",
+                                 submission={"data": {"reviewers": reviewers}})
+                self.assertIs(runner.grade_reviewer_count(run).passed, actual == reported)
 
     def test_missing_agent_ids_are_not_a_confirmed_count(self):
         run, _ = self.invoke(
@@ -248,6 +257,190 @@ def usage_event(message_id, input_tokens, output_tokens, parent=None, content=()
             "message": {"id": message_id, "content": list(content),
                         "usage": {"input_tokens": 2, "cache_creation_input_tokens": input_tokens - 2,
                                   "cache_read_input_tokens": 0, "output_tokens": output_tokens}}}
+
+
+class SubmissionTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.tool = EVALS_DIR.parent / "tools" / "submit-review.py"
+        self.command = 'python3 "$HOME/.hawk-tools/submit-review.py" --eval'
+        self.review = dict(version=1, type="review", language="en", scope="all", reviewers=[],
+                           single_reason="One small change", findings=[], simplifications=[], suggested_tests=[],
+                           ready=True, compatibility="passed", commit="Add cart item counting.")
+
+    def receipt(self, data, *, project=None, save=False):
+        command = [sys.executable, str(self.tool)]
+        if not save:
+            command.append("--eval")
+        completed = subprocess.run(command, input=json.dumps(data), cwd=project or self.root,
+                                   text=True, capture_output=True, check=True)
+        return json.loads(completed.stdout)
+
+    def simulate(self, case, provider, events):
+        case_dir = self.root / case
+        case_dir.mkdir(exist_ok=True)
+        (case_dir / "prompt.md").write_text("Check this.", encoding="utf-8")
+        (case_dir / "case.yaml").write_text("runs: 1\n", encoding="utf-8")
+        (case_dir / "graders").mkdir(exist_ok=True)
+        (case_dir / "graders" / "title.md").write_text(
+            "---\ntype: regex\npattern: '### (Code review|Fix review findings)'\n---\n", encoding="utf-8")
+        completed = subprocess.CompletedProcess([], 0, stdout=stream(*events), stderr="")
+        with mock.patch.object(runner, "build_case"), mock.patch.object(
+                runner.subprocess, "run", return_value=completed) as execute:
+            result = runner.run_case(case_dir, self.root, False, case + "-1", provider)
+        args = execute.call_args.args[0]
+        if provider == "codex":
+            self.assertIn("read-only", args)
+            self.assertIn("submit-review.py --eval", execute.call_args.kwargs["input"])
+        else:
+            self.assertTrue(any("submit-review.py" in a for a in args[args.index("--allowedTools") + 1:]))
+        return result.verdicts
+
+    def codex_events(self, receipt, reply=None, code=0):
+        return [{"type": "item.completed", "item": {"type": "command_execution", "exit_code": code,
+                 "command": self.command, "aggregated_output": json.dumps(receipt)}},
+                {"type": "item.completed", "item": {"type": "agent_message",
+                 "text": reply or receipt["review_id"]}}, {"type": "turn.completed"}]
+
+    def test_mixed_case_requires_submission_and_checks_actual_launches(self):
+        receipt = self.receipt(self.review)
+        for case, title in [("Quick-Review-Demo", "Code review"), ("Fix-Demo", "Fix review findings")]:
+            with self.subTest(case=case):
+                text_only = self.codex_events(receipt, reply=f"### {title}")[1:]
+                verdicts = self.simulate(case, "codex", text_only)
+                self.assertFalse(verdicts[0].passed)
+                self.assertFalse((self.root / f"{case}-1.report.json").exists())
+
+        launch = {"type": "item.completed", "item": {"type": "collab_tool_call", "tool": "spawn_agent",
+                  "status": "completed", "receiver_thread_ids": ["agent-1"]}}
+        verdicts = self.simulate("Quick-Review-Demo", "codex", [launch] + self.codex_events(receipt))
+        self.assertEqual([(v.grader, v.passed) for v in verdicts], [("title", True), ("reviewer-count", False)])
+        self.assertEqual(json.loads((self.root / "Quick-Review-Demo-1.report.json").read_text()), receipt)
+
+    def test_codex_powershell_saves_only_installed_tool_submissions(self):
+        receipt = self.receipt(self.review)
+        for shell, flags in [(r"C:\Program Files\PowerShell\7\pwsh.exe", ["-NoProfile", "-Command"]),
+                             ("powershell.exe", ["-Command"])]:
+            for folder in (".hawk-tools", "other"):
+                with self.subTest(shell=shell, folder=folder):
+                    case = f"quick-review-{len(flags)}-{folder}"
+                    script = (f"@'\n{json.dumps(self.review)}\n'@ | "
+                              f'python "$HOME/{folder}/submit-review.py" --eval')
+                    events = self.codex_events(receipt)
+                    events[0]["item"]["command"] = shlex.join([shell, *flags, script])
+                    verdicts = self.simulate(case, "codex", events)
+                    saved = self.root / f"{case}-1.report.json"
+                    self.assertIs(verdicts[0].passed, folder == ".hawk-tools")
+                    if folder == ".hawk-tools":
+                        self.assertEqual(json.loads(saved.read_text()), receipt)
+                    else:
+                        self.assertFalse(saved.exists())
+
+    def test_codex_retries_then_saves_one_review_and_grades_the_data(self):
+        receipt = self.receipt(self.review)
+        events = self.codex_events({"accepted": False, "errors": ["missing scope"]}, "error", 1)[:1]
+        verdicts = self.simulate("quick-review-demo", "codex", events + self.codex_events(receipt))
+        self.assertEqual([(v.grader, v.passed) for v in verdicts], [("title", True), ("reviewer-count", True)])
+        self.assertEqual(json.loads((self.root / "quick-review-demo-1.report.json").read_text()), receipt)
+        self.assertIn("Reviewers: 0", (self.root / "quick-review-demo-1.md").read_text())
+        run = runner.Run("Reviewers: 1", [], "", "codex", submission=receipt)
+        self.assertTrue(runner.grade_reviewer_count(run).passed)
+        run.tool_calls = [{"tool": "Agent", "input": {"receiver_thread_ids": ["a"]}}]
+        self.assertFalse(runner.grade_reviewer_count(run).passed)
+        for check, passed in [("ready=true", True), ("findings=empty", True), ("compatibility=blocked", False),
+                              ("ready=false", False), ("device=present", False)]:
+            grader = runner.Grader("check", {"report": check}, "")
+            self.assertIs(runner.grade_regex(grader, run).passed, passed)
+            blocked = dict(self.review, ready=False, compatibility="blocked", findings=[{"id": "F1"}], device=["UI"])
+            other = runner.Run("", [], "", submission={"data": blocked})
+            self.assertIs(runner.grade_regex(grader, other).passed, not passed)
+
+    def test_codex_rejects_text_only_wrong_id_failed_command_and_invalid_data(self):
+        receipt = self.receipt(self.review)
+        for events in [self.codex_events(receipt)[1:], self.codex_events(receipt, "unrelated"),
+                       self.codex_events(receipt, code=1), self.codex_events(dict(receipt, accepted=False)),
+                       self.codex_events(dict(receipt, data=dict(self.review, ready="yes"))),
+                       self.codex_events(dict(receipt, review_id="fix-" + "1" * 32))]:
+            with self.subTest(events=events):
+                self.assertFalse(self.simulate("quick-review-demo", "codex", events)[0].passed)
+                self.assertFalse((self.root / "quick-review-demo-1.report.json").exists())
+                self.assertEqual((self.root / "quick-review-demo-1.md").read_text(), "")
+
+    def test_claude_fix_requires_matching_successful_tool_result(self):
+        data = dict(version=1, type="fix", language="en", source="legacy", source_ids=["F1"],
+                    items=[dict(id="F1", status="fixed", file="x", line=1, summary="Adjusted")],
+                    verification=["Checks passed"], docs=["No changes"])
+        receipt = self.receipt(data)
+        agent = assistant_event("Bash", {"command": self.command})
+        agent["message"]["content"][0]["id"] = "submit"
+        for match, failed, expected in [("other", False, False), ("submit", True, False), ("submit", False, True)]:
+            result = {"type": "user", "message": {"content": [
+                {"type": "tool_result", "tool_use_id": match, "is_error": failed,
+                 "content": [{"type": "text", "text": json.dumps(receipt)}]}]}}
+            verdicts = self.simulate("fix-demo", "claude", [agent, result, result_event(receipt["review_id"])])
+            self.assertEqual(verdicts[0].passed, expected)
+        self.assertIn("Fixed F1", (self.root / "fix-demo-1.md").read_text())
+
+    def test_regrade_uses_saved_submission_and_refuses_missing_json_for_new_runs(self):
+        case = self.root / "quick-review-demo"
+        (case / "graders").mkdir(parents=True)
+        (case / "graders" / "judge.md").write_text("---\ntype: llm\n---\nCheck findings.\n", encoding="utf-8")
+        name = "quick-review-demo-1"
+        runner.write_summary(self.root, {name: {"judge": {"status": "FAIL"}}})
+        (self.root / f"{name}.md").write_text("Untrusted text", encoding="utf-8")
+        receipt = self.receipt(self.review)
+        with mock.patch.object(runner, "EVALS_DIR", self.root), mock.patch.object(
+                runner, "grade_llm", return_value=runner.Verdict("judge", True, "ok")) as judge:
+            with self.assertRaisesRegex(ValueError, "missing accepted submission"):
+                runner.regrade(self.root, "codex", True)
+            judge.assert_not_called()
+            (self.root / f"{name}.report.json").write_text(json.dumps(receipt), encoding="utf-8")
+            runner.regrade(self.root, "codex", True)
+            self.assertIn("No issues found.", judge.call_args.args[1].final_message)
+
+    def test_saved_review_fix_can_be_regraded_after_project_and_review_are_removed(self):
+        finding = dict(id="F1", file="cart.py", line=9, title="Wrong total", priority="P1",
+                       problem="Discount increases total", impact="Overcharge", evidence="confirmed",
+                       fix="Subtract discount")
+        simple = dict(id="S1", file="cart.py", line=10, summary="Remove duplicate check")
+        review = dict(self.review, ready=False, findings=[finding], simplifications=[simple])
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(
+                os.environ, TMPDIR=folder, TEMP=folder, TMP=folder):
+            project = Path(folder) / "project"
+            project.mkdir()
+            source = self.receipt(review, project=project, save=True)["review_id"]
+            fix = dict(version=1, type="fix", language="en", source=source, items=[
+                dict(id="F1", file="cart.py", line=9, status="fixed", summary="Subtracted discount"),
+                dict(id="S1", file="cart.py", line=10, status="skipped", summary="Already removed")],
+                verification=["Checks passed"], docs=["No changes"])
+            receipt = self.receipt(fix, project=project)
+            verdicts = self.simulate("fix-demo", "codex", self.codex_events(receipt))
+            self.assertTrue(verdicts[0].passed, verdicts[0].explanation)
+
+        self.assertFalse(project.exists())
+        name = "fix-demo-1"
+        record = self.root / f"{name}.report.json"
+        saved = json.loads(record.read_text())
+        self.assertEqual(saved["data"]["source"], source)
+        self.assertCountEqual(saved["source_ids"], ["F1", "S1"])
+        (self.root / f"{name}.md").unlink()
+        (self.root / "fix-demo/graders/judge.md").write_text(
+            "---\ntype: llm\n---\nCheck the fix.\n", encoding="utf-8")
+        runner.write_summary(self.root, {name: {"judge": {"status": "FAIL"}}})
+        with mock.patch.object(runner, "EVALS_DIR", self.root), mock.patch.object(
+                runner, "grade_llm", return_value=runner.Verdict("judge", True, "ok")) as judge:
+            summary = runner.regrade(self.root, "codex", True)
+            self.assertEqual(summary[name]["judge"]["status"], "PASS")
+            report = judge.call_args.args[1].final_message
+            self.assertIn("Fixed F1", report)
+            self.assertIn("Skipped S1", report)
+            saved["data"]["items"].pop()
+            record.write_text(json.dumps(saved), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "S1"):
+                runner.regrade(self.root, "codex", True)
+            judge.assert_called_once()
 
 
 class UsageTests(unittest.TestCase):

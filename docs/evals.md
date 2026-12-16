@@ -52,6 +52,13 @@ and `summary.json` with a reason for each result. Git ignores this directory. Ea
 `usage` block: cost, time, requests, input tokens for the main agent and its helpers, and the helpers launched.
 Codex reports tokens but no cost or time.
 
+New Quick Review and Fix cases require [submission](submit-review.md) through the installed tool.
+The runner requests `--eval`, checks the returned ID against the successful tool result and validates its
+JSON before grading. It writes `<run>.report.json` and renders `<run>.md` itself. A missing, invalid or
+mismatched submission fails the case before any judge runs. Other skills keep their existing output.
+For fixes linked to a saved review, the record includes the source F/S IDs verified by the tool.
+Regrading checks those IDs without reopening the original project or temporary review.
+
 - **Behavior** covers findings and repository outcomes, including file assertions and commands.
 - **Reporting** covers required details, locations and status lines. Equivalent wording must retain the facts.
 - **Execution** covers tool use and side effects. Codex counts successful skill reads showing the skill name
@@ -65,8 +72,9 @@ A failed reporting check still fails the run even when the code works.
 
 Quick Review cases score the defects found and give no credit for launching a reviewer. The simple
 clean-diff, docs-drift and excess-reading cases also check that the main agent works alone.
-For Codex quick reviews, `reviewer-count` compares the number on the Reviewers line with distinct
-subagent IDs from completed launches. The summary distinguishes events from agents. A missing ID
+For Codex quick reviews, `reviewer-count` compares the number of submitted reviewers with distinct
+subagent IDs from completed launches.
+The summary distinguishes events from agents. A missing ID
 makes this check unsupported. The count does not verify model or effort.
 
 ## Compare with the best result
@@ -88,7 +96,8 @@ from the best result's, so the two are not compared) against it:
 that earned it. The runner does not check the run count, so use at least 3 runs per case before accepting.
 
 A results folder can be read again without new runs. `--table <folder>` prints its summary table.
-`--regrade <folder>` judges its saved reports again with the judged (`llm`) graders, after a judge failure or a
+`--regrade <folder>` renders stored submissions again and uses Markdown for older text-only runs.
+It calls the provider again for the judged (`llm`) graders after a judge failure or a
 criterion change; add `--accept` to record the result:
 
 - All or nothing: if the judge fails on any check, nothing is changed; run it again. Runs with an empty report keep
@@ -108,6 +117,8 @@ Each case builds its repository in `scaffold.py`: a `build(repo)` function that 
 The `runs` and `timeout_seconds` settings in `case.yaml` control repetition and task timeout. Graders use
 `command`, `file` or `llm` for behavior, `regex` for reporting and `tool_used` and `budget` for execution by default.
 Set `category` in a grader when its purpose differs. Categories do not affect pass criteria.
+On structured reviews a `regex` grader can use `report: ready=true`, `ready=false`, `findings=empty`,
+`compatibility=blocked` or `device=present`. Its text pattern remains available for legacy reports.
 A `tool_used` grader's `tool` may name several tools, as in `Read|Bash`, when either one counts.
 
 A `command` grader runs one program without a shell, so `&&`, pipes and redirects are rejected; `python3` runs

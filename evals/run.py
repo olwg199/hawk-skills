@@ -15,12 +15,15 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Optional
 
 from fixture import build_case
 
 EVALS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(EVALS_DIR.parent / "tools"))
+import review_report
+
 RESULTS_DIR = EVALS_DIR / "results"
 BEST_DIR = EVALS_DIR / "best"
 NOISE_RATIO = 0.15
@@ -37,6 +40,13 @@ REVIEW_TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Bash(git *)"]
 REQUIRED_SETTINGS = {"regex": ["pattern"], "file": ["path", "pattern"], "command": ["command"], "tool_used": ["tool"],
                      "llm": [], "budget": []}
 BUDGET_LIMITS = ("max_cost_usd", "max_input_tokens")
+REPORT_CHECKS = {
+    "ready=true": lambda data: data["ready"] is True,
+    "ready=false": lambda data: data["ready"] is False,
+    "findings=empty": lambda data: not data["findings"],
+    "compatibility=blocked": lambda data: data["compatibility"] == "blocked",
+    "device=present": lambda data: bool(data.get("device")),
+}
 SHELL_OPERATORS = {"&&", "||", "|", ";", "<", ">", ">>", "2>", "2>&1", "&"}
 COMMAND_TIMEOUT_SECONDS = 120
 DEFAULT_CATEGORIES = {"tool_used": "execution", "regex": "reporting", "file": "behavior",
@@ -78,6 +88,7 @@ class Run:
     error: str
     provider: str = "claude"
     usage: Usage = field(default_factory=Usage)
+    submission: Optional[dict] = None
 
 
 @dataclass
@@ -108,6 +119,8 @@ def read_grader(path: Path) -> Grader:
     grader_type = settings.get("type")
     if grader_type not in REQUIRED_SETTINGS:
         raise ValueError(f"{path}: unknown grader type {grader_type!r}")
+    if "report" in settings and (grader_type != "regex" or settings["report"] not in REPORT_CHECKS):
+        raise ValueError(f"{path}: invalid report check")
     if "category" in settings and settings["category"] not in DEFAULT_CATEGORIES.values():
         raise ValueError(f"{path}: unknown category")
     missing = [key for key in REQUIRED_SETTINGS[grader_type] if key not in settings]
@@ -171,6 +184,101 @@ def command_arguments(command: str) -> list:
     return arguments
 
 
+def report_type(case_dir):
+    name = case_dir.name.casefold()
+    if name.startswith("quick-review-"):
+        return "review"
+    if name.startswith("fix-"):
+        return "fix"
+    return None
+
+
+def submission_output(output):
+    if isinstance(output, list):
+        output = "".join(part.get("text", "") for part in output if isinstance(part, dict))
+    if not isinstance(output, str):
+        return None
+    try:
+        result = review_report.decode(output)
+    except (ValueError, RecursionError):
+        return None
+    if isinstance(result, dict) and result.get("accepted") is True:
+        return result
+    return None
+
+
+def is_submission(command):
+    if not isinstance(command, str):
+        return False
+    command = command.strip().replace("\r\n", "\n")
+    if not command.startswith(("python", "@'\n")):
+        try:
+            wrapper = shlex.split(command)
+        except ValueError:
+            return False
+        if len(wrapper) < 3:
+            return False
+        shell = PureWindowsPath(wrapper[0]).name.lower()
+        flags = wrapper[1:-1]
+        if shell in ("sh", "bash", "zsh"):
+            if flags not in (["-lc"], ["-c"]):
+                return False
+        elif shell in ("pwsh", "pwsh.exe", "powershell", "powershell.exe"):
+            if flags not in (["-Command"], ["-NoProfile", "-Command"]):
+                return False
+        else:
+            return False
+        command = wrapper[-1].strip()
+
+    if command.startswith("@'\n"):
+        _, separator, command = command.partition("\n'@ | ")
+        if not separator:
+            return False
+    first, newline, body = command.partition("\n")
+    if newline:
+        header = re.fullmatch(r"""(.+?)\s+<<\s*(['"])(\w+)\2""", first)
+        if not header or body.splitlines()[-1] != header[3] or header[3] in body.splitlines()[:-1]:
+            return False
+        first = header[1]
+    invocation = re.fullmatch(r"""python(?:3)?(?:\.exe)?\s+(.+?)\s+--eval""", first)
+    if not invocation:
+        return False
+    installed = str(Path.home() / ".hawk-tools" / "submit-review.py")
+    return invocation[1] in {'"$HOME/.hawk-tools/submit-review.py"', '$HOME/.hawk-tools/submit-review.py',
+                             '~/.hawk-tools/submit-review.py', installed, f'"{installed}"', f"'{installed}'"}
+
+
+def submitted_markdown(case_dir, submission):
+    kind = report_type(case_dir)
+    if not isinstance(submission, dict) or submission.get("accepted") is not True:
+        raise ValueError("Missing accepted submit-review.py result")
+    data = submission.get("data")
+    receipt = submission.get("review_id")
+    prefix = "rev-" if kind == "review" else "fix-"
+    if not isinstance(receipt, str) or not re.fullmatch(prefix + "[0-9a-f]{32}", receipt):
+        raise ValueError("Invalid submission ID")
+    errors = review_report.validate(data, submission.get("source_ids"))
+    if errors:
+        raise ValueError(", ".join(errors))
+    if data["type"] != kind:
+        raise ValueError("Wrong report type")
+    return review_report.render(data, receipt)
+
+
+def accept_submission(case_dir, run):
+    receipt = run.final_message.strip()
+    run.final_message = ""
+    if run.error:
+        return
+    try:
+        markdown = submitted_markdown(case_dir, run.submission)
+        if receipt != run.submission["review_id"]:
+            raise ValueError("Final response must match the accepted submission ID")
+        run.final_message = markdown
+    except ValueError as error:
+        run.error = str(error)
+
+
 def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcript: Optional[Path] = None) -> Run:
     bundled = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex")
     cli = shutil.which("codex") or (str(bundled) if bundled.is_file() else "codex")
@@ -183,6 +291,7 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
     except subprocess.TimeoutExpired:
         return Run("", [], f"timed out after {timeout} s", "codex")
     calls = []
+    submission = None
     message = ""
     finished = False
     usage = Usage()
@@ -205,6 +314,9 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
         elif item["type"] == "command_execution":
             if item.get("status") == "declined":
                 continue
+            if is_submission(item["command"]):
+                submission = submission_output(item.get("aggregated_output")) if item.get("exit_code") == 0 else None
+                continue
             calls.append({"tool": "Bash", "input": {"command": item["command"]}, "subagent": False})
             if item.get("exit_code") == 0 and "SKILL.md" in item["command"]:
                 name_line = r"(?m)^(?:[ \t]*\d+[ \t]+)?name: (hawk-[\w-]+)[ \t]*$"
@@ -219,18 +331,26 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
     error = ""
     if completed.returncode or not finished or not message:
         error = f"Codex did not return a completed answer (exit {completed.returncode})"
-    return Run(message, calls, error, "codex", usage)
+    return Run(message, calls, error, "codex", usage, submission)
 
 
 def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path, provider: str = "claude",
                session_options: tuple = ()) -> Run:
     prompt = (case_dir / "prompt.md").read_text(encoding="utf-8").strip()
+    tools = list(case_tools(case_dir))
+    kind = report_type(case_dir)
+    if kind:
+        prompt += ("\n\nEval mode: submit the final " + kind +
+                   " through submit-review.py --eval using the skill's JSON contract. Correct any errors "
+                   "and retry. Reply with only the accepted review_id. Do not print the report again.")
+        tools.extend(['Bash(python3 "$HOME/.hawk-tools/submit-review.py" --eval*)',
+                      'Bash(python "$HOME/.hawk-tools/submit-review.py" --eval*)'])
     timeout = case_setting(case_dir, "timeout_seconds", 900)
     if provider == "codex":
         writable = {"Edit", "Write"}.intersection(case_tools(case_dir))
         return codex_exec(prompt, repo_dir, "workspace-write" if writable else "read-only", timeout, transcript_path)
     command = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--no-session-persistence",
-               *session_options, "--allowedTools", *case_tools(case_dir)]
+               *session_options, "--allowedTools", *tools]
     try:
         completed = subprocess.run(command, cwd=repo_dir, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                                    encoding="utf-8", timeout=timeout)
@@ -246,6 +366,8 @@ def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path, provider: 
 
 def parse_transcript(stream: str, error: str) -> Run:
     final_result = None
+    submission = None
+    submit_id = None
     turn_milliseconds = []
     tool_calls = []
     usage = Usage(main_input_tokens=0, helper_input_tokens=0)
@@ -259,6 +381,11 @@ def parse_transcript(stream: str, error: str) -> Run:
             final_result = event
             if event.get("duration_ms") is not None:
                 turn_milliseconds.append(event["duration_ms"])
+        if event.get("type") == "user" and submit_id and not event.get("parent_tool_use_id"):
+            for block in event.get("message", {}).get("content", []):
+                if (isinstance(block, dict) and block.get("type") == "tool_result"
+                        and block.get("tool_use_id") == submit_id and not block.get("is_error")):
+                    submission = submission_output(block.get("content"))
         if event.get("type") != "assistant":
             continue
         message = event.get("message", {})
@@ -275,6 +402,11 @@ def parse_transcript(stream: str, error: str) -> Run:
                 usage.main_input_tokens += input_tokens
         for block in message.get("content", []):
             if block.get("type") == "tool_use":
+                command = block.get("input", {}).get("command", "")
+                if not from_helper and block.get("name") == "Bash" and is_submission(command):
+                    submit_id = block.get("id")
+                    submission = None
+                    continue
                 tool_calls.append({"tool": block.get("name"), "input": block.get("input", {}), "subagent": from_helper})
                 if block.get("name") == "Agent":
                     agent = block.get("input", {})
@@ -296,7 +428,7 @@ def parse_transcript(stream: str, error: str) -> Run:
             error = error or f"run ended with {final_result.get('subtype')}: {final_message}"
         elif not final_message.strip():
             error = error or "empty final report"
-    return Run(final_message, tool_calls, error.strip(), usage=usage)
+    return Run(final_message, tool_calls, error.strip(), usage=usage, submission=submission)
 
 
 def match_pattern(grader: Grader, text: str) -> tuple:
@@ -307,6 +439,9 @@ def match_pattern(grader: Grader, text: str) -> tuple:
 
 
 def grade_regex(grader: Grader, run: Run) -> Verdict:
+    check = grader.settings.get("report")
+    if check and run.submission and run.submission["data"]["type"] == "review":
+        return Verdict(grader.name, REPORT_CHECKS[check](run.submission["data"]), check)
     passed, state = match_pattern(grader, run.final_message)
     return Verdict(grader.name, passed, f"pattern {state}")
 
@@ -338,11 +473,9 @@ def grade_reviewer_count(run: Run) -> Verdict:
     if any(not ids for ids in launches):
         return Verdict("reviewer-count", None, "Codex omitted a launched agent ID")
     count = len({agent for ids in launches for agent in ids})
-    words = {"zero": "0", "one": "1", "two": "2", "three": "3", "ноль": "0", "один": "1", "два": "2", "три": "3"}
-    labels = re.findall(r"(?im)^[ \t>*-]*(?:reviewers|ревьюеры)[ \t*—–:-]+(\w+)\b", run.final_message)
-    lines = [words.get(value.lower(), value) for value in labels]
-    reason = f"{len(launches)} spawn events, {count} distinct agents, reported {', '.join(lines) or 'no count'}"
-    return Verdict("reviewer-count", lines == [str(count)], reason)
+    reported_count = len(run.submission["data"]["reviewers"])
+    reason = f"{len(launches)} spawn events, {count} distinct agents, reported {reported_count}"
+    return Verdict("reviewer-count", reported_count == count, reason)
 
 
 def grade_tool_used(grader: Grader, run: Run) -> Verdict:
@@ -433,7 +566,7 @@ def grade(case_dir: Path, run: Run, repo_dir: Path) -> list:
             verdicts.append(GRADE_REPOSITORY_BY_TYPE[grader_type](grader, repo_dir))
         else:
             verdicts.append(GRADE_BY_TYPE[grader_type](grader, run))
-    if run.provider == "codex" and case_dir.name.startswith("quick-review-"):
+    if run.provider == "codex" and run.submission and run.submission["data"]["type"] == "review":
         verdicts.append(grade_reviewer_count(run))
     return verdicts
 
@@ -455,6 +588,13 @@ def run_case(case_dir: Path, results_dir: Path, keep_repository: bool, run_name:
     except (subprocess.SubprocessError, OSError, ValueError) as failure:
         run = Run("", [], f"case could not run: {failure}", provider)
     try:
+        if report_type(case_dir):
+            accept_submission(case_dir, run)
+            if not run.error:
+                record = results_dir / f"{run_name}.report.json"
+                record.write_bytes((json.dumps(run.submission, indent=2) + "\n").encode("utf-8"))
+        else:
+            run.submission = None
         (results_dir / f"{run_name}.md").write_text(run.final_message, encoding="utf-8")
         return CaseResult(grade(case_dir, run, repo_dir), run.usage)
     finally:
@@ -569,11 +709,17 @@ def write_summary(results_dir: Path, summary: dict) -> None:
     (results_dir / "summary.json").write_bytes(text.encode("utf-8"))
 
 
-def regrade(results_dir: Path, provider: str) -> Optional[dict]:
+def regrade(results_dir: Path, provider: str, require_submission=False) -> Optional[dict]:
     summary = json.loads((results_dir / "summary.json").read_text(encoding="utf-8"))
     jobs = []
     for run_name, checks in summary.items():
-        report = (results_dir / f"{run_name}.md").read_text(encoding="utf-8")
+        record = results_dir / f"{run_name}.report.json"
+        if record.is_file():
+            report = submitted_markdown(case_of(run_name), review_report.decode(record.read_text(encoding="utf-8")))
+        else:
+            report = (results_dir / f"{run_name}.md").read_text(encoding="utf-8")
+            if require_submission and report_type(case_of(run_name)) and report.strip():
+                raise ValueError(f"{run_name}: missing accepted submission")
         if not report.strip():
             continue
         jobs += [(run_name, grader, report) for grader in read_graders(case_of(run_name))
@@ -607,7 +753,7 @@ def regrade_saved_results(results_dir: Path, provider: Optional[str], accept: bo
         raise ValueError(f"cannot tell the provider of {results_dir.name}")
     if provider not in (None, folder_provider):
         raise ValueError(f"{results_dir.name} holds {folder_provider} results, not {provider}")
-    summary = regrade(results_dir, folder_provider)
+    summary = regrade(results_dir, folder_provider, bool(info.get("submission_version")))
     if summary is None:
         print("The judge failed on the checks above, so nothing was changed. Run --regrade again.")
         return 1
@@ -740,6 +886,7 @@ def main() -> int:
     session_options = tuple(option for flag, value in (("--model", arguments.model), ("--effort", arguments.effort))
                             if value for option in (flag, value))
     write_run_info(results_dir, {"provider": arguments.provider, "model": arguments.model, "effort": arguments.effort,
+                                 "submission_version": 1,
                                  "commit": current_commit(),
                                  "graders": {case_dir.name: grader_hashes(case_dir) for case_dir in case_dirs}})
     totals = Counter()

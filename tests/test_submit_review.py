@@ -1,0 +1,128 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+TOOL = Path(__file__).resolve().parents[1] / "tools" / "submit-review.py"
+
+
+def review():
+    return dict(version=1, type="review", language="en", scope="all", reviewers=[],
+                single_reason="One local edit", ready=True, compatibility="passed",
+                findings=[], simplifications=[], suggested_tests=[], commit="Add an item.")
+
+
+def finding():
+    return dict(id="F1", priority="P1", file="src/main.py", line=9, title="Wrong total",
+                problem="A discount increases the total.", impact="Overcharge", evidence="confirmed",
+                fix="Subtract the discount.")
+
+
+class SubmitTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.project = self.root / "project"
+        self.project.mkdir()
+        self.env = dict(os.environ, TMPDIR=temp.name, TEMP=temp.name, TMP=temp.name)
+
+    def submit(self, value, *args, ok=True):
+        raw = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        proc = subprocess.run([sys.executable, str(TOOL), *args], cwd=self.project, env=self.env,
+                              input=raw, capture_output=True, encoding="utf-8", timeout=10)
+        self.assertEqual(proc.returncode, 0 if ok else 1, proc.stderr + proc.stdout)
+        result = json.loads(proc.stdout)
+        self.assertIs(result["accepted"], ok)
+        return result
+
+    def test_reject_then_correct_without_partial_writes(self):
+        data = review()
+        data["findings"] = [finding(), finding()]
+        del data["findings"][0]["impact"]
+        data["findings"][1]["priority"] = "P0"
+        data["typo"] = True
+        errors = self.submit(data, ok=False)["errors"]
+        for term in ["findings[0].impact", "findings[1].priority", "duplicates F1", "typo", "ready"]:
+            self.assertIn(term, " ".join(errors))
+        self.assertEqual(list(self.root.glob("hawk-*")), [])
+        data.pop("typo")
+        data.update(findings=[finding()], ready=False)
+        accepted = self.submit(data)
+        self.assertIn("F1 · P1", accepted["report"])
+        self.assertIn("src/main.py:9", accepted["report"])
+        self.assertNotIn("Ready to commit", accepted["report"])
+        self.assertEqual(list(self.project.iterdir()), [])
+
+    def test_invalid_json_and_contract(self):
+        for bad in ['{"type":"review","type":"fix"}', "{", [], dict(review(), version=True),
+                    dict(review(), reviewers="0"), dict(review(), language=""),
+                    dict(review(), compatibility="blocked", compatibility_note="F1"),
+                    dict(review(), limitations=["Required check not run"]),
+                    dict(review(), ready="false"), dict(review(), ready=False, findings=[dict(finding(), line=0)]),
+                    dict(review(), ready=False, findings=[dict(finding(), file="../other")]),
+                    dict(review(), ready=False, findings=[dict(finding(), evidence="maybe")]),
+                    dict(review(), suggested_tests=[dict(id="S1", file="x", line=2, summary="test")])]:
+            with self.subTest(bad=bad):
+                self.assertTrue(self.submit(bad, ok=False)["errors"])
+
+    def test_report_identity_is_explicit_and_project_bound(self):
+        one = self.submit(review())
+        two = self.submit(dict(review(), language="ru", scope="chat"))
+        self.assertNotEqual(one["review_id"], two["review_id"])
+        self.assertIn("Ревьюеры: 0", two["report"])
+        self.assertIn("requested scope", two["report"])
+        self.assertEqual(self.submit("", "--read", one["review_id"])["data"], review())
+        self.submit("", "--read", "../report.json", ok=False)
+        self.project = self.root / "other"
+        self.project.mkdir()
+        self.submit("", "--read", one["review_id"], ok=False)
+
+    def test_fix_must_address_just_findings_and_simplifications(self):
+        data = dict(review(), findings=[finding()], ready=False,
+                    simplifications=[dict(id="S1", file="x", line=1, summary="Simplify")],
+                    suggested_tests=[dict(id="T1", file="x", line=2, summary="Test")])
+        source = self.submit(data)["review_id"]
+        fixed = dict(id="F1", file="src/main.py", line=9, status="fixed", summary="Subtracted discount")
+        skipped = dict(id="S1", file="x", line=1, status="skipped", summary="Already removed")
+        fix = dict(version=1, language="en", type="fix", source=source, items=[fixed, skipped],
+                   verification=["Passed"], docs=["No update needed"])
+        for items in [[fixed], [fixed, fixed], [fixed, skipped, dict(fixed, id="T1")],
+                      [fixed, dict(skipped, id="S2")], [fixed, dict(skipped, status="unknown")],
+                      [fixed, dict(skipped, status="blocked")]]:
+            with self.subTest(items=items):
+                self.submit(dict(fix, items=items), ok=False)
+        receipt = self.submit(fix)
+        self.assertIn("Fixed F1", receipt["report"])
+        self.assertIn("Skipped S1", receipt["report"])
+        self.assertIn("F1", self.submit("", "--read", source)["data"]["findings"][0]["id"])
+        self.submit(dict(fix, source=receipt["review_id"]), ok=False)
+        self.submit(dict(fix, source="legacy"), ok=False)
+        legacy = dict(fix, source="legacy", source_ids=["F1", "S1"])
+        self.submit(legacy)
+        self.submit(dict(legacy, items=[fixed, dict(skipped, status="blocked", options=["Decide"])]))
+
+    def test_reviewer_fields_and_empty_scope(self):
+        person = dict(id="one", role="expert", assignment="Migration", model="unknown", reasoning="High")
+        data = dict(review(), reviewers=[person])
+        del data["single_reason"]
+        self.submit(data, ok=False)
+        person["reason"] = "Data loss"
+        self.assertIn("Reviewers: 1", self.submit(data)["report"])
+        self.submit(dict(data, reviewers=[person, person]), ok=False)
+        empty = dict(review(), empty="Nothing to review.", ready=False)
+        del empty["commit"]
+        report = self.submit(empty)["report"]
+        self.assertIn("Nothing to review.", report)
+        self.assertNotIn("Suggested commit message", report)
+        self.assertNotIn("Ready to commit", report)
+
+    def test_eval_mode_never_writes(self):
+        result = self.submit(review(), "--eval")
+        self.assertEqual(result["data"], review())
+        self.assertEqual(list(self.root.glob("hawk-*")), [])
+        self.assertEqual(list(self.project.iterdir()), [])

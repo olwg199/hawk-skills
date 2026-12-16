@@ -25,6 +25,13 @@ If the invocation text is empty or a literal placeholder, use the entire user re
 Strip the skill name only when it starts the request as a command.
 The input may include a review report, finding IDs to prioritize or skip, or instructions for the steps below.
 
+Before editing, read the [submission contract](references/submit-review.md). If the supplied review or the
+one selected from this chat includes a review ID, use `submit-review.py --read` with that exact ID to load
+the validated JSON. Use its findings and simplifications, subject to the user's instructions and the checks
+below. Accept older text without an ID as legacy input. If the temporary record has expired, follow
+the [recovery procedure](references/submit-review.md#fix) for the complete report resupplied by the user,
+even when it contains the expired ID. Submission remains mandatory. Never infer a source from disk.
+
 1. Before editing, read applicable root and directory-local `AGENTS.md`,
    `AGENTS.override.md`, `CLAUDE.md`, and referenced docs instructions. Read
    `CODEX.md` and `GEMINI.md` only if present; their absence is not a valid repair item. Use the review
@@ -114,29 +121,14 @@ the fixes made wrong. Delegated agents never edit docs.
 
 ## Output
 
-Return short sections, bullets, and no code snippets unless needed to explain a blocker. Write the report as [report and question format](references/report-format.md)
-describes; a fixed item adds the real cause in a few words only when it differed from the finding, and remaining
-options appear as statements under the blocked item:
+The coordinator must follow [submit-review.py](references/submit-review.md) with type `fix` for every final
+report. Preserve the source IDs and give each item's outcome or reason. For a fixed item include the actual
+cause when it differed from the finding. For a blocked item state the decision and the available options.
+List same-cause issues outside the permitted paths as suggestions. Include verification and documentation
+closure as described above. Follow [report and question format](references/report-format.md).
 
-### Fix review findings
-
-- **Fixed `F1` `path/to/file:42`** — unknown status saved as `draft` → mapped to the fallback.
-- **Fixed `S1` `path/to/helper:14`** — duplicate rules → the shared validator.
-- **Skipped `F2` `path/to/file:87`** — name the accepted limit, missing proof or other reason in one line.
-- **Blocked `F3` `path/to/file:19` — short title**
-  - **Decision needed:** what must be decided, one line.
-  - **Options:** one line each, what it gives and what it costs.
-
-Suggestions:  *(only when present)*
-
-- **`path/to/other:30`** — same cause outside the files this run may edit; what repairing it gives.
-
-Verification:
-
-- `command` — passed / failed / unavailable, one line each by the check rule in [report and question format](references/report-format.md). For an updated test, note `test updated for F#`/`S#` (or `test updated with user approval`); for a remaining failing test the user chose not to change, name the test, the failure in one line, and `test unchanged`.
-
-Docs: <line per [after work](references/doc-writing.md#after-work)>
-
-Generated with hawk-fix-review-findings
+Correct rejected fields and resubmit without repeating edits or verification. Publish the accepted Markdown
+with its ID, or only the accepted ID in eval mode. If the tool cannot run, report the blocker without a
+substitute report.
 
 Do not commit, push, post remote comments, or rerun the review automatically. Human review remains required before integration.

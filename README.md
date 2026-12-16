@@ -61,6 +61,7 @@ Scripts agents run instead of writing one-off code for the same job, at `~/.hawk
 |---|---|
 | `text-edit.py replace` | Puts given text in place of text that appears exactly once in a UTF-8 file, keeping its byte-order mark and line endings. |
 | `diff-size.py` | Counts the files and changed lines of uncommitted changes, untracked files included, against given limits. |
+| [`submit-review.py`](docs/submit-review.md) | Validates Quick Review and Fix reports and returns a report ID and formatted Markdown. |
 
 ## More
 
