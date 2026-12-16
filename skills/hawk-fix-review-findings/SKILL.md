@@ -119,8 +119,11 @@ the fixes made wrong. Delegated agents never edit docs.
 
 ## Output
 
-The coordinator must submit every final report through the tool above. Send UTF-8 JSON on stdin,
-single-line text in the user's language, no secrets, raw logs or project drafts. Keep JSON separate from shell code.
+The coordinator must submit every final report through the tool above, as a command of its own, never
+joined to `cd` or another command. In Claude Code write the UTF-8 JSON with the file-writing tool to a file
+in the session's temporary directory outside the project and pass `--file "<path>"`; on other hosts send it
+on stdin. Use single-line text in the user's language, no secrets, raw logs or project drafts. Keep JSON
+separate from shell code.
 
 - `version: 1`, `type: fix`, `language: en|ru`, `source` (exact review ID or `legacy`), `items`,
   nonempty line arrays `verification` and `docs`, optional `suggestions`. Only for legacy input

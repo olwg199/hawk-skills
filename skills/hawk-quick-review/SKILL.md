@@ -17,6 +17,9 @@ This is a strictly read-only pre-commit review. The main agent reviews its own a
 candidate against the relevant evidence and makes every final decision (filtering, severity, compatibility
 status, readiness). Apply the same gate to defects noticed during verification. Never edit files, write tests,
 post GitHub comments, or run builds/typechecks/tests unless the user explicitly asks for verification.
+In Claude Code read files with the file-reading tool, never with `cat` or a shell loop, and run `git` and
+the tools named here one command at a time, never joined with `cd`, `;`, `&&` or a loop: its command check
+refuses those.
 
 Read [shared review core](references/review-core.md) for lenses, defect criteria, priority (`P1`–`P3`), and inline
 comments; read [phases and routing](references/workflow.md) for Phase 1–3 details and
@@ -109,17 +112,26 @@ open question; never list inspected paths). `blocked` and `not verified` prevent
 ## Output
 
 From the project root the coordinator must run `python3 "$HOME/.hawk-tools/submit-review.py"`
-(`python` on Windows) for every final review. Send UTF-8 JSON on stdin, one line per text field in the
-user's language. Where the host refuses JSON in a command, write it to a file in the session's temporary
-directory outside the project and pass `--file "<path>"`. Keep JSON separate from shell code. Never include
-secrets or raw logs. This private submission and that file are the only report writes. Keep reports concise and use the project's commit language (default English).
-Use this contract directly. Only for missing details use `--guide review` or the [reference](references/submit-review.md).
+(`python` on Windows) for every final review, as a command of its own, never joined to `cd` or another
+command. In Claude Code write the UTF-8 JSON with the file-writing tool to a file in the session's
+temporary directory outside the project and pass `--file "<path>"` through the Bash tool; on other hosts
+send it on stdin.
+Write one line per text field in the user's language. Keep JSON separate from shell code. Never include
+secrets or raw logs. This private submission and that file are the only report writes. Keep reports
+concise and use the project's commit language (default English). Use this contract directly. Only for
+missing details use `--guide review` or the [reference](references/submit-review.md).
+
+```json
+{"version":1,"type":"review","language":"en","scope":"this chat's uncommitted changes","reviewers":[],"single_reason":"One small local change","findings":[{"id":"F1","priority":"P1","file":"shop/cart.py","line":8,"title":"Discount is added","problem":"A 10% discount raises the total by 10%.","impact":"Customers are overcharged.","evidence":"confirmed","fix":"Subtract the discount in shop/cart.py:8; one line."}],"simplifications":[],"suggested_tests":[],"compatibility":"passed","ready":false,"commit":"Apply cart discounts as a reduction."}
+```
 
 - Required: `version: 1`, `type: review`, `language: en|ru`, `scope`, arrays `reviewers`, `findings`,
   `simplifications`, `suggested_tests` (empty if none), `compatibility`, boolean `ready` and `commit`.
   Use `all` or `full` only for unrestricted scope. For zero reviewers add `single_reason`.
-- F entries: `id, priority, file, line, title, problem, impact, evidence, fix`. Give trigger and outcome,
-  harm, `confirmed` or `inferred`, repair location and cost. S/T entries: `id, file, line, summary`.
+  `commit` is one sentence that starts with an uppercase letter and ends with a period.
+- F entries: `id, priority, file, line, title, problem, impact, evidence, fix`. `problem` gives the trigger
+  and outcome, `impact` the harm, `fix` the repair location and cost. `evidence` is exactly `confirmed`
+  or `inferred`, with nothing added. S/T entries: `id, file, line, summary`.
   Use project-relative paths and positive lines. Include `compatibility_note` with IDs or the question
   unless passed. Optional line arrays: `not_reviewed, not_re_reviewed, untracked, device, checks, limitations`.
   Put blocking gaps, skipped important files and required unrun checks in `limitations`.

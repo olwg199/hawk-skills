@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-from review_report import decode, render, validate
+from review_report import decode, read_input, render, validate
 
 
 def storage(review_id):
@@ -36,16 +36,6 @@ def read_review(review_id):
     return data
 
 
-def submitted_text(file):
-    if file is None:
-        return sys.stdin.buffer.read().decode("utf-8-sig")
-    path = Path(file).resolve()
-    project = Path.cwd().resolve()
-    if path == project or project in path.parents:
-        raise ValueError("Write the report file outside the project")
-    return path.read_bytes().decode("utf-8-sig")
-
-
 def guide(kind):
     source = Path(__file__).resolve().parents[1] / "docs" / "submit-review.md"
     common, formats = source.read_text(encoding="utf-8").split("\n### Review\n", 1)
@@ -57,7 +47,7 @@ def guide(kind):
 def submit(args):
     if args.read:
         return {"accepted": True, "review_id": args.read, "data": read_review(args.read)}
-    data = decode(submitted_text(args.file))
+    data = decode(read_input(args.file))
     source_ids = None
     if isinstance(data, dict) and data.get("type") == "fix" and data.get("source") not in (None, "legacy"):
         source = read_review(data["source"])

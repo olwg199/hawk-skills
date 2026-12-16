@@ -74,7 +74,9 @@ For choices, run `python3 "$HOME/.hawk-tools/format-question.py"` (`python` on W
 on stdin. Keep values single-line and separate from shell code. Supply `language` (`ru` or `en`),
 `question` (decision and why now), `options` (2–4, preferred first), and `recommendation` (why the first).
 Each option needs a unique `label`, `description` (explain unfamiliar terms), `good` (benefit),
-`bad` (risk) and `cost` (time, size or behavior changed). Correct rejected fields and retry.
+`bad` (risk) and `cost` (time, size or behavior changed). In Claude Code write it with the file-writing
+tool to a file in the session's temporary directory outside the project and pass `--file "<path>"`.
+Correct rejected fields and retry.
 Show the accepted `report` and use the returned `options` as labels. For an unavailable tool or other
 language, write equivalent localized blocks directly. Formatting never asks, approves or executes.
 Keep every independently selectable item available in the per-item round.

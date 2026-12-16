@@ -8,4 +8,10 @@
   and a compressed rule can drop a behavior (decided 2026-12-16, after a shortened finding gate lost bug findings in
   the evals). Remove real duplicates only. Add a rule for an eval failure only when it repeats in at least 2 of 3
   runs.
+- A tool in `tools/` that takes JSON or other structured text must also read it from a file (`--file`,
+  through `read_input` in `tools/review_report.py`), and the skill text must name that way: Claude Code refuses
+  a command that contains JSON, so stdin alone works in Codex and fails there. In a skill's `allowed-tools`
+  write the rule as `Bash(python *<tool>.py*)` and `Bash(python3 *<tool>.py*)`; a rule with a quoted `"$HOME"`
+  path does not match. Before a commit that adds or changes a tool call in a skill, ask the owner to run one
+  eval case that uses it with `--provider claude`.
 - [Live evals](evals.md) cover review and fix behavior. They use the selected provider’s plan limits and require the owner’s explicit request.

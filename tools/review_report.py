@@ -1,6 +1,17 @@
 import json
 import re
-from pathlib import PurePosixPath, PureWindowsPath
+import sys
+from pathlib import Path, PurePosixPath, PureWindowsPath
+
+
+def read_input(file):
+    if file is None:
+        return sys.stdin.buffer.read().decode("utf-8-sig")
+    path = Path(file).resolve()
+    project = Path.cwd().resolve()
+    if path == project or project in path.parents:
+        raise ValueError("Write the JSON file outside the project")
+    return path.read_bytes().decode("utf-8-sig")
 
 
 def decode(text):

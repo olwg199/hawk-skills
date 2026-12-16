@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -29,6 +30,17 @@ class FormatQuestionTests(unittest.TestCase):
             self.assertIn(f"**{heading}** — First. It helps", result["report"])
             for field in ("Description", "Good", "Bad", "Cost"):
                 self.assertEqual(result["report"].count("— " + field), 2)
+
+    def test_file_input_is_read_only_from_outside_the_project(self):
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp) / "project"
+            project.mkdir()
+            for folder, accepted in ((Path(temp), True), (project, False)):
+                file = folder / "question.json"
+                file.write_bytes(json.dumps(self.example()).encode())
+                result = subprocess.run([sys.executable, str(SCRIPT), "--file", str(file)], cwd=project,
+                                        stdin=subprocess.DEVNULL, capture_output=True)
+                self.assertIs(json.loads(result.stdout)["accepted"], accepted)
 
     def test_option_limits_and_actionable_errors(self):
         for count in (1, 4, 5):
