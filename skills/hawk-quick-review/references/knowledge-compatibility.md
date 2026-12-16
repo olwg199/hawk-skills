@@ -60,9 +60,9 @@ secrets, and caches. Generated knowledge does not override project instructions.
   documented missing update; routine edits need not change every knowledge file.
 - Cosmetic duplication alone is not a finding. Show which instruction, command or decision would mislead
   a reader or break a required contract. Follow [Replace, never append](doc-writing.md#core-rules) for repairs.
-- Run `doc-tool.py open` and `touched` as [after work](doc-writing.md#after-work)
-  says, on the docs that describe the work; they list places to read, not
-  findings. A work item the change finished that is not `done`, an open
+- Run both [after work](doc-writing.md#after-work) checks in one call on the docs that describe the work.
+  Use `python3 <hawk-docs>/scripts/doc-tool.py touched --include-open [--name ID] <docs>`
+  (`python` on Windows). The results identify places to read. A work item the change finished that is not `done`, an open
   question it answered that is still open, or a fact it made wrong is a
   documented missing update; review reports it and never closes docs itself.
 - Discover affected legacy `.codex/hawk-build.md`, its design notes,

@@ -18,7 +18,7 @@ Reviews uncommitted changes made in the current chat, including earlier turns an
   work in parallel while the main agent covers the remaining areas.
 - A repeat review in the same chat reruns each earlier researcher's assignment whole when any of its files
   changed, skips one that two reviews in a row found clean and that has not changed since, and names the skipped
-  ones in the report.
+  ones in the report. Reviewers open skipped code only to check a specific suspected defect or compatibility claim.
 - The owner's [Codex](../../environment/codex/rules.md), [Claude Code](../../environment/claude/rules.md) and
   [Antigravity](../../environment/antigravity/rules.md) settings select models, roles and reasoning.
   Every reviewer checks for simplifications. Follow-ups focus on the unresolved question.
@@ -26,8 +26,8 @@ Reviews uncommitted changes made in the current chat, including earlier turns an
   session metadata when available and labels unconfirmed values as requested or unknown.
 - The main agent checks what users rely on in each area and groups failures by cause. Accepted limits of a
   best-effort tool stay out of the findings. A broken guarantee or regression still blocks the commit.
-- Every run checks knowledge and agent compatibility once, including documentation closure. The main agent
-  verifies findings as they arrive and follows up on gaps.
+- Every run checks knowledge and agent compatibility once across the whole change, including documentation
+  closure in skipped areas. The main agent verifies findings as they arrive and follows up on gaps.
 - The project stays read-only. [Report submission](../submit-review.md) validates the result and stores it
   outside the project. Pass its ID to [hawk-fix-review-findings](hawk-fix-review-findings.md) in the same project.
 

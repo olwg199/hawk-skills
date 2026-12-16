@@ -8,7 +8,7 @@ description: >-
   explicitly asks to review local code, changes, or the worktree before commit,
   or invokes `$hawk-quick-review` or `/hawk-quick-review`. Do not auto-use for
   general questions about review practices or review skills.
-allowed-tools: Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(python *diff-size.py*), Bash(python *submit-review.py*), Bash(python3 *submit-review.py*), Bash(python *format-question.py*), Bash(python3 *format-question.py*)
+allowed-tools: Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(python *diff-size.py*), Bash(python3 *diff-size.py*), Bash(python *submit-review.py*), Bash(python3 *submit-review.py*), Bash(python *format-question.py*), Bash(python3 *format-question.py*)
 ---
 
 # Hawk Quick Review
@@ -20,6 +20,9 @@ post GitHub comments, or run builds/typechecks/tests unless the user explicitly 
 In Claude Code read files with the file-reading tool, never with `cat` or a shell loop, and run `git` and
 the tools named here one command at a time, never joined with `cd`, `;`, `&&` or a loop: its command check
 refuses those.
+
+Where the host permits, group independent reads and checks in one step once their scope is known.
+Keep standalone commands separate and check each result. Never preload files for a later decision.
 
 Read [shared review core](references/review-core.md) for lenses, defect criteria, priority (`P1`–`P3`), and inline
 comments; read [phases and routing](references/workflow.md) for Phase 1–3 details and
@@ -55,8 +58,10 @@ identify edits. Compare prior findings only during adjudication. Keep researcher
 ## Host behavior and researcher models
 
 **Coverage:** measure the eligible diff with
-`python "$HOME/.hawk-tools/diff-size.py" --max-files 10 --max-lines 300 [--staged] -- <eligible paths>`, which counts
-untracked files and their lines too; name the paths unless the scope is `all` or `full`. Run it as a command of its
+`python3 "$HOME/.hawk-tools/diff-size.py" --max-files 10 --max-lines 300 [--staged] -- <eligible paths>`
+(`python` on Windows), which counts
+untracked files and their lines too. Name the paths even for `all` or `full` when skipping assignments. Omit
+paths only for an unrestricted whole-worktree review. Run it as a command of its
 own from the repository folder, never joined to `cd` or another command. If the script cannot run, count with
 `git diff --shortstat` plus the eligible untracked files and their lines.
 
@@ -74,13 +79,15 @@ paths, secrets, payments, schema and data changes. Size and domain alone never t
   Group related risks in one assignment. For other changes and follow-ups, require an expert only when
   potential harm is serious and verification is genuinely difficult. Inspect the code and contract first,
   then name both the harm and the complexity. Use fresh context for expert reviews too.
-- **Repeat reviews:** in a later review in the same chat, reuse the earlier reviews' assignments. Skip an assignment
-  only when its last two reviews in this chat found nothing in it and none of its files changed since, and list it on
-  the report's Not re-reviewed line; one empty review is not enough. Otherwise run the whole assignment again, not
-  only the changed files, and decide who reviews them by Who reviews, measuring only the files of the assignments to
-  run again. A review the main agent did alone counts as one assignment. Earlier reviews the user describes or
-  quotes in the request count as visible; only when no account of them is in the chat, review everything. The
-  knowledge and agent compatibility pass always covers the whole change, even when the docs assignment is skipped.
+- **Repeat reviews:** before loading diffs or file contents, identify earlier assignments from this chat,
+  including reviews the user describes or quotes. A solo review counts as one assignment. Without that history,
+  review the entire selected scope.
+  - Skip an assignment only if its last two reviews found nothing and none of its files changed since.
+    List it under Not re-reviewed. If uncertain, rerun the whole assignment. Rerun every other assignment
+    in full, measuring and routing only those being reviewed. If none remain, go straight to compatibility.
+  - Exclude skipped areas from code diffs, searches, bulk reads and researcher context. To check a suspected
+    defect in an active assignment, first identify the claim and the evidence needed, then read only the
+    relevant part of skipped code. This does not reopen the assignment.
 - A user's single-agent or sub-agent request overrides this. If delegation is unavailable, review alone and explain
   the fallback once.
 
@@ -88,7 +95,9 @@ Keep the main agent’s settings. Only when delegating, read [model selection an
 
 ## Knowledge and agent compatibility pass
 
-Choose the compatibility path from the eligible diff and applicable project instructions **before**
+Always check the whole eligible change, including skipped assignments. Read affected docs and instructions
+even when skipped. Consult only the sections of skipped code needed to verify a specific compatibility claim.
+Choose the compatibility path from the whole eligible change and applicable project instructions **before**
 opening either compatibility reference. This choice affects only documentation and setup checks.
 Always review the code, tests and affected callers with the same finding criteria.
 

@@ -17,6 +17,8 @@ Reconcile coverage before deciding readiness. Never repeat discovery just to sta
      about authorship. Use no transcript scanner, tracking files or temporary index.
    - Start with `git status --short --untracked-files=all -- <paths>`. Keep explicit path limits in every
      scope. Never run a path-limited command with an empty path list.
+   - Apply [Repeat reviews](../SKILL.md#host-behavior-and-researcher-models) before inspecting patches.
+     Keep the full eligible inventory for compatibility and mark skipped paths for each researcher.
    - For `staged`, inspect only `git diff --cached -- <paths>` plus explicitly included untracked files.
      In other scopes, for tracked paths with changes in both status columns or without a `HEAD`, inspect
      `git diff --cached -- <paths>` and `git diff -- <paths>` separately, even if the combined diff is empty.
@@ -31,7 +33,8 @@ Reconcile coverage before deciding readiness. Never repeat discovery just to sta
      Markdown and untracked files within the resolved scope. Skip
      scratch, binary, cache, log, vendored, and secret-looking files and list skipped/excluded paths in the output.
    - Give each researcher the selected paths and any hunk or line limits, including the compatibility researcher.
-     Read surrounding code only for context. Findings must concern the selected changes or governing contracts.
+     Read surrounding code only for context within those limits. Findings must concern the selected changes
+     or governing contracts.
 2. **Intent snapshot:** for each area, state what users rely on, what is best-effort, and which limits the user
    accepted. Include the cost of failure and the scale of the project. Separate stated requirements from inference.
    If a missing decision changes what counts as a defect, ask as the report format directs. Keep earlier reports

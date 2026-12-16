@@ -16,7 +16,10 @@ below are relative to this file's folder.
 
 ## What to read
 
-Your assigned diff, the project's own files it directly touches or depends on (definitions, callers, nearby tests),
+Exclude paths marked as skipped even when they are direct dependencies. To check a suspected defect in your
+assignment, name the claim first and read only the part of skipped code that can settle it.
+
+Read your assigned diff, the project's own files it directly touches or depends on (definitions, callers, nearby tests),
 and the files the assignment names. Read beyond that only to settle a specific claim about the diff, naming the claim
 first. Read dependency sources (node_modules, vendored code, framework internals) only when a candidate depends on how
 the library itself behaves, and then only the function that settles it. Read docs only to confirm a specific guess, and

@@ -149,6 +149,16 @@ class TouchedTests(DocToolCase):
         self.git("add", ".")
         self.git("commit", "-q", "-m", "Start")
 
+    def test_include_open_matches_both_standalone_checks(self):
+        self.write("src/parser.py", "VALUE = 2\n")
+        self.write("docs/other.md", "# Other\n\n## Open questions\n\n- Which parser wins?\n")
+        opened = self.run_tool("open", "docs")
+        touched = self.run_tool("touched", "--name", "REVIEW-3", "docs")
+        self.assertIn("Which parser wins?", opened)
+        self.assertNotIn("Which parser wins?", touched)
+        self.assertEqual(self.run_tool("touched", "--include-open", "--name", "REVIEW-3", "docs"),
+                         opened + touched)
+
     def test_lists_lines_that_mention_changed_files(self):
         self.write("src/parser.py", "VALUE = 2\n")
         output = self.run_tool("touched", "docs")

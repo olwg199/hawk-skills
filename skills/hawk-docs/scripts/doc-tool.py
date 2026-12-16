@@ -567,13 +567,17 @@ def open_places(doc):
     return sorted((number, kind, text) for number, (kind, text) in places.items())
 
 
-def cmd_open(args):
+def print_open(docs):
     total = 0
-    for doc in load_all(args.docs).values():
+    for doc in docs:
         for number, kind, text in open_places(doc):
             total += 1
             print(f"{show(doc.path)}:{number}: {kind}: {text[:160]}")
     print(f"{total} open questions or unfinished work items." if total else "Nothing open.")
+
+
+def cmd_open(args):
+    print_open(load_all(args.docs).values())
     return 0
 
 
@@ -622,8 +626,11 @@ def touch_terms(root, files, names):
 
 def cmd_touched(args):
     terms = touch_terms(*changed_files(args.base), args.name)
+    docs = load_all(args.docs).values()
+    if args.include_open:
+        print_open(docs)
     total = 0
-    for doc in load_all(args.docs).values():
+    for doc in docs:
         own = doc.path.resolve()
         for index, line in outside_fences(doc.lines):
             hits, found = [], set()
@@ -713,6 +720,7 @@ def main():
     open_command.add_argument("docs", nargs="+")
 
     touched = commands.add_parser("touched", help="list doc lines that mention changed files or given names")
+    touched.add_argument("--include-open", action="store_true", help="also list open questions and unfinished work first")
     touched.add_argument("--base", default="HEAD", help="compare the working tree with this revision (default HEAD)")
     touched.add_argument("--name", action="append", default=[], help="also look for this ID or name (repeatable)")
     touched.add_argument("docs", nargs="+")

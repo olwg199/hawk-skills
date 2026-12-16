@@ -106,7 +106,7 @@ endings.
 | `extract SRC ANCHOR DST DOCS` | Moves the section under a heading into DST and repoints links to its anchors |
 | `drop ID --register LOGS --pattern ID DOCS` | Deletes the decision row, removes plain `(ID)` citations, lists the rest to rewrite |
 | `open DOCS` | Lists items under Open, Open questions, Open decisions or Open work headings, and work items or Status cells not `done` or `excluded` |
-| `touched [--base REV] [--name ID] DOCS` | Lists doc lines that mention files changed since REV (default `HEAD`, untracked included) or the given IDs and names |
+| `touched [--include-open] [--base REV] [--name ID] DOCS` | Lists doc lines that mention files changed since REV (default `HEAD`, untracked included) or the given IDs and names. `--include-open` prints the full `open` results first. |
 
 `--pattern` lists the project's own prefixes, for example `"(?:REVIEW|BILLING)-\d+"`; a generic pattern such as
 `[A-Z]+-\d+` also catches words like UTF-8. Exit code 0 means done or nothing found, 1 problems or repeats found, 2 a
