@@ -438,7 +438,7 @@ def remove_read_only_path(remove, path: str, _error) -> None:
 
 
 def run_case(case_dir: Path, results_dir: Path, keep_repository: bool, run_name: str, provider: str) -> CaseResult:
-    repo_dir = Path(tempfile.mkdtemp(prefix=f"{run_name}-"))
+    repo_dir = Path(tempfile.mkdtemp(prefix=f"{run_name}-")).resolve()
     try:
         build_case(case_dir, repo_dir)
         run = run_review(case_dir, repo_dir, results_dir / f"{run_name}.jsonl", provider)

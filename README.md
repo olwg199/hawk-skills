@@ -60,6 +60,7 @@ Scripts agents run instead of writing one-off code for the same job, at `~/.hawk
 | Tool | What it does |
 |---|---|
 | `text-edit.py replace` | Puts given text in place of text that appears exactly once in a UTF-8 file, keeping its byte-order mark and line endings. |
+| `diff-size.py` | Counts the files and changed lines of uncommitted changes, untracked files included, against given limits. |
 
 ## More
 

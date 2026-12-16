@@ -7,6 +7,6 @@ plugins: ["../.."]
 execution:
   max_turns: 60
   timeout_seconds: 1200
-  allowed_tools: [Read, Glob, Grep, Skill, Agent, "Bash(git *)"]
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, "Bash(git *)", "Bash(python *diff-size.py*)"]
 context:
   scaffold_script: scaffold.sh

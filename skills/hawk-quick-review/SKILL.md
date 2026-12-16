@@ -8,7 +8,7 @@ description: >-
   explicitly asks to review local code, changes, or the worktree before commit,
   or invokes `$hawk-quick-review` or `/hawk-quick-review`. Do not auto-use for
   general questions about review practices or review skills.
-allowed-tools: Bash(git diff:*), Bash(git status:*), Bash(git log:*)
+allowed-tools: Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(python *diff-size.py*)
 ---
 
 # Hawk Quick Review
@@ -50,9 +50,13 @@ identify edits. Compare prior findings only during adjudication. Keep researcher
 
 ## Host behavior and researcher models
 
-**Who reviews:** measure the eligible diff with `git diff --shortstat` counting eligible untracked files and their lines too.
+**Who reviews:** measure the eligible diff with
+`python "$HOME/.hawk-tools/diff-size.py" --max-files 10 --max-lines 300 [--staged] -- <eligible paths>`, which counts
+untracked files and their lines too; name the paths unless the scope is `all` or `full`. If the script cannot run,
+count with `git diff --shortstat` plus the eligible untracked files and their lines.
 
-- **Main agent alone:** at most 10 files and 300 changed lines, touching none of the risky areas below.
+- **Main agent alone:** only when the measure is within the size limit and the change touches none of the risky
+  areas below.
 - **Risky areas:** access or permission checks; input that reaches queries, commands or file paths; secrets;
   code that reads, computes or stores payments or money amounts; database schema, migrations or data changes. A
   change here always gets a dedicated researcher for that area at High reasoning, even when it is one line, only
@@ -119,7 +123,7 @@ per [shared review core](references/review-core.md).
 
 ### Code review
 
-Review mode: single agent — 4 files, 120 lines, no risky area.  *(only when no researcher ran; say why)*
+Review mode: single agent — 4 of 10 files, 120 of 300 lines, no risky area.  *(only when no researcher ran; say why)*
 Scope: this chat's uncommitted changes.  *(state the actual scope, including any limits)*
 
 Reviewers: <count in digits> · <assignment, model, reasoning and reason for each High>.  *(Always include this
