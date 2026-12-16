@@ -38,8 +38,9 @@ Reconcile coverage before deciding readiness. Never repeat discovery just to sta
    out of the assignments.
 3. **Repo instructions:** list for the assignments the paths of applicable root and directory-local `AGENTS.md`,
    `AGENTS.override.md`, `CLAUDE.md`, optional `CODEX.md` / `GEMINI.md` if present, directly applicable `.codex/*.md` /
-   `.agents/*.md` / `.agents/rules/*.md`. Each owner reads applicable instructions and finds the affected
-   docs/knowledge (excluding [build history](agent-instruction-layout.md#build-history)).
+   `.agents/*.md` / `.agents/rules/*.md`. Each owner reads applicable instructions and identifies affected
+   docs/knowledge (excluding build history). Follow the [compatibility path](../SKILL.md#knowledge-and-agent-compatibility-pass)
+   before loading further setup guidance.
 4. **Group & route:** group changes by affected behavior and contracts. Apply
    [who reviews](../SKILL.md#host-behavior-and-researcher-models) to each group. Use up to three independent
    reviewers, including experts. Keep related changes together. One owner can cover several lenses. Cover
@@ -49,36 +50,11 @@ Reconcile coverage before deciding readiness. Never repeat discovery just to sta
 ## Phase 2 — Research assignment
 
 Review your own areas with the selected lenses plus simplification. When working alone, proceed to Phase 3.
-For delegated work, tell the researcher to read the [researcher brief](researcher-brief.md) by its
-absolute path; the brief holds the fixed rules, so never copy them into the assignment. Then give only the variable
-part, without copying the full chat or diff:
-
-```text
-Read <absolute path of references/researcher-brief.md> first.
-Area: <bounded area>. Lenses: <lenses>.
-Question: <which intended outcome fails, for whom, and under what supported conditions?>
-Intent and focus notes: <what users rely on, what is best-effort, accepted limits>.
-Scope and diff command: <command>. Assigned paths: <paths and untracked files>.
-Instructions: <applicable instruction paths>. Contracts: <connecting contracts>.
-Verification: <commands the user asked to run, or "none">.
-Compatibility: <only if assigned: "run the pass" with the whole eligible file list and the absolute path of SKILL.md>.
-```
-
-Name a file for the researcher to read when the user asked for it or a specific claim needs it, and say which claim.
-A question that only a run on a device or simulator can settle is not assigned for code reading.
+Before delegating, follow the [assignment instructions](delegation.md#assignment).
 
 ## Phase 3 — Main-agent adjudication
 
-- Before reporting, reconcile the reviewer count with successful launches by agent ID. Count each new
-  agent once, even if it did not finish. Exclude failed launches and follow-ups with the same agent.
-  If IDs are unavailable, use the host's confirmed launches.
-- When supported, check each reviewer's child session metadata before reporting, even if the launch
-  response omitted the settings. Match only this review's launches by ID. In Codex App, if needed, use
-  the current review's parent turn (`read_thread`, `includeOutputs: false`) to map `subAgentActivity.agentPath`
-  to `agentThreadId`. Call `read_thread` with that child ID and `includeTurns: false` for metadata only.
-  Use `thread.model` and `thread.reasoningEffort` independently, or the host's equivalents.
-  Prefer confirmed child settings over requested settings and note any mismatch. Never infer actual
-  values from a role or parent default. Missing metadata does not change the count or trigger a rerun.
+- If reviewers ran, reconcile launches and check [child session metadata](delegation.md#reviewer-accounting).
 - Verify coverage against the inventory. Resolve gaps using the same [delegation policy](../SKILL.md#host-behavior-and-researcher-models).
   For follow-ups pass only the unresolved question, relevant evidence and necessary context. Do not repeat
   the area's review. Coverage summaries never appear in the final review.

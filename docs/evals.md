@@ -49,8 +49,11 @@ Every run spends the provider's plan limit, so run the smallest level that answe
 
 Open the printed directory under `evals/results/` for final reports, Claude transcripts or Codex tool summaries,
 and `summary.json` with a reason for each result. Git ignores this directory. Each run in `summary.json` also has a
-`usage` block: cost, time, requests, input tokens for the main agent and its helpers, and the helpers launched.
-Codex reports tokens but no cost or time.
+`usage` block for the skill run, excluding separate judge calls. It records requests, helpers, token
+counts, time and cost where available. For Codex, the runner times the CLI
+and totals the tokens reported by completed turns. The table shows median input, cached input,
+uncached input (total minus cached per run) and output. A dash means unavailable. Older runs have
+no cache breakdown. Codex provides no dollar cost or split by file, tool or instruction.
 
 New Quick Review and Fix cases require [submission](submit-review.md) through the installed tool.
 The runner identifies submissions by the installed tool path in its JSON output. It excludes both
@@ -83,7 +86,7 @@ makes this check unsupported. The count does not verify model or effort.
 
 [`evals/best/`](../evals/best/) keeps the best result of each case, one file per provider, model and effort
 (`claude.json` for runs without `--model` and `--effort`, `claude-opus-medium.json` with them): checks passed per
-grader, median cost, time and input tokens, the run count, date, commit and a fingerprint of its grader files.
+grader, median cost, time and token counts, the run count, date, commit and a fingerprint of its grader files.
 After every run the runner prints each case as `better`, `same`, `worse`, `new` or `changed` (its graders differ
 from the best result's, so the two are not compared) against it:
 

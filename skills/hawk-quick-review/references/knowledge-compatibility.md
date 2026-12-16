@@ -1,14 +1,12 @@
-# Mandatory knowledge and agent compatibility review
+# Full knowledge and agent compatibility review
 
-Run this bounded, read-only pass on every invocation, even with no code diff.
-It is an explicit exception to changed-lines-only review for applicable project
-instructions, knowledge, and documentation. It is not a repository-wide inventory.
-Who gathers its evidence and who decides the status is set in the skill's
-[compatibility section](../SKILL.md#knowledge-and-agent-compatibility-pass).
-Mandatory means the pass always runs, not that every project document is in scope.
+Use this reference only for the [full pass](../SKILL.md#knowledge-and-agent-compatibility-pass).
+For the fast path, return to the skill without loading any further references here.
+This bounded, read-only pass covers applicable project instructions, knowledge and documentation.
+It is an explicit exception to changed-lines-only review, not a repository-wide inventory.
 
 Read the shared [instructions and migration specification](agent-instruction-layout.md)
-on every pass. `hawk-docs` migration mode uses the same packaged source. Support Codex,
+on the full pass. `hawk-docs` migration mode uses the same packaged source. Support Codex,
 Claude and Antigravity as the Hawk project standard, even if one is used today.
 `CODEX.md` and `GEMINI.md` are optional; their absence is never a finding or limitation.
 

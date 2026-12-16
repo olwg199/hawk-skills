@@ -46,6 +46,14 @@ def submitted_text(file):
     return path.read_bytes().decode("utf-8-sig")
 
 
+def guide(kind):
+    source = Path(__file__).resolve().parents[1] / "docs" / "submit-review.md"
+    common, formats = source.read_text(encoding="utf-8").split("\n### Review\n", 1)
+    review, fix = formats.split("\n### Fix\n", 1)
+    body = review if kind == "review" else fix.split("\n## Storage\n", 1)[0]
+    return common + "\n### " + kind.title() + "\n" + body
+
+
 def submit(args):
     if args.read:
         return {"accepted": True, "review_id": args.read, "data": read_review(args.read)}
@@ -77,14 +85,20 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--read", metavar="REVIEW_ID", help="load an accepted review from this project")
     modes.add_argument("--eval", action="store_true", help="send the accepted record to the eval runner without writing")
+    modes.add_argument("--guide", choices=("review", "fix"), help="show one submission format without reading stdin")
     parser.add_argument("--file", metavar="PATH", help="read the JSON from a file outside the project instead of stdin")
     args = parser.parse_args()
     try:
+        if args.guide:
+            sys.stdout.buffer.write(guide(args.guide).encode("utf-8"))
+            return 0
         result = submit(args)
     except (ValueError, OSError, KeyError, TypeError, RecursionError) as error:
         result = {"accepted": False, "errors": [str(error)]}
     if args.eval:
         result["tool"] = str(Path(__file__).resolve())
+    if not result["accepted"]:
+        result["help"] = "Use --guide review or --guide fix for the required fields."
     sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False) + "\n").encode("utf-8"))
     return 0 if result["accepted"] else 1
 

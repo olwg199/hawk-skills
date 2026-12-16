@@ -14,21 +14,6 @@ Discard disproven concerns, unrelated or pre-existing code defects, pure style p
 Stop once the evidence settles the failure. Do not enumerate more inputs just to produce another finding.
 Keep packets concise and deduplicated without imposing a quota on material concerns.
 
-Stop investigating a concern once it is supported enough for adjudication, ruled
-out, or has a clearly stated missing verification. Return consequential
-interaction questions to the coordinator with source references instead of
-expanding into adjacent systems. Then continue the remaining assigned changes
-before returning the coverage summary.
-
-In each packet, give the current repo-relative path and line range, plus a brief
-fix-location note if behavior spans files. Cite source locations for evidence
-and counterevidence so the main agent can verify them directly. Attach
-removed-code or missing-block concerns to the nearest surviving owner line. Rate
-claim confidence from 0–100 as a rough judgment, not a calibrated probability,
-and describe trigger reachability/frequency and impact or improvement value
-separately. Mark unknown links as unknown; neither serious impact nor a high
-score substitutes for evidence. No numeric floor applies to candidates.
-
 ## Simpler approaches
 
 Check for unnecessary abstractions, indirection, configuration, branching,

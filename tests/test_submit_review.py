@@ -49,13 +49,27 @@ class SubmitTests(unittest.TestCase):
         errors = self.submit("", "--file", str(inside), ok=False)["errors"]
         self.assertIn("outside the project", " ".join(errors))
 
+    def test_guide_shows_only_the_requested_format_without_submitting(self):
+        for kind, field, other in [("review", "reviewers", "source_ids"),
+                                   ("fix", "source_ids", "reviewers")]:
+            with self.subTest(kind=kind):
+                proc = subprocess.run([sys.executable, str(TOOL), "--guide", kind], cwd=self.project,
+                                      env=self.env, stdin=subprocess.DEVNULL, capture_output=True,
+                                      encoding="utf-8", check=True)
+                self.assertIn(f'"type":"{kind}"', proc.stdout)
+                self.assertIn(field, proc.stdout)
+                self.assertNotIn(other, proc.stdout)
+        self.assertEqual(list(self.root.glob("hawk-*")), [])
+
     def test_reject_then_correct_without_partial_writes(self):
         data = review()
         data["findings"] = [finding(), finding()]
         del data["findings"][0]["impact"]
         data["findings"][1]["priority"] = "P0"
         data["typo"] = True
-        errors = self.submit(data, ok=False)["errors"]
+        rejected = self.submit(data, ok=False)
+        self.assertIn("--guide review", rejected["help"])
+        errors = rejected["errors"]
         for term in ["findings[0].impact", "findings[1].priority", "duplicates F1", "typo", "ready"]:
             self.assertIn(term, " ".join(errors))
         self.assertEqual(list(self.root.glob("hawk-*")), [])

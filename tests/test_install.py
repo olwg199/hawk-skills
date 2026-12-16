@@ -78,6 +78,7 @@ class InstallScriptTest(unittest.TestCase):
         self.assertTrue(is_link(self.home / ".hawk-tools"))
         self.assertTrue((self.home / ".hawk-tools" / "text-edit.py").is_file())
         self.assertTrue((self.home / ".hawk-tools" / "submit-review.py").is_file())
+        self.assertTrue((self.home / ".hawk-tools" / "format-question.py").is_file())
         self.assertTrue((self.home / ".hawk-tools" / "review_report.py").is_file())
 
     def test_command_mirrors_are_added_on_request_and_removed_by_default(self):
