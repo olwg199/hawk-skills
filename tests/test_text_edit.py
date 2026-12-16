@@ -52,6 +52,13 @@ class ReplaceTests(unittest.TestCase):
             self.assertIn("exactly once", result.stderr)
         self.assertEqual(doc.read_text(encoding="utf-8"), self.SETUP)
 
+    def test_refuses_old_text_that_matches_at_two_overlapping_places(self):
+        doc = self.write("rows.md", "aaa\n")
+        result = self.run_tool("replace", "rows.md", "--old", "aa", "--new", "b", "--apply")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("more than once", result.stderr)
+        self.assertEqual(doc.read_bytes(), b"aaa\n")
+
     def test_replaces_text_across_lines_from_files_and_keeps_crlf(self):
         doc = self.root / "setup.md"
         doc.write_bytes(self.SETUP.replace("\n", "\r\n").encode("utf-8"))

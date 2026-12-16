@@ -348,12 +348,11 @@ class EnvironmentTest(unittest.TestCase):
                                         capture_output=True, text=True)
                 self.assertEqual(result.returncode, 2 if blocked else 0, result.stderr)
 
-    def test_line_ending_guard_runs_after_edits_and_shell_commands_in_claude(self):
+    def test_line_ending_guard_runs_after_edit_tools_in_claude(self):
         self.run_env("apply")
         entries = [e for e in self.settings()["hooks"]["PostToolUse"] if "eol_guard.py" in e["hooks"][0]["command"]]
         self.assertEqual(len(entries), 1, entries)
-        self.assertEqual(set(entries[0]["matcher"].split("|")),
-                         {"Edit", "Write", "MultiEdit", "NotebookEdit", "Bash", "PowerShell"})
+        self.assertEqual(set(entries[0]["matcher"].split("|")), {"Edit", "Write", "MultiEdit", "NotebookEdit"})
 
     def test_secret_hook_is_registered_for_antigravity_shell_and_file_reads(self):
         self.run_env("apply")

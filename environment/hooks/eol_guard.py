@@ -1,64 +1,53 @@
-"""After an agent edits files, put back the line endings the repository's .gitattributes asks for.
+"""After an agent edits a file, put back the line endings the repository's .gitattributes asks for.
 
-A PostToolUse hook: it checks the file an edit tool wrote, or the changed files a shell command touched in the last
-two minutes, converts any whose endings differ from their `eol` attribute, and tells the agent which. It never blocks
-and stays silent outside a git repository, for files without an `eol` attribute and for binary files.
+A PostToolUse hook for the edit tools: it checks the file the tool wrote, converts it when its endings differ from its
+`eol` attribute, and tells the agent. Git decides what counts: `git ls-files --eol` gives the file's index and
+working-tree endings and attributes, so ignored files, files git treats as binary and files already stored with CRLF in
+the index are left alone. Files written by shell commands are not checked; git normalizes them when they are added. It
+never blocks and stays silent outside a git repository.
 """
 import json
+import re
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
-RECENT_SECONDS = 120
 LARGEST_FILE = 5 * 1024 * 1024
 GIT_TIMEOUT_SECONDS = 5
+EOL_ENTRY = re.compile(r"i/(\S*)\s+w/(\S*)\s+attr/(.*?)\s*$")
+NEWLINES = {"lf": "\n", "crlf": "\r\n"}
 
 
 def git(root, *arguments):
-    completed = subprocess.run(["git", "--no-optional-locks", "-C", str(root), *arguments], capture_output=True,
-                               timeout=GIT_TIMEOUT_SECONDS)
+    completed = subprocess.run(["git", "--no-optional-locks", "--literal-pathspecs", "-C", str(root), *arguments],
+                               capture_output=True, timeout=GIT_TIMEOUT_SECONDS)
     return completed.stdout.decode("utf-8", errors="replace") if completed.returncode == 0 else None
 
 
 def repository_root(folder):
     output = git(folder, "rev-parse", "--show-toplevel")
-    return Path(output.strip()) if output else None
+    return Path(output.strip()).resolve() if output else None
 
 
-def recently_changed(root):
-    output = git(root, "status", "--porcelain", "-z", "--untracked-files=all") or ""
-    entries = output.split("\0")
-    paths = []
-    index = 0
-    while index < len(entries):
-        entry = entries[index]
-        index += 1
-        if len(entry) < 4 or entry[0] == "D" or entry[1] == "D":
-            continue
-        if entry[0] in "RC":
-            index += 1
-        paths.append(root / entry[3:])
-    now = time.time()
-    return [path for path in inside(root, paths) if now - path.stat().st_mtime <= RECENT_SECONDS]
+def inside(root, path):
+    resolved = path.resolve()
+    return resolved if resolved.is_file() and root in resolved.parents else None
 
 
-def inside(root, paths):
-    resolved = [path.resolve() for path in paths if path.is_file()]
-    return [path for path in resolved if root in path.parents]
+def eol_entry(root, path):
+    output = git(root, "ls-files", "--eol", "-z", "--cached", "--others", "--exclude-standard", "--",
+                 path.relative_to(root).as_posix()) or ""
+    match = EOL_ENTRY.match(output.partition("\t")[0])
+    return match.groups() if match else None
 
 
-def wanted_endings(root, paths):
-    relative = [path.relative_to(root).as_posix() for path in paths]
-    output = git(root, "check-attr", "-z", "eol", "text", "--", *relative) or ""
-    fields = output.split("\0")
-    attributes = {}
-    for name, attribute, value in zip(fields[0::3], fields[1::3], fields[2::3]):
-        attributes.setdefault(name, {})[attribute] = value
-    return {root / name: "\r\n" if values.get("eol") == "crlf" else "\n"
-            for name, values in attributes.items()
-            if values.get("eol") in ("lf", "crlf") and values.get("text") != "unset"}
+def wanted_newline(index, worktree, attributes):
+    settings = attributes.split()
+    eol = next((setting[4:] for setting in settings if setting.startswith("eol=")), None)
+    if eol not in NEWLINES or index in ("crlf", "mixed"):
+        return None
+    return NEWLINES[eol] if worktree in ("crlf", "lf", "mixed") and worktree != eol else None
 
 
 def fix_endings(path, newline):
@@ -78,28 +67,23 @@ def fix_endings(path, newline):
 
 def main():
     event = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}")
-    tool = event.get("tool_name", "")
-    root = repository_root(event.get("cwd") or ".")
-    if root is None:
+    tool_input = event.get("tool_input") or {}
+    target = tool_input.get("file_path") or tool_input.get("notebook_path")
+    if event.get("tool_name") not in EDIT_TOOLS or not target:
         return
-    root = root.resolve()
-    if tool in EDIT_TOOLS:
-        tool_input = event.get("tool_input") or {}
-        target = tool_input.get("file_path") or tool_input.get("notebook_path")
-        paths = inside(root, [Path(target)] if target else [])
-    else:
-        paths = recently_changed(root)
-    if not paths:
-        return
-    fixed = [path for path, newline in wanted_endings(root, paths).items() if fix_endings(path, newline)]
-    if fixed:
-        names = ", ".join(path.relative_to(root).as_posix() for path in fixed)
-        message = f"eol_guard restored the line endings .gitattributes asks for in: {names}"
+    folder = Path(event.get("cwd") or ".")
+    root = repository_root(folder)
+    path = inside(root, folder / target) if root else None
+    entry = eol_entry(root, path) if path else None
+    newline = wanted_newline(*entry) if entry else None
+    if newline and fix_endings(path, newline):
+        name = path.relative_to(root).as_posix()
+        message = f"eol_guard restored the line endings .gitattributes asks for in {name}"
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": message}}))
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except Exception:
         pass

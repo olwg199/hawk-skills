@@ -59,13 +59,14 @@ the runner prints each case as `better`, `same`, `worse`, `new` or `changed` (it
 result's, so the two are not compared) against it:
 
 - Fewer checks passed is worse, more is better, whatever the cost. Only graders both results have are compared.
-- With equal checks, cost or time more than 15% higher is worse, and more than 15% lower is better. Smaller
-  changes, and time changes of 15 seconds or less, are noise.
+- With equal checks, cost or time more than 15% higher is worse, and more than 15% lower is better; when one is
+  worse and the other better, the result is worse. Smaller changes, and time changes of 15 seconds or less, are
+  noise.
 - A case with checks that were not judged (a judge failure, or a check the provider cannot support) is
   `incomplete`: its comparison is printed but never recorded.
 
 `--accept` records each `better`, `new` or `changed` case as its best result; commit that file with the change
-that earned it. Use at least 3 runs per case before accepting.
+that earned it. The runner does not check the run count, so use at least 3 runs per case before accepting.
 
 A results folder can be read again without new runs. `--table <folder>` prints its summary table.
 `--regrade <folder>` judges its saved reports again with the judged (`llm`) graders, after a judge failure or a

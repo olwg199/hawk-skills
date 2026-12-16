@@ -16,12 +16,12 @@ sets how they are written. Code and code comments are out of scope: they follow 
   rows); never add a correction, note or example beside it. A doc grows only by a new fact its reader needs. A copy
   of a fact owned elsewhere (a format, a list, a rule, a template line) is never updated: replace it with a link to its
   owner or delete it.
-- **Given wording, word for word:** when the user or a decision gives the new text for existing text (replace A
-  with B), B goes in A's place exactly as given: never merge A and B, reword B or keep parts of A. Write A and B
-  as given into two temporary files with the file-writing tool, never through a shell, then run
+- **Given wording, word for word:** when the user or a decision gives the new text for existing text (replace A with B),
+  B goes in A's place exactly as given: never merge A and B, reword B or keep parts of A. Write A and B as given into
+  two temporary files with the file-writing tool, never through a shell, then run
   `python "$HOME/.hawk-tools/text-edit.py" replace <file> --old-file <A file> --new-file <B file> --apply`
   (installed with hawk-skills). Shells change quotes, backticks and `$` in arguments, so the text never goes on the
-  command line. It refuses unless A appears exactly once.
+  command line. It drops the files' trailing newlines and refuses unless A appears exactly once.
 - Plain words, as few as the point needs: no shorthand, and no bare IDs without a few words on what they mean.
 - Link only where the reader must go next; no "for reference" link lists.
 - Keep history only where it explains the current state (why it was chosen, what was tried and failed); no changelog

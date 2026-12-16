@@ -68,9 +68,8 @@ identify edits. Compare prior findings only during adjudication. Keep researcher
 - A user's single-agent or sub-agent request overrides this. If delegation is unavailable, review alone and explain
   the fallback once.
 
-- **Model tier:** routine researcher uses the host's middle tier (never cheapest; if chat is below middle, use chat's
-  model). Stronger researcher uses a higher tier only for a named consequential unresolved question (never above chat's
-  model; report why it was needed).
+- **Model tier:** routine researcher uses the host's middle tier (never cheapest). Stronger researcher uses a higher
+  tier for a named consequential unresolved question or in place of High, as Reasoning says; report why it was needed.
 - **Role:** every researcher, at any model tier, uses the host's lean read-only reviewer role when one exists (file
   reading, search and read-only shell only), with the chosen model passed when the role's default differs; never a
   general-purpose agent that loads every tool. Use a general agent only when no such role exists.
@@ -85,6 +84,8 @@ identify edits. Compare prior findings only during adjudication. Keep researcher
     cross-system dependencies or a consequential unresolved question. Name the specific risk or question
     before assigning High. Outside the risky areas, file count or the presence of an API, database or auth code
     alone never qualifies. Assign High directly when warranted. Any or all reviewers may use it without extra approval.
+  - **Higher tier instead of High:** when an assignment would run at High on the middle-tier model, run it on the
+    next higher tier at Medium instead (in Claude Code: Opus at Medium, not Sonnet at High).
 - **Host support:** explicitly request the chosen effort when possible. If unavailable, use the nearest
   suitable standard level. Never upgrade to High as a fallback. If the host controls effort, report that
   limitation and any known fallback.

@@ -131,7 +131,7 @@ round.
 - Commit messages are checked by `~/.githooks/commit-msg`, which sees the exact message. PR, issue and release text is
   checked by the PreToolUse hook `no_ai_in_pr.py`, and a command or file read that would print a secret by
   `no_secret_output.py`, in each agent’s `hooks/hawk/` folder. In Claude Code the PostToolUse hook `eol_guard.py`
-  also restores the line endings `.gitattributes` asks for after each edit or shell command. Each registered entry
+  also restores the line endings `.gitattributes` asks for in each file an edit tool writes. Each registered entry
   runs its script only when the file exists, so a missing script never blocks other commands.
   Codex runs both hooks on Bash commands after you review and trust them in `/hooks` in the CLI.
 - Before step 6 changes the local rules, the whole `~/.hawk-environment/local/` folder is copied to

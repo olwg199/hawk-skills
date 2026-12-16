@@ -18,9 +18,9 @@ Reviews uncommitted changes made in the current chat, including earlier turns an
 - A repeat review in the same chat reruns each earlier researcher's assignment whole when any of its files
   changed, skips one that two reviews in a row found clean and that has not changed since, and names the skipped
   ones in the report.
-- Researchers use a lean read-only role when the host has one, and check for simplifications. Reasoning defaults
-  to Medium. Low suits simple local checks. Risky areas and complex questions use High. Follow-ups focus on the
-  unresolved question.
+- Researchers use a lean read-only role when the host has one, and check for simplifications. Reasoning defaults to
+  Medium. Low suits simple local checks. Risky areas and complex questions get the next higher model at Medium (Opus
+  rather than Sonnet at High). Follow-ups focus on the unresolved question.
 - The report lists the reviewer count, models, reasoning and why each High was needed. It checks child
   session metadata when available and labels unconfirmed values as requested or unknown.
 - The main agent checks what users rely on in each area and groups failures by cause. Accepted limits of a

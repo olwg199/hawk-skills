@@ -4,7 +4,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
@@ -44,25 +43,65 @@ class EolGuardTests(unittest.TestCase):
         self.run_hook("Write", {"file_path": str(script)})
         self.assertEqual(script.read_bytes(), b"echo one\r\necho two\r\n")
 
-    def test_after_a_shell_command_fixes_recently_changed_files_only(self):
-        fresh = self.write("notes.md", b"a\r\nb\r\n")
-        old = self.write("old.md", b"a\r\nb\r\n")
-        long_ago = time.time() - 3600
-        os.utime(old, (long_ago, long_ago))
-        self.run_hook("Bash", {"command": "python write.py"})
-        self.assertEqual(fresh.read_bytes(), b"a\nb\n")
-        self.assertEqual(old.read_bytes(), b"a\r\nb\r\n")
+    def test_resolves_a_relative_path_against_the_session_folder(self):
+        doc = self.write("docs/guide.md", b"a\r\n")
+        self.run_hook("Write", {"file_path": "docs/guide.md"})
+        self.assertEqual(doc.read_bytes(), b"a\n")
+
+    def test_leaves_files_a_shell_command_wrote_alone(self):
+        notes = self.write("notes.md", b"a\r\nb\r\n")
+        self.assertEqual(self.run_hook("Bash", {"command": "python write.py"}), "")
+        self.assertEqual(notes.read_bytes(), b"a\r\nb\r\n")
 
     def test_leaves_correct_and_binary_files_alone_and_stays_silent(self):
         good = self.write("good.md", b"a\nb\n")
         image = self.write("logo.png", b"\x89PNG\r\n\x1a\n\0\r\n")
-        self.assertEqual(self.run_hook("Bash", {"command": "ls"}), "")
+        self.assertEqual(self.run_hook("Write", {"file_path": str(good)}), "")
+        self.assertEqual(self.run_hook("Write", {"file_path": str(image)}), "")
         self.assertEqual((good.read_bytes(), image.read_bytes()), (b"a\nb\n", b"\x89PNG\r\n\x1a\n\0\r\n"))
 
     def test_leaves_files_without_an_eol_attribute_alone(self):
         kept = self.write("vendor.keep", b"a\r\nb\n")
         self.run_hook("Write", {"file_path": str(kept)})
         self.assertEqual(kept.read_bytes(), b"a\r\nb\n")
+
+    def test_leaves_a_file_outside_the_repository_alone_when_the_session_is_inside(self):
+        with tempfile.TemporaryDirectory() as outside:
+            path = Path(outside) / "note.md"
+            path.write_bytes(b"a\r\n")
+            self.run_hook("Write", {"file_path": str(path)})
+            self.assertEqual(path.read_bytes(), b"a\r\n")
+
+    def test_leaves_a_file_reached_through_a_link_out_of_the_repository_alone(self):
+        with tempfile.TemporaryDirectory() as outside:
+            target = Path(outside) / "note.md"
+            target.write_bytes(b"a\r\n")
+            try:
+                os.symlink(target, self.root / "note.md")
+            except OSError:
+                self.skipTest("symbolic links are not permitted here")
+            self.run_hook("Write", {"file_path": str(self.root / "note.md")})
+            self.assertEqual(target.read_bytes(), b"a\r\n")
+
+    def test_leaves_a_file_git_treats_as_binary_alone(self):
+        log = self.write("progress.log", b"step 1\rstep 2\r\ndone\r\n")
+        self.run_hook("Write", {"file_path": str(log)})
+        self.assertEqual(log.read_bytes(), b"step 1\rstep 2\r\ndone\r\n")
+
+    def test_leaves_a_file_stored_with_crlf_alone(self):
+        self.write(".gitattributes", b"")
+        legacy = self.write("legacy.md", b"a\r\nb\r\n")
+        subprocess.run(["git", "-C", str(self.root), "-c", "core.autocrlf=false", "add", "legacy.md"], check=True)
+        self.write(".gitattributes", b"* text=auto eol=lf\n")
+        legacy.write_bytes(b"a\r\nb\r\nc\r\n")
+        self.run_hook("Write", {"file_path": str(legacy)})
+        self.assertEqual(legacy.read_bytes(), b"a\r\nb\r\nc\r\n")
+
+    def test_leaves_an_ignored_file_alone(self):
+        self.write(".gitignore", b"local.md\n")
+        local = self.write("local.md", b"a\r\n")
+        self.run_hook("Write", {"file_path": str(local)})
+        self.assertEqual(local.read_bytes(), b"a\r\n")
 
     def test_does_nothing_outside_a_repository(self):
         with tempfile.TemporaryDirectory() as outside:

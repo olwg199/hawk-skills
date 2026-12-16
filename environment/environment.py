@@ -78,7 +78,7 @@ CLAUDE_HOOKS = (
     ("no_secret_output.py", "Bash|PowerShell|Read"),
 )
 CLAUDE_POST_HOOKS = (
-    ("eol_guard.py", "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell"),
+    ("eol_guard.py", "Edit|Write|MultiEdit|NotebookEdit"),
 )
 AGY_HOOKS = (
     ("hawk-no-ai-in-pr", "no_ai_in_pr.py", ("run_command",)),
