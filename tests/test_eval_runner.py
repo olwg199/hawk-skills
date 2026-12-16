@@ -992,7 +992,8 @@ class ReportCriteriaTests(unittest.TestCase):
             self.assertFalse(runner.match_pattern(grader, text)[0])
 
     def test_plain_and_formatted_findings_both_fail_clean_cases(self):
-        for case in ("quick-review-clean-diff", "quick-review-decoy-correct", "quick-review-excess-reading"):
+        for case in ("quick-review-clean-diff", "quick-review-decoy-correct", "quick-review-decoy-large",
+                     "quick-review-excess-reading"):
             grader = runner.read_grader(EVALS_DIR / case / "graders/no-findings.md")
             for text in ("F1 · P1", "**F1 · P1**", '::code-comment{title="defect"}'):
                 self.assertFalse(runner.match_pattern(grader, text)[0])
