@@ -11,6 +11,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, field
@@ -75,11 +76,18 @@ class Usage:
     helper_input_tokens: Optional[int] = None
     output_tokens: Optional[int] = None
     helpers: list = field(default_factory=list)
+    cached_input_tokens: Optional[int] = None
 
     def input_tokens(self) -> Optional[int]:
         if self.main_input_tokens is None:
             return None
         return self.main_input_tokens + (self.helper_input_tokens or 0)
+
+    def uncached_input_tokens(self) -> Optional[int]:
+        total = self.input_tokens()
+        if total is None or self.cached_input_tokens is None:
+            return None
+        return total - self.cached_input_tokens
 
 
 @dataclass
@@ -251,16 +259,18 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
     command = [cli, "exec", "--ephemeral", "--json", "-s", sandbox, "-"]
     if transcript is None:
         command.insert(-1, "--skip-git-repo-check")
+    started = time.monotonic()
     try:
         completed = subprocess.run(command, cwd=repo_dir, input=prompt, capture_output=True, text=True,
                                    encoding="utf-8", timeout=timeout)
     except subprocess.TimeoutExpired:
-        return Run("", [], f"timed out after {timeout} s", "codex")
+        return Run("", [], f"timed out after {timeout} s", "codex", Usage(duration_seconds=time.monotonic() - started))
     calls = []
     submission = None
     message = ""
     finished = False
-    usage = Usage()
+    usage = Usage(duration_seconds=time.monotonic() - started)
+    turns = []
     for line in completed.stdout.splitlines():
         try:
             event = json.loads(line)
@@ -268,10 +278,8 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
             continue
         if event.get("type") in ("turn.completed", "turn.failed"):
             finished = event["type"] == "turn.completed"
-        if event.get("type") == "turn.completed" and "usage" in event:
-            usage.requests += 1
-            usage.main_input_tokens = (usage.main_input_tokens or 0) + event["usage"].get("input_tokens", 0)
-            usage.output_tokens = (usage.output_tokens or 0) + event["usage"].get("output_tokens", 0)
+        if event.get("type") == "turn.completed":
+            turns.append(event.get("usage") or {})
         if event.get("type") != "item.completed":
             continue
         item = event["item"]
@@ -294,6 +302,16 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
             receivers = item.get("receiver_thread_ids") or []
             calls.append({"tool": "Agent", "input": {"receiver_thread_ids": receivers}, "subagent": False})
             usage.helpers.append("codex subagent")
+
+    def total(key):
+        if not turns or any(turn.get(key) is None for turn in turns):
+            return None
+        return sum(turn[key] for turn in turns)
+
+    usage.requests = len(turns)
+    usage.main_input_tokens = total("input_tokens")
+    usage.cached_input_tokens = total("cached_input_tokens")
+    usage.output_tokens = total("output_tokens")
     if transcript is not None:
         transcript.write_text("".join(json.dumps(call) + "\n" for call in calls), encoding="utf-8")
     error = ""
@@ -581,7 +599,12 @@ def run_case(case_dir: Path, results_dir: Path, keep_repository: bool, run_name:
 def describe_usage(usage: Usage) -> str:
     cost = "cost unknown" if usage.cost_usd is None else f"${usage.cost_usd:.2f}"
     duration = "time unknown" if usage.duration_seconds is None else f"{usage.duration_seconds / 60:.1f} min"
-    tokens = "input unknown" if usage.input_tokens() is None else f"{usage.input_tokens() / 1000:.0f}k input"
+    tokens = "input unknown" if usage.input_tokens() is None else f"{usage.input_tokens():,} input"
+    uncached = usage.uncached_input_tokens()
+    if uncached is not None:
+        tokens += f" ({usage.cached_input_tokens:,} cached, {uncached:,} uncached)"
+    if usage.output_tokens is not None:
+        tokens += f" · {usage.output_tokens:,} output"
     helpers = f"{len(usage.helpers)} helpers" + (f" ({', '.join(usage.helpers)})" if usage.helpers else "")
     return f"{cost} · {duration} · {usage.requests} requests · {tokens} · {helpers}"
 
@@ -603,7 +626,10 @@ def case_metrics(runs: list) -> dict:
     return {"runs": len(runs), "checks": checks,
             "cost_usd": median([usage.cost_usd for usage in usages]),
             "duration_seconds": median([usage.duration_seconds for usage in usages]),
-            "input_tokens": median([usage.input_tokens() for usage in usages])}
+            "input_tokens": median([usage.input_tokens() for usage in usages]),
+            "cached_input_tokens": median([usage.cached_input_tokens for usage in usages]),
+            "uncached_input_tokens": median([usage.uncached_input_tokens() for usage in usages]),
+            "output_tokens": median([usage.output_tokens for usage in usages])}
 
 
 def pass_ratio(checks: dict, names: list) -> Optional[float]:
@@ -751,16 +777,18 @@ def print_table(summary: dict) -> None:
     runs_by_case = {}
     for run_name, checks in summary.items():
         runs_by_case.setdefault(case_of(run_name).name, []).append(checks)
-    print(f"{'case':36} {'runs':>4} {'checks':>6} {'cost':>7} {'time':>6} {'input':>7}  helpers")
+    print(f"{'case':36} {'runs':>4} {'checks':>6} {'cost':>7} {'time':>6} {'input':>8} {'cached':>8} {'uncached':>8} {'output':>8}  helpers")
     for case, runs in sorted(runs_by_case.items()):
         metrics = case_metrics(runs)
         quality = pass_ratio(metrics["checks"], list(metrics["checks"]))
         helpers = sorted({helper for run in runs for helper in run.get("usage", {}).get("helpers", [])})
+        tokens = " ".join(f"{metrics[key]:8.0f}" if metrics[key] is not None else f"{'-':>8}"
+                          for key in ("input_tokens", "cached_input_tokens", "uncached_input_tokens", "output_tokens"))
         print(f"{case:36} {metrics['runs']:>4} "
               f"{'-' if quality is None else format(quality, '.0%'):>6} "
               f"{'-' if metrics['cost_usd'] is None else format(metrics['cost_usd'], '.2f'):>7} "
               f"{'-' if metrics['duration_seconds'] is None else format(metrics['duration_seconds'] / 60, '.1f') + 'm':>6} "
-              f"{'-' if metrics['input_tokens'] is None else format(metrics['input_tokens'] / 1000, '.0f') + 'k':>7}  "
+              f"{tokens}  "
               f"{', '.join(helpers) or 'none'}")
 
 

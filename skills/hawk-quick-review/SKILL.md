@@ -89,16 +89,23 @@ automatic upgrade to High. Report any host limitation or fallback. Keep coverage
 
 ## Knowledge and agent compatibility pass
 
-Run one bounded compatibility pass per review. The main agent owns it unless explicitly assigned to one
-researcher. Only the agent running a full pass loads the full reference. The main agent checks coverage,
-verifies candidates, resolves specific gaps without repeating the pass and always decides the status.
+Choose the compatibility path from the eligible diff and applicable project instructions **before**
+opening either compatibility reference. This choice affects only documentation and setup checks.
+Always review the code, tests and affected callers with the same finding criteria.
 
-- **Fast path:** when the eligible diff touches only implementation/test code with no changes to docs, instruction files,
-  scripts/commands, or public behavior/contracts, the pass verifies only applicable startup instructions
-  (`AGENTS.md` under 24 KB, working `CLAUDE.md` `@AGENTS.md` import) without loading the full compatibility reference.
-- **Full pass:** when the diff touches docs, instructions, commands, placement, migrations, or public behavior/contracts
-  (or when the diff is empty with an explicit docs/setup target), the pass runs the scoped checks of
-  [knowledge and agent compatibility](references/knowledge-compatibility.md) and returns candidates.
+- **Fast path:** for implementation and test changes alone, check applicable startup instructions
+  (`AGENTS.md` under 24 KB and a working `CLAUDE.md` `@AGENTS.md` import). Stop the compatibility pass
+  there. Skip both `knowledge-compatibility.md` and `agent-instruction-layout.md`. A new internal
+  helper and its tests alone do not establish a public contract. Use this path for an empty diff
+  without an explicit docs/setup target too.
+- **Full pass:** use the [full compatibility checks](references/knowledge-compatibility.md) for affected
+  docs or knowledge, instructions, scripts or commands, placement, migrations, public behavior or
+  contracts, explicit docs/setup targets, or genuine uncertainty. Switch to this path if evidence
+  emerges during review, even when only code changed.
+
+The main agent owns this pass unless assigned to one researcher. Only the full-pass owner loads the
+references. The main agent checks coverage, verifies candidates, resolves gaps without repeating
+the pass and decides the status.
 
 Report **Knowledge and agent compatibility** as `passed`, `blocked`, or `not verified` in one line (with finding IDs or
 open question; never list inspected paths). `blocked` and `not verified` prevent readiness.

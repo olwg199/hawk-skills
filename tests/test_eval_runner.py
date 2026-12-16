@@ -517,6 +517,25 @@ class UsageTests(unittest.TestCase):
         with mock.patch.object(runner.subprocess, "run", return_value=finished):
             usage = runner.codex_exec("Review.", Path(tempfile.gettempdir()), "read-only", 60).usage
         self.assertEqual((usage.cost_usd, usage.input_tokens(), usage.output_tokens), (None, 3000, 40))
+        self.assertIsNone(usage.uncached_input_tokens())
+
+    def test_codex_cache_breakdown_and_elapsed_time(self):
+        first = {"input_tokens": 3000, "cached_input_tokens": 2400, "output_tokens": 40}
+        second = {"input_tokens": 800, "cached_input_tokens": 0, "output_tokens": 10}
+        for turns, cached, uncached in [([first, second], 2400, 1400), ([second], 0, 800),
+                                        ([{"input_tokens": 10}, first], None, None)]:
+            with self.subTest(turns=turns):
+                events = stream({"type": "item.completed", "item": {"type": "agent_message", "text": "Done"}},
+                                *({"type": "turn.completed", "usage": turn} for turn in turns))
+                finished = subprocess.CompletedProcess([], 0, stdout=events, stderr="")
+                with mock.patch.object(runner.subprocess, "run", return_value=finished), \
+                        mock.patch.object(runner.time, "monotonic", side_effect=[10, 15.5]):
+                    usage = runner.codex_exec("Review.", Path(tempfile.gettempdir()), "read-only", 60).usage
+                self.assertEqual(usage.duration_seconds, 5.5)
+                self.assertEqual(usage.input_tokens(), sum(turn["input_tokens"] for turn in turns))
+                self.assertEqual((usage.cached_input_tokens, usage.uncached_input_tokens()), (cached, uncached))
+                metrics = runner.case_metrics([{"usage": vars(usage)}])
+                self.assertEqual((metrics["cached_input_tokens"], metrics["uncached_input_tokens"]), (cached, uncached))
 
 
 class BudgetTests(unittest.TestCase):

@@ -38,8 +38,9 @@ Reconcile coverage before deciding readiness. Never repeat discovery just to sta
    out of the assignments.
 3. **Repo instructions:** list for the assignments the paths of applicable root and directory-local `AGENTS.md`,
    `AGENTS.override.md`, `CLAUDE.md`, optional `CODEX.md` / `GEMINI.md` if present, directly applicable `.codex/*.md` /
-   `.agents/*.md` / `.agents/rules/*.md`. Each owner reads applicable instructions and finds the affected
-   docs/knowledge (excluding [build history](agent-instruction-layout.md#build-history)).
+   `.agents/*.md` / `.agents/rules/*.md`. Each owner reads applicable instructions and identifies affected
+   docs/knowledge (excluding build history). Follow the [compatibility path](../SKILL.md#knowledge-and-agent-compatibility-pass)
+   before loading further setup guidance.
 4. **Group & route:** group changes by affected behavior and contracts. Apply
    [who reviews](../SKILL.md#host-behavior-and-researcher-models) to each group. Use up to three independent
    reviewers, including experts. Keep related changes together. One owner can cover several lenses. Cover
