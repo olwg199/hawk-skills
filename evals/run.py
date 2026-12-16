@@ -311,8 +311,7 @@ def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path, provider: 
         prompt += ("\n\nEval mode: submit the final " + kind +
                    " through submit-review.py --eval using the skill's JSON contract. Correct any errors "
                    "and retry. Reply with only the accepted review_id. Do not print the report again.")
-        tools.extend(['Bash(python3 "$HOME/.hawk-tools/submit-review.py" --eval*)',
-                      'Bash(python "$HOME/.hawk-tools/submit-review.py" --eval*)'])
+        tools.extend(["Bash(python3 *submit-review.py*)", "Bash(python *submit-review.py*)"])
     timeout = case_setting(case_dir, "timeout_seconds", 900)
     if provider == "codex":
         writable = {"Edit", "Write"}.intersection(case_tools(case_dir))

@@ -10,6 +10,9 @@ intermediate questions. The tool validates structure. The coordinator still veri
 
 Send one UTF-8 JSON object on standard input. Use a quoted heredoc in a POSIX shell. On Windows pipe a
 single-quoted PowerShell here-string to `python "$HOME/.hawk-tools/submit-review.py"` with UTF-8 output encoding.
+Claude Code refuses a command that contains JSON. There, write the JSON with the file-writing tool to the
+session's temporary directory outside the project. Then run
+`python "$HOME/.hawk-tools/submit-review.py" --file "<path>"` as a command of its own.
 Keep commands and report values separate. Never include secrets or raw logs. Never write drafts in the project.
 
 ```sh
@@ -24,7 +27,7 @@ JSON
 - On exit 0 and `accepted: true`, publish the decoded `report` Markdown including its ID, without rewriting
   it. Add the host's inline comments separately where supported. Never print the raw envelope to the user.
 - Only when the eval runner explicitly requests it, add `--eval` immediately after the installed script
-  path. Send JSON on stdin and keep stdout for the tool alone. Every response includes the tool's
+  path. Send JSON on stdin or with `--file` and keep stdout for the tool alone. Every response includes the tool's
   resolved path in `tool`, including validation errors. On success the tool returns `data` and `review_id`
   without writing a file. For a saved-review Fix it also returns the verified F/S IDs as top-level
   `source_ids` for offline validation. Return exactly the bare ID. The runner saves the JSON and renders the report.

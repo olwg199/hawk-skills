@@ -40,6 +40,15 @@ class SubmitTests(unittest.TestCase):
         self.assertIs(result["accepted"], ok)
         return result
 
+    def test_file_input_is_read_only_from_outside_the_project(self):
+        outside = self.root / "review.json"
+        outside.write_bytes(json.dumps(review()).encode("utf-8"))
+        self.assertIn("Ready to commit", self.submit("", "--file", str(outside))["report"])
+        inside = self.project / "review.json"
+        inside.write_bytes(json.dumps(review()).encode("utf-8"))
+        errors = self.submit("", "--file", str(inside), ok=False)["errors"]
+        self.assertIn("outside the project", " ".join(errors))
+
     def test_reject_then_correct_without_partial_writes(self):
         data = review()
         data["findings"] = [finding(), finding()]

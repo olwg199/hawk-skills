@@ -36,10 +36,20 @@ def read_review(review_id):
     return data
 
 
+def submitted_text(file):
+    if file is None:
+        return sys.stdin.buffer.read().decode("utf-8-sig")
+    path = Path(file).resolve()
+    project = Path.cwd().resolve()
+    if path == project or project in path.parents:
+        raise ValueError("Write the report file outside the project")
+    return path.read_bytes().decode("utf-8-sig")
+
+
 def submit(args):
     if args.read:
         return {"accepted": True, "review_id": args.read, "data": read_review(args.read)}
-    data = decode(sys.stdin.buffer.read().decode("utf-8-sig"))
+    data = decode(submitted_text(args.file))
     source_ids = None
     if isinstance(data, dict) and data.get("type") == "fix" and data.get("source") not in (None, "legacy"):
         source = read_review(data["source"])
@@ -67,6 +77,7 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--read", metavar="REVIEW_ID", help="load an accepted review from this project")
     modes.add_argument("--eval", action="store_true", help="send the accepted record to the eval runner without writing")
+    parser.add_argument("--file", metavar="PATH", help="read the JSON from a file outside the project instead of stdin")
     args = parser.parse_args()
     try:
         result = submit(args)

@@ -8,7 +8,7 @@ description: >-
   explicitly asks to review local code, changes, or the worktree before commit,
   or invokes `$hawk-quick-review` or `/hawk-quick-review`. Do not auto-use for
   general questions about review practices or review skills.
-allowed-tools: Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(python *diff-size.py*), Bash(python3 "$HOME/.hawk-tools/submit-review.py" *), Bash(python "$HOME/.hawk-tools/submit-review.py" *)
+allowed-tools: Bash(git diff:*), Bash(git status:*), Bash(git log:*), Bash(python *diff-size.py*), Bash(python *submit-review.py*), Bash(python3 *submit-review.py*)
 ---
 
 # Hawk Quick Review
@@ -109,8 +109,8 @@ The coordinator must follow [submit-review.py](references/submit-review.md) for 
 including empty scopes. Submit version 1, type `review`. Correct rejected fields and retry until accepted.
 Publish only the accepted Markdown with its ID, plus [inline comments](references/review-core.md) for
 findings on supported hosts. In eval mode return only the accepted ID. If submission cannot run, report
-the blocker without a substitute report. This private submission is the only permitted report write outside
-the project. Follow [report and question format](references/report-format.md) for content and language.
+the blocker without a substitute report. The only permitted writes are this private submission and the
+JSON file passed to it, both outside the project. Follow [report and question format](references/report-format.md) for content and language.
 
 State the actual scope. Only list out-of-scope edits under Not reviewed, including a note when an edit
 shares a file and will go into the same commit. Reconcile reviewer launches and [check child session
