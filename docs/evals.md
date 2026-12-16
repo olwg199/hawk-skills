@@ -38,7 +38,8 @@ settings are kept apart.
 Every run spends the provider's plan limit, so run the smallest level that answers the question:
 
 - **After a skill edit:** only the cases the edited rule affects, `--runs 2`.
-- **Before a commit:** `--smoke`, one case per main behavior, once each (about $6 on Opus). One run is too few to
+- **Before a commit:** `--smoke`, the eight cases that fail most often or cover a behavior alone, once each (about
+  $6 on Opus). One run is too few to
   `--accept`.
 - **Rarely** (a large skill change, a new model): every case with `--runs 3` (about $55 on Opus).
 - **Only graders changed:** `--regrade` the saved results; it makes no new runs.
@@ -104,6 +105,7 @@ Each case builds its repository in `scaffold.py`: a `build(repo)` function that 
 The `runs` and `timeout_seconds` settings in `case.yaml` control repetition and task timeout. Graders use
 `command`, `file` or `llm` for behavior, `regex` for reporting and `tool_used` and `budget` for execution by default.
 Set `category` in a grader when its purpose differs. Categories do not affect pass criteria.
+A `tool_used` grader's `tool` may name several tools, as in `Read|Bash`, when either one counts.
 
 A `command` grader runs one program without a shell, so `&&`, pipes and redirects are rejected; `python3` runs
 the runner's own Python. A `budget` grader sets `max_cost_usd`, `max_input_tokens` or both, and fails a run that

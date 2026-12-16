@@ -36,7 +36,9 @@ Carry the original goal, intended limits and project constraints into every assi
 identify edits. Compare prior findings only during adjudication. Keep researchers independent of previous reports.
 
 - **Default:** review only uncommitted edits attributable to this chat, including earlier turns and fixes.
-  `fresh` keeps that scope. Never widen the scope when attribution is unclear.
+  `fresh` keeps that scope. Never widen the scope when attribution is unclear. An edit outside the scope appears only
+  on the Not reviewed line, with a note when it will go into the same commit; never diagnose it, rate it, suggest a
+  fix or a test for it, or make it a finding, even when it looks wrong.
 - **All or full:** review the whole uncommitted change set only when `all` or `full` explicitly describes the
   review scope, including “review all uncommitted changes”. Ignore incidental uses such as “check all error paths”.
 - **Other scopes:** `staged` selects the index plus any eligible untracked files explicitly named for inclusion.
@@ -51,8 +53,9 @@ identify edits. Compare prior findings only during adjudication. Keep researcher
 
 **Who reviews:** measure the eligible diff with
 `python "$HOME/.hawk-tools/diff-size.py" --max-files 10 --max-lines 300 [--staged] -- <eligible paths>`, which counts
-untracked files and their lines too; name the paths unless the scope is `all` or `full`. If the script cannot run,
-count with `git diff --shortstat` plus the eligible untracked files and their lines.
+untracked files and their lines too; name the paths unless the scope is `all` or `full`. Run it as a command of its
+own from the repository folder, never joined to `cd` or another command. If the script cannot run, count with
+`git diff --shortstat` plus the eligible untracked files and their lines.
 
 - **Main agent alone:** only when the measure is within the size limit and the change touches none of the risky
   areas below.
@@ -65,9 +68,9 @@ count with `git diff --shortstat` plus the eligible untracked files and their li
   only when its last two reviews in this chat found nothing in it and none of its files changed since, and list it on
   the report's Not re-reviewed line; one empty review is not enough. Otherwise run the whole assignment again, not
   only the changed files, and decide who reviews them by Who reviews, measuring only the files of the assignments to
-  run again. A review the main agent did alone counts as one assignment. When the earlier reviews are no longer
-  visible in the chat, review everything. The knowledge and agent compatibility pass always covers the whole change,
-  even when the docs assignment is skipped.
+  run again. A review the main agent did alone counts as one assignment. Earlier reviews the user describes or
+  quotes in the request count as visible; only when no account of them is in the chat, review everything. The
+  knowledge and agent compatibility pass always covers the whole change, even when the docs assignment is skipped.
 - A user's single-agent or sub-agent request overrides this. If delegation is unavailable, review alone and explain
   the fallback once.
 
@@ -140,7 +143,7 @@ Knowledge and agent compatibility: passed.  *(or blocked / not verified, with fi
 
 Ready to commit the requested scope from review perspective.  *(Only when ready. Use "Ready to commit from review perspective." only for unrestricted `all` or `full` reviews.)*
 
-Not reviewed (outside requested scope): `path/to/Other.swift`.  *(only when scoped)*
+Not reviewed (outside requested scope): `path/to/Other.swift`.  *(only when scoped; add "goes into the same commit" for an edit sharing a reviewed file)*
 
 Not re-reviewed: `path/or/area` — clean in the last two reviews in this chat and unchanged since.  *(only on repeat reviews)*
 

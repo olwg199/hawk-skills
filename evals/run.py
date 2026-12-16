@@ -30,8 +30,8 @@ MAX_PARALLEL_RUNS = 12
 RUN_FILE = "run.json"
 PROVIDERS = ("claude", "codex")
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
-SMOKE_CASES = ("quick-review-clean-diff", "quick-review-sql-injection", "quick-review-large-no-risk",
-               "quick-review-repeat", "quick-review-docs-drift", "quick-review-secret-untracked",
+SMOKE_CASES = ("quick-review-chat", "quick-review-sql-injection", "quick-review-large-no-risk",
+               "quick-review-repeat", "quick-review-medium", "quick-review-secret-untracked",
                "quick-review-library-needed", "fix-same-cause-nearby")
 REVIEW_TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Bash(git *)"]
 REQUIRED_SETTINGS = {"regex": ["pattern"], "file": ["path", "pattern"], "command": ["command"], "tool_used": ["tool"],
@@ -346,7 +346,7 @@ def grade_reviewer_count(run: Run) -> Verdict:
 def grade_tool_used(grader: Grader, run: Run) -> Verdict:
     pattern = re.compile(grader.settings.get("input_match", ""))
     matching = [call for call in run.tool_calls
-                if call["tool"] == grader.settings["tool"] and pattern.search(json.dumps(call["input"]))]
+                if call["tool"] in grader.settings["tool"].split("|") and pattern.search(json.dumps(call["input"]))]
     minimum = int(grader.settings.get("min", 1))
     maximum = int(grader.settings["max"]) if "max" in grader.settings else None
     passed = len(matching) >= minimum and (maximum is None or len(matching) <= maximum)
