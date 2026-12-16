@@ -6,10 +6,10 @@ rules live in [shared review core](review-core.md); candidate reporting and the 
 
 ## Phase 1 — Inventory and routing
 
-In delegated mode the main agent inventories, resolves scope and writes the brief. Read hunks only as needed
-to attribute edits or route work. Leave defect discovery to the researchers. As results arrive, verify
-independent candidates and reconcile coverage while other assignments run. Wait for outstanding evidence
-before deciding readiness. Never repeat repository discovery just to stay busy.
+In delegated mode the main agent inventories, resolves scope and writes the assignments, reading hunks only as
+needed to attribute edits or route work. As results arrive, verify independent candidates and reconcile coverage
+while other assignments run; wait for outstanding evidence before deciding readiness. Never repeat repository
+discovery just to stay busy.
 
 1. **Change inventory:**
    - Resolve [scope](../SKILL.md#invocation-focus) before reading diffs. For chat and latest, start with actual
@@ -36,8 +36,8 @@ before deciding readiness. Never repeat repository discovery just to stay busy.
 2. **Intent snapshot:** for each area, state what users rely on, what is best-effort, and which limits the user
    accepted. Include the cost of failure and the scale of the project. Separate stated requirements from inference.
    If a missing decision changes what counts as a defect, ask as the report format directs. Keep earlier reports
-   out of the brief.
-3. **Repo instructions:** list for the brief the paths of applicable root and directory-local `AGENTS.md`,
+   out of the assignments.
+3. **Repo instructions:** list for the assignments the paths of applicable root and directory-local `AGENTS.md`,
    `AGENTS.override.md`, `CLAUDE.md`, optional `CODEX.md` / `GEMINI.md` if present, directly applicable `.codex/*.md` /
    `.agents/*.md` / `.agents/rules/*.md`; the researcher reads them and finds the affected docs/knowledge (excluding
    [build history](agent-instruction-layout.md#build-history)). In single-agent mode, the main agent does both itself.
@@ -53,19 +53,23 @@ before deciding readiness. Never repeat repository discovery just to stay busy.
 ## Phase 2 — Research assignment
 
 In single-agent mode, run one coherent review with the selected lenses + simplification, then Phase 3. In delegated
-mode, pass intent, focus notes, instruction paths, owned paths, and contracts without copying full chat/diff. The
-question covers what the diff can break. Name a file for the researcher to read when the user asked for it or a
-specific claim needs it, and say which claim. A question that only a run on a device or simulator can settle is not
-assigned for code reading. The brief:
+mode, the assignment starts by telling the researcher to read the [researcher brief](researcher-brief.md) by its
+absolute path; the brief holds the fixed rules, so never copy them into the assignment. Then give only the variable
+part, without copying the full chat or diff:
 
 ```text
-Read-only investigation of <bounded area> using <lenses> plus simplification. Do not edit files; run builds/tests only if the user explicitly requested verification.
-Question: <which intended outcome fails, for whom, and under what supported conditions?>.
-Inputs: intent, focus notes, scope and diff command, assigned paths/untracked files, applicable instructions, clear-code rules (references/code-clarity.md), review core (references/review-core.md — read only Review lenses), candidate rules (absolute path of references/adjudication.md — read only Candidate reporting, Simpler approaches, High-value test suggestions), connecting contracts.
-What to read: your assigned diff, the project's own files it directly touches or depends on (definitions, callers, nearby tests), and the files the assignment names. Read beyond that only to settle a specific claim about the diff, naming the claim first. Read dependency sources (node_modules, vendored code, framework internals) only when a candidate depends on how the library itself behaves, and then only the function that settles it. Read docs only to confirm a specific guess, and only the section about it. Stop when every changed hunk is read and each concern is settled, ruled out or has its missing check named; a concern you cannot settle this way goes back as an unknown.
-Compatibility (in one researcher's brief only, with the whole eligible file list): after reading the diff, run the fast path or the full pass of the knowledge and agent compatibility check as defined in its section of the skill (absolute path of SKILL.md); when unsure, run the full pass. For the full pass, run the scoped checks of its reference (absolute path of references/knowledge-compatibility.md) and read what they require; the What to read bound does not limit this check. Return its candidates in the same packet shape.
-Return a compact coverage summary (paths/behavior inspected, contracts checked, gaps) and candidate packets: category, current path/lines, claim, concrete signal, trigger and suspected outcome or simpler alternative, supporting evidence, counterevidence, unknowns, exact missing verification, claim confidence, and impact/value separately. Do not apply the final finding threshold or discard a concrete concern merely because one evidence link remains unverified. Return relevant test ideas separately, and name any check the repo instructions require before commit. The main agent decides what reaches the final review.
+Read <absolute path of references/researcher-brief.md> first.
+Area: <bounded area>. Lenses: <lenses>.
+Question: <which intended outcome fails, for whom, and under what supported conditions?>
+Intent and focus notes: <what users rely on, what is best-effort, accepted limits>.
+Scope and diff command: <command>. Assigned paths: <paths and untracked files>.
+Instructions: <applicable instruction paths>. Contracts: <connecting contracts>.
+Verification: <commands the user asked to run, or "none">.
+Compatibility: <only for one researcher: "run the pass" with the whole eligible file list and the absolute path of SKILL.md>.
 ```
+
+Name a file for the researcher to read when the user asked for it or a specific claim needs it, and say which claim.
+A question that only a run on a device or simulator can settle is not assigned for code reading.
 
 ## Phase 3 — Main-agent adjudication
 
@@ -83,9 +87,8 @@ Return a compact coverage summary (paths/behavior inspected, contracts checked, 
   proves more complex, escalate the open question to Medium. Escalate a consequential question still
   unresolved at Medium to High. Pass only that question, relevant evidence and necessary context to a fresh
   researcher. Do not repeat the area's review. Coverage summaries never appear in the final review.
-- For each candidate, read whatever settles it: current source, diff, callers, contracts, docs and counterevidence. Do
-  not search for new findings yourself; a defect you notice while verifying goes through the same gate as researcher
-  candidates. First establish what the area promises. Then check the trigger, consequence, evidence, independent
+- For each candidate, read whatever settles it: current source, diff, callers, contracts, docs and counterevidence.
+  First establish what the area promises. Then check the trigger, consequence, evidence, independent
   failures and cost of a proportionate remedy against the final finding gate.
 - Compare repeated reports by cause and observable outcome during adjudication only. Keep researchers fresh.
   Deduplicate code and compatibility candidates, and apply the

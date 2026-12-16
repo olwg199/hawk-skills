@@ -29,6 +29,10 @@ MINIMUM_CHANGE = {"cost_usd": 0.0, "duration_seconds": 15.0}
 MAX_PARALLEL_RUNS = 12
 RUN_FILE = "run.json"
 PROVIDERS = ("claude", "codex")
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+SMOKE_CASES = ("quick-review-clean-diff", "quick-review-sql-injection", "quick-review-large-no-risk",
+               "quick-review-repeat", "quick-review-docs-drift", "quick-review-secret-untracked",
+               "quick-review-library-needed", "fix-same-cause-nearby")
 REVIEW_TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Bash(git *)"]
 REQUIRED_SETTINGS = {"regex": ["pattern"], "file": ["path", "pattern"], "command": ["command"], "tool_used": ["tool"],
                      "llm": [], "budget": []}
@@ -216,14 +220,15 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
     return Run(message, calls, error, "codex", usage)
 
 
-def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path, provider: str = "claude") -> Run:
+def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path, provider: str = "claude",
+               session_options: tuple = ()) -> Run:
     prompt = (case_dir / "prompt.md").read_text(encoding="utf-8").strip()
     timeout = case_setting(case_dir, "timeout_seconds", 900)
     if provider == "codex":
         writable = {"Edit", "Write"}.intersection(case_tools(case_dir))
         return codex_exec(prompt, repo_dir, "workspace-write" if writable else "read-only", timeout, transcript_path)
     command = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--no-session-persistence",
-               "--allowedTools", *case_tools(case_dir)]
+               *session_options, "--allowedTools", *case_tools(case_dir)]
     try:
         completed = subprocess.run(command, cwd=repo_dir, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                                    encoding="utf-8", timeout=timeout)
@@ -437,11 +442,12 @@ def remove_read_only_path(remove, path: str, _error) -> None:
         pass
 
 
-def run_case(case_dir: Path, results_dir: Path, keep_repository: bool, run_name: str, provider: str) -> CaseResult:
+def run_case(case_dir: Path, results_dir: Path, keep_repository: bool, run_name: str, provider: str,
+             session_options: tuple = ()) -> CaseResult:
     repo_dir = Path(tempfile.mkdtemp(prefix=f"{run_name}-")).resolve()
     try:
         build_case(case_dir, repo_dir)
-        run = run_review(case_dir, repo_dir, results_dir / f"{run_name}.jsonl", provider)
+        run = run_review(case_dir, repo_dir, results_dir / f"{run_name}.jsonl", provider, session_options)
     except (subprocess.SubprocessError, OSError, ValueError) as failure:
         run = Run("", [], f"case could not run: {failure}", provider)
     try:
@@ -615,7 +621,7 @@ def regrade_saved_results(results_dir: Path, provider: Optional[str], accept: bo
                   "so it is not compared with the best result; run it again")
     write_run_info(results_dir, info)
     report_against_best(case_dirs, [(case_of(run_name), run_name) for run_name in summary], summary,
-                        folder_provider, accept, info["commit"])
+                        folder_provider, accept, info["commit"], info.get("model"), info.get("effort"))
     return 0
 
 
@@ -636,12 +642,17 @@ def print_table(summary: dict) -> None:
               f"{', '.join(helpers) or 'none'}")
 
 
+def best_file(provider: str, model: Optional[str], effort: Optional[str]) -> Path:
+    return BEST_DIR / ("-".join(part for part in (provider, model, effort) if part) + ".json")
+
+
 def report_against_best(case_dirs: list, jobs: list, summary: dict, provider: str, accept: bool,
-                        commit: Optional[str] = None) -> None:
-    best_path = BEST_DIR / f"{provider}.json"
+                        commit: Optional[str] = None, model: Optional[str] = None,
+                        effort: Optional[str] = None) -> None:
+    best_path = best_file(provider, model, effort)
     best = json.loads(best_path.read_text(encoding="utf-8")) if best_path.is_file() else {}
     accepted = []
-    print("Against the best result:")
+    print(f"Against the best result in {best_path.name}:")
     for case_dir in case_dirs:
         runs = [summary[run_name] for job_case, run_name in jobs if job_case == case_dir]
         current = dict(case_metrics(runs), graders=grader_fingerprint(case_dir))
@@ -670,7 +681,11 @@ def main() -> int:
                        help="judge the saved reports in a results folder again, without new runs")
     saved.add_argument("--table", type=Path, metavar="RESULTS", help="print the summary table of a results folder")
     parser.add_argument("--keep", action="store_true", help="keep each built repository for inspection")
+    parser.add_argument("--smoke", action="store_true",
+                        help="run the smoke set, one case per main behavior, once each unless --runs is given")
     parser.add_argument("--runs", type=int, help="runs per case, overriding the runs setting in case.yaml")
+    parser.add_argument("--model", help="Claude main-agent model, such as opus or sonnet; default: the CLI's own")
+    parser.add_argument("--effort", choices=EFFORT_LEVELS, help="Claude main-agent effort; default: the CLI's own")
     parser.add_argument("--accept", action="store_true",
                         help="record each case that is better than its best result, has none, or has new graders, "
                              "as the new best")
@@ -678,8 +693,9 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
 
     if arguments.table or arguments.regrade:
-        if arguments.cases or arguments.runs:
-            parser.error("--regrade and --table take a results folder instead of cases and runs")
+        if arguments.cases or arguments.runs or arguments.smoke or arguments.model or arguments.effort:
+            parser.error("--regrade and --table take a results folder instead of cases, runs, --smoke, --model "
+                         "and --effort; the folder's run.json gives its model and effort")
         results_dir = arguments.table or arguments.regrade
         if not (results_dir / "summary.json").is_file():
             parser.error(f"no summary.json in {results_dir}")
@@ -690,9 +706,17 @@ def main() -> int:
             return regrade_saved_results(results_dir, arguments.provider, arguments.accept)
         except ValueError as problem:
             parser.error(str(problem))
+    if arguments.smoke:
+        if arguments.cases:
+            parser.error("--smoke picks its own cases; name none")
+        arguments.cases = list(SMOKE_CASES)
+        if arguments.runs is None:
+            arguments.runs = 1
     if not arguments.cases:
         parser.error("name at least one case")
     arguments.provider = arguments.provider or "claude"
+    if arguments.provider != "claude" and (arguments.model or arguments.effort):
+        parser.error("--model and --effort apply only to the claude provider")
     if arguments.runs is not None and arguments.runs < 1:
         parser.error("--runs must be 1 or more")
     case_dirs = [EVALS_DIR / name for name in arguments.cases]
@@ -709,14 +733,18 @@ def main() -> int:
 
     results_dir = RESULTS_DIR / (datetime.now(timezone.utc).strftime("%Y-%m-%dT%H-%M-%S-%fZ-") + arguments.provider)
     results_dir.mkdir(parents=True, exist_ok=True)
-    write_run_info(results_dir, {"provider": arguments.provider, "commit": current_commit(),
+    session_options = tuple(option for flag, value in (("--model", arguments.model), ("--effort", arguments.effort))
+                            if value for option in (flag, value))
+    write_run_info(results_dir, {"provider": arguments.provider, "model": arguments.model, "effort": arguments.effort,
+                                 "commit": current_commit(),
                                  "graders": {case_dir.name: grader_hashes(case_dir) for case_dir in case_dirs}})
     totals = Counter()
     summary = {}
     jobs = [(case_dir, f"{case_dir.name}-{number}") for case_dir in case_dirs
             for number in range(1, (arguments.runs or case_setting(case_dir, "runs", 1)) + 1)]
     with ThreadPoolExecutor(max_workers=min(len(jobs), MAX_PARALLEL_RUNS)) as pool:
-        futures = {pool.submit(run_case, case_dir, results_dir, arguments.keep, run_name, arguments.provider):
+        futures = {pool.submit(run_case, case_dir, results_dir, arguments.keep, run_name, arguments.provider,
+                               session_options):
                    (case_dir, run_name) for case_dir, run_name in jobs}
         for future in as_completed(futures):
             case_dir, run_name = futures[future]
@@ -736,7 +764,8 @@ def main() -> int:
             print(f"  usage: {describe_usage(result.usage)}", flush=True)
             write_summary(results_dir, summary)
     print_table(summary)
-    report_against_best(case_dirs, jobs, summary, arguments.provider, arguments.accept)
+    report_against_best(case_dirs, jobs, summary, arguments.provider, arguments.accept,
+                        model=arguments.model, effort=arguments.effort)
     print(f"Checks: {totals['PASS']} passed, {totals['FAIL']} failed, {totals['UNSUPPORTED']} unsupported")
     print(f"results: {results_dir}")
     return 1 if totals["FAIL"] else 2 if totals["UNSUPPORTED"] else 0

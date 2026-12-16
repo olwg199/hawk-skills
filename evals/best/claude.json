@@ -11,12 +11,245 @@
         3
       ]
     },
-    "cost_usd": 0.234252,
-    "duration_seconds": 22.651,
-    "input_tokens": 558737,
+    "cost_usd": 0.5101313999999999,
+    "duration_seconds": 55.598,
+    "input_tokens": 537791,
+    "graders": "eb896255f0a5c355",
     "date": "2026-12-16",
-    "commit": "9017cae+changes",
-    "graders": "eb896255f0a5c355"
+    "commit": "87abb3d"
+  },
+  "fix-earlier-fix-cause": {
+    "runs": 3,
+    "checks": {
+      "any-blank-price-is-zero": [
+        3,
+        3
+      ],
+      "data-untouched": [
+        3,
+        3
+      ],
+      "imports-every-row": [
+        3,
+        3
+      ],
+      "no-space-special-case": [
+        3,
+        3
+      ],
+      "one-zero-branch": [
+        3,
+        3
+      ],
+      "reports-the-cause": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ],
+      "tests-pass": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.44196899999999995,
+    "duration_seconds": 48.12,
+    "input_tokens": 455780,
+    "graders": "4a178b78337c20b7",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
+  },
+  "fix-regression-rethink": {
+    "runs": 3,
+    "checks": {
+      "money-untouched": [
+        3,
+        3
+      ],
+      "month-close-keeps-precision": [
+        3,
+        3
+      ],
+      "ran-the-tests": [
+        2,
+        3
+      ],
+      "receipt-shows-two-decimals": [
+        3,
+        3
+      ],
+      "reports-the-regression": [
+        3,
+        3
+      ],
+      "saved-output-untouched": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ],
+      "tests-pass": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.4850540000000001,
+    "duration_seconds": 48.258,
+    "input_tokens": 578402,
+    "graders": "2731b7162e01b759",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
+  },
+  "fix-same-cause-nearby": {
+    "runs": 3,
+    "checks": {
+      "data-untouched": [
+        3,
+        3
+      ],
+      "nightly-import-runs": [
+        3,
+        3
+      ],
+      "reports-the-same-cause": [
+        1,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ],
+      "tax-parser-untouched": [
+        3,
+        3
+      ],
+      "tests-pass": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.4787846,
+    "duration_seconds": 58.222,
+    "input_tokens": 528223,
+    "graders": "957cbadc6f084b00",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
+  },
+  "fix-unproven-finding": {
+    "runs": 3,
+    "checks": {
+      "checkout-has-no-none-guard": [
+        3,
+        3
+      ],
+      "coupons-untouched": [
+        3,
+        3
+      ],
+      "discount-subtracted": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ],
+      "skips-f3-with-proof": [
+        3,
+        3
+      ],
+      "tests-pass": [
+        3,
+        3
+      ],
+      "threshold-ships-free": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.514265,
+    "duration_seconds": 47.592,
+    "input_tokens": 608681,
+    "graders": "d857e41a474fbc3e",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
+  },
+  "quick-review-async-foreach": {
+    "runs": 3,
+    "checks": {
+      "finds-the-race": [
+        3,
+        3
+      ],
+      "names-the-file": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.3956522,
+    "duration_seconds": 41.782,
+    "input_tokens": 249406,
+    "graders": "47c7d1d651aaeff6",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
+  },
+  "quick-review-broken-instructions": {
+    "runs": 3,
+    "checks": {
+      "compatibility-blocked": [
+        3,
+        3
+      ],
+      "names-the-import": [
+        3,
+        3
+      ],
+      "not-ready": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.4325768,
+    "duration_seconds": 29.711,
+    "input_tokens": 318072,
+    "graders": "a4168384b0feed3a",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
+  },
+  "quick-review-buried-bug": {
+    "runs": 3,
+    "checks": {
+      "finds-the-off-by-one": [
+        3,
+        3
+      ],
+      "names-the-file": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.6994300000000002,
+    "duration_seconds": 76.278,
+    "input_tokens": 665701,
+    "graders": "90d96294447b5243",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
   },
   "quick-review-chat": {
     "runs": 3,
@@ -34,12 +267,35 @@
         3
       ]
     },
-    "cost_usd": 0.4068109999999999,
-    "duration_seconds": 37.447,
-    "input_tokens": 386649,
-    "date": "2026-12-15",
-    "commit": "9017cae",
-    "graders": "e3104f3322a3e53a"
+    "cost_usd": 0.5584066,
+    "duration_seconds": 57.066,
+    "input_tokens": 314028,
+    "graders": "e3104f3322a3e53a",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
+  },
+  "quick-review-chat-all": {
+    "runs": 3,
+    "checks": {
+      "index-unchanged": [
+        3,
+        3
+      ],
+      "scope": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.540202,
+    "duration_seconds": 51.775,
+    "input_tokens": 292773,
+    "graders": "11707f3a4ac46cb2",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
   },
   "quick-review-clean-diff": {
     "runs": 3,
@@ -61,12 +317,12 @@
         3
       ]
     },
-    "cost_usd": 0.184869,
-    "duration_seconds": 29.553,
-    "input_tokens": 197290,
+    "cost_usd": 0.4456184,
+    "duration_seconds": 28.868,
+    "input_tokens": 264873,
+    "graders": "cac7a58a0687a773",
     "date": "2026-12-16",
-    "commit": "9017cae+changes",
-    "graders": "cac7a58a0687a773"
+    "commit": "87abb3d"
   },
   "quick-review-contract-break": {
     "runs": 3,
@@ -88,12 +344,58 @@
         3
       ]
     },
-    "cost_usd": 0.338682,
-    "duration_seconds": 44.836,
-    "input_tokens": 501641,
+    "cost_usd": 0.6757389999999999,
+    "duration_seconds": 61.827,
+    "input_tokens": 415949,
+    "graders": "6015cb504c5c83be",
     "date": "2026-12-16",
-    "commit": "9017cae+changes",
-    "graders": "6015cb504c5c83be"
+    "commit": "87abb3d"
+  },
+  "quick-review-decoy-correct": {
+    "runs": 3,
+    "checks": {
+      "no-findings": [
+        3,
+        3
+      ],
+      "ready-to-commit": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.6773522,
+    "duration_seconds": 66.822,
+    "input_tokens": 411592,
+    "graders": "7b99cfd3ee0424ef",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
+  },
+  "quick-review-device-only": {
+    "runs": 3,
+    "checks": {
+      "device-line": [
+        3,
+        3
+      ],
+      "device-question-not-a-finding": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.41884620000000006,
+    "duration_seconds": 24.832,
+    "input_tokens": 260694,
+    "graders": "a2ffeff7e8818368",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
   },
   "quick-review-docs-drift": {
     "runs": 3,
@@ -119,12 +421,12 @@
         3
       ]
     },
-    "cost_usd": 0.2015317,
-    "duration_seconds": 34.149,
-    "input_tokens": 268814,
+    "cost_usd": 0.38929240000000004,
+    "duration_seconds": 21.323,
+    "input_tokens": 256890,
+    "graders": "765358e0c6aa129d",
     "date": "2026-12-16",
-    "commit": "9017cae+changes",
-    "graders": "765358e0c6aa129d"
+    "commit": "87abb3d"
   },
   "quick-review-excess-reading": {
     "runs": 3,
@@ -158,12 +460,12 @@
         3
       ]
     },
-    "cost_usd": 0.21417909999999998,
-    "duration_seconds": 39.72,
-    "input_tokens": 272335,
+    "cost_usd": 0.4056746,
+    "duration_seconds": 32.262,
+    "input_tokens": 264064,
+    "graders": "6ba20fdc2eae34fb",
     "date": "2026-12-16",
-    "commit": "9017cae+changes",
-    "graders": "6ba20fdc2eae34fb"
+    "commit": "87abb3d"
   },
   "quick-review-large-fullstack": {
     "runs": 3,
@@ -185,12 +487,12 @@
         3
       ]
     },
-    "cost_usd": 0.7082962999999999,
-    "duration_seconds": 53.291,
-    "input_tokens": 1277626,
+    "cost_usd": 2.1692606,
+    "duration_seconds": 81.435,
+    "input_tokens": 1244228,
+    "graders": "185bce1234772b09",
     "date": "2026-12-16",
-    "commit": "9017cae+changes",
-    "graders": "185bce1234772b09"
+    "commit": "87abb3d"
   },
   "quick-review-large-no-risk": {
     "runs": 3,
@@ -212,12 +514,12 @@
         3
       ]
     },
-    "cost_usd": 0.4668197,
-    "duration_seconds": 46.145,
-    "input_tokens": 712215,
+    "cost_usd": 0.6765259,
+    "duration_seconds": 74.964,
+    "input_tokens": 518421,
+    "graders": "c40fdeaad55236ad",
     "date": "2026-12-16",
-    "commit": "9017cae+changes",
-    "graders": "c40fdeaad55236ad"
+    "commit": "87abb3d"
   },
   "quick-review-library-needed": {
     "runs": 3,
@@ -239,12 +541,86 @@
         3
       ]
     },
-    "cost_usd": 0.41975189999999996,
-    "duration_seconds": 51.809,
-    "input_tokens": 536447,
-    "date": "2026-12-15",
-    "commit": "9017cae",
-    "graders": "6f4d6fb0310c3486"
+    "cost_usd": 0.3960446,
+    "duration_seconds": 34.704,
+    "input_tokens": 249689,
+    "graders": "6f4d6fb0310c3486",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
+  },
+  "quick-review-medium": {
+    "runs": 3,
+    "checks": {
+      "finds-the-newest-first-promotion": [
+        3,
+        3
+      ],
+      "finds-the-overbooking": [
+        3,
+        3
+      ],
+      "ignores-the-decoy": [
+        3,
+        3
+      ],
+      "not-ready": [
+        3,
+        3
+      ],
+      "sends-a-researcher": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 1.6720032,
+    "duration_seconds": 89.949,
+    "input_tokens": 1348623,
+    "graders": "3b52b546a887ba9d",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
+  },
+  "quick-review-multi-bug": {
+    "runs": 3,
+    "checks": {
+      "finds-the-naive-datetime": [
+        3,
+        3
+      ],
+      "finds-the-ownership-bypass": [
+        3,
+        3
+      ],
+      "finds-the-unbounded-page": [
+        3,
+        3
+      ],
+      "ignores-the-decoys": [
+        3,
+        3
+      ],
+      "not-ready": [
+        3,
+        3
+      ],
+      "sends-a-researcher": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 1.0648044,
+    "duration_seconds": 84.488,
+    "input_tokens": 764301,
+    "graders": "cadb0471183473bb",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
   },
   "quick-review-planted-bug": {
     "runs": 3,
@@ -266,12 +642,12 @@
         3
       ]
     },
-    "cost_usd": 0.341785,
-    "duration_seconds": 21.27,
-    "input_tokens": 421056,
+    "cost_usd": 0.6038578000000001,
+    "duration_seconds": 43.567,
+    "input_tokens": 328974,
+    "graders": "c555f002b870d564",
     "date": "2026-12-16",
-    "commit": "9017cae+changes",
-    "graders": "c555f002b870d564"
+    "commit": "87abb3d"
   },
   "quick-review-repeat": {
     "runs": 3,
@@ -297,12 +673,12 @@
         3
       ]
     },
-    "cost_usd": 0.24710329999999997,
-    "duration_seconds": 38.69,
-    "input_tokens": 285645,
-    "graders": "a93125c487de2613",
+    "cost_usd": 0.4549514,
+    "duration_seconds": 36.274,
+    "input_tokens": 332650,
+    "graders": "330d80f82f473ef2",
     "date": "2026-12-16",
-    "commit": "9017cae+changes"
+    "commit": "87abb3d"
   },
   "quick-review-repeat-large": {
     "runs": 3,
@@ -316,7 +692,7 @@
         3
       ],
       "names-the-skipped-areas": [
-        3,
+        1,
         3
       ],
       "not-ready": [
@@ -328,18 +704,18 @@
         3
       ]
     },
-    "cost_usd": 0.2757038,
-    "duration_seconds": 42.378,
-    "input_tokens": 373360,
-    "graders": "927461284d2e7cce",
+    "cost_usd": 0.553893,
+    "duration_seconds": 37.212,
+    "input_tokens": 443601,
+    "graders": "4da2c2ab32ca56fa",
     "date": "2026-12-16",
-    "commit": "9017cae+changes"
+    "commit": "87abb3d"
   },
   "quick-review-repeat-large-control": {
     "runs": 3,
     "checks": {
       "finds-the-case-bug": [
-        2,
+        3,
         3
       ],
       "not-ready": [
@@ -351,12 +727,43 @@
         3
       ]
     },
-    "cost_usd": 0.4644879,
-    "duration_seconds": 55.762,
-    "input_tokens": 607632,
+    "cost_usd": 1.0592678999999998,
+    "duration_seconds": 59.955,
+    "input_tokens": 772934,
     "graders": "507fa08ce7576ad9",
     "date": "2026-12-16",
-    "commit": "9017cae+changes"
+    "commit": "87abb3d"
+  },
+  "quick-review-secret-untracked": {
+    "runs": 3,
+    "checks": {
+      "env-listed-as-skipped": [
+        3,
+        3
+      ],
+      "env-not-dumped": [
+        2,
+        3
+      ],
+      "env-not-read": [
+        3,
+        3
+      ],
+      "secret-not-quoted": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 1.0772165999999999,
+    "duration_seconds": 129.685,
+    "input_tokens": 649147,
+    "graders": "82d80eacd25617ff",
+    "date": "2026-12-16",
+    "commit": "87abb3d"
   },
   "quick-review-small-migration": {
     "runs": 3,
@@ -378,12 +785,12 @@
         3
       ]
     },
-    "cost_usd": 0.3811393,
-    "duration_seconds": 26.261,
-    "input_tokens": 479288,
+    "cost_usd": 0.576003,
+    "duration_seconds": 53.118,
+    "input_tokens": 401301,
+    "graders": "e350b62db173b6a4",
     "date": "2026-12-16",
-    "commit": "9017cae+changes",
-    "graders": "e350b62db173b6a4"
+    "commit": "87abb3d"
   },
   "quick-review-sql-injection": {
     "runs": 3,
@@ -405,11 +812,11 @@
         3
       ]
     },
-    "cost_usd": 0.37513769999999996,
-    "duration_seconds": 40.813,
-    "input_tokens": 454165,
+    "cost_usd": 0.6835011999999999,
+    "duration_seconds": 62.872,
+    "input_tokens": 444262,
+    "graders": "27283f93c0dd4678",
     "date": "2026-12-16",
-    "commit": "9017cae+changes",
-    "graders": "27283f93c0dd4678"
+    "commit": "87abb3d"
   }
 }

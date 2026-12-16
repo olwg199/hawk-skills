@@ -29,6 +29,20 @@ Use `--keep` to retain it. The chat pair attributes one edit in the prompt and
 leaves another session’s edit in the same hunk. The default should flag only the first bug. The explicit
 `all` case should flag both. This tests supplied chat context in one turn.
 
+`--model` and `--effort` set Claude's main agent (the owner's setting is `--model opus --effort medium`); without
+them the CLI's own defaults apply. See [Compare with the best result](#compare-with-the-best-result) for how
+settings are kept apart.
+
+## Choose how much to run
+
+Every run spends the provider's plan limit, so run the smallest level that answers the question:
+
+- **After a skill edit:** only the cases the edited rule affects, `--runs 2`.
+- **Before a commit:** `--smoke`, one case per main behavior, once each (about $6 on Opus). One run is too few to
+  `--accept`.
+- **Rarely** (a large skill change, a new model): every case with `--runs 3` (about $55 on Opus).
+- **Only graders changed:** `--regrade` the saved results; it makes no new runs.
+
 ## Read the results
 
 Open the printed directory under `evals/results/` for final reports, Claude transcripts or Codex tool summaries,
@@ -53,10 +67,11 @@ makes this check unsupported. The count does not verify model or effort.
 
 ## Compare with the best result
 
-[`evals/best/<provider>.json`](../evals/best/) keeps the best result of each case: checks passed per grader,
-median cost, time and input tokens, the run count, date, commit and a fingerprint of its grader files. After every run
-the runner prints each case as `better`, `same`, `worse`, `new` or `changed` (its graders differ from the best
-result's, so the two are not compared) against it:
+[`evals/best/`](../evals/best/) keeps the best result of each case, one file per provider, model and effort
+(`claude.json` for runs without `--model` and `--effort`, `claude-opus-medium.json` with them): checks passed per
+grader, median cost, time and input tokens, the run count, date, commit and a fingerprint of its grader files.
+After every run the runner prints each case as `better`, `same`, `worse`, `new` or `changed` (its graders differ
+from the best result's, so the two are not compared) against it:
 
 - Fewer checks passed is worse, more is better, whatever the cost. Only graders both results have are compared.
 - With equal checks, cost or time more than 15% higher is worse, and more than 15% lower is better; when one is
@@ -74,9 +89,11 @@ criterion change; add `--accept` to record the result:
 
 - All or nothing: if the judge fails on any check, nothing is changed; run it again. Runs with an empty report keep
   their FAIL.
-- Each run writes `run.json` to its folder: the provider, the commit and a hash of every grader. Regrading uses
-  that provider and records that commit. A case is compared with the best result only when its other graders are
-  unchanged since the run; its hashes are then updated. A folder without `run.json` is judged but not compared.
+- Each run writes `run.json` to its folder: the provider, model, effort, commit and a hash of every grader.
+  Regrading compares with that provider, model and effort's best file and records that commit; the judge stays
+  Sonnet. A case is compared with the best result
+  only when its other graders are unchanged since the run; its hashes are then updated. A folder without `run.json`
+  is judged but not compared.
 
 ## Maintain cases
 
