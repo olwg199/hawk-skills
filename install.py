@@ -10,6 +10,7 @@ from typing import Optional
 
 REPO_DIR = Path(os.path.abspath(os.path.dirname(__file__)))
 SKILLS_DIR = REPO_DIR / "skills"
+TOOLS_DIR = REPO_DIR / "tools"
 PUBLIC_REMOTE_URL = "https://github.com/olwg199/hawk-skills.git"
 SSH_PUSH_REMOTE_URL = "git@github.com:olwg199/hawk-skills.git"
 SSH_ORIGIN_URLS = {"git@github.com:olwg199/hawk-skills.git", "ssh://git@github.com/olwg199/hawk-skills.git"}
@@ -215,6 +216,11 @@ def save_repo_path() -> None:
     ok("repo path saved to ~/.hawk-skills-repo")
 
 
+def link_tools() -> None:
+    set_directory_link(HOME / ".hawk-tools", TOOLS_DIR)
+    ok("tools linked at ~/.hawk-tools")
+
+
 def normalize_origin_remote() -> None:
     def git(*arguments: str) -> subprocess.CompletedProcess:
         return subprocess.run(["git", "-C", str(REPO_DIR), *arguments], capture_output=True, text=True)
@@ -257,6 +263,7 @@ def main() -> int:
         return 1
 
     save_repo_path()
+    link_tools()
     normalize_origin_remote()
     for name, install, selected in chosen:
         if selected:

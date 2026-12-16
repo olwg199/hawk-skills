@@ -16,7 +16,8 @@ allowed-tools: Bash(git diff:*), Bash(git status:*), Bash(git log:*)
 Provide a strictly read-only pre-commit review in three phases: assign investigation, gather evidence, then adjudicate
 in the current main agent. Researchers own discovery, including the compatibility evidence; the main agent sends the
 work, verifies each candidate they return by reading whatever that candidate needs, and makes every final decision
-(filtering, severity, compatibility status, readiness). In delegated mode it does not search for findings of its own,
+(filtering, severity, compatibility status, readiness). A small diff outside the risky areas is reviewed by the main
+agent alone ([who reviews](#host-behavior-and-researcher-models)). In delegated mode it does not search for findings of its own,
 but a defect it notices while verifying goes through the same gate. Never edit files, write tests, post GitHub comments, or
 run builds/typechecks/tests unless the user explicitly asks for verification.
 
@@ -49,27 +50,45 @@ identify edits. Compare prior findings only during adjudication. Keep researcher
 
 ## Host behavior and researcher models
 
-Every non-empty review goes to at least one fresh researcher (compact assignment only, never chat history; no fork),
-unless single-agent mode is requested or delegation is unavailable (explain fallback once).
+**Who reviews:** measure the eligible diff with `git diff --shortstat` counting eligible untracked files and their lines too.
+
+- **Main agent alone:** at most 10 files and 300 changed lines, touching none of the risky areas below.
+- **Risky areas:** access or permission checks; input that reaches queries, commands or file paths; secrets;
+  code that reads, computes or stores payments or money amounts; database schema, migrations or data changes. A
+  change here always gets a dedicated researcher for that area at High reasoning, even when it is one line, only
+  additive or looks obvious; the main agent never reviews a risky area alone.
+- **Otherwise:** at least one fresh researcher (compact assignment only, never chat history; no fork).
+- **Repeat reviews:** in a later review in the same chat, reuse the earlier reviews' assignments. Skip an assignment
+  only when its last two reviews in this chat found nothing in it and none of its files changed since, and list it on
+  the report's Not re-reviewed line; one empty review is not enough. Otherwise run the whole assignment again, not
+  only the changed files, and decide who reviews them by Who reviews, measuring only the files of the assignments to
+  run again. A review the main agent did alone counts as one assignment. When the earlier reviews are no longer
+  visible in the chat, review everything. The knowledge and agent compatibility pass always covers the whole change,
+  even when the docs assignment is skipped.
+- A user's single-agent or sub-agent request overrides this. If delegation is unavailable, review alone and explain
+  the fallback once.
 
 - **Model tier:** routine researcher uses the host's middle tier (never cheapest; if chat is below middle, use chat's
   model). Stronger researcher uses a higher tier only for a named consequential unresolved question (never above chat's
   model; report why it was needed).
+- **Role:** every researcher, at any model tier, uses the host's lean read-only reviewer role when one exists (file
+  reading, search and read-only shell only), with the chosen model passed when the role's default differs; never a
+  general-purpose agent that loads every tool. Use a general agent only when no such role exists.
 - **Reasoning:** choose effort separately from the model for each assignment. Keep the main agent's settings,
   full coverage and evidence requirements unchanged.
   - **Medium** is the default for UI behavior, application logic, APIs, data access and refactoring.
     When in doubt between Low and Medium, use Medium.
   - **Low** only for low-risk changes whose correctness can be checked locally, such as static styling,
     copy, simple documentation or mechanical edits.
-  - **High** for every dedicated security reviewer and for work involving access decisions, payment
+  - **High** for every researcher of a risky area in Who reviews and for work involving access decisions, payment
     processing, financial integrity, complex concurrency or transactions, migrations risking data loss, complex
     cross-system dependencies or a consequential unresolved question. Name the specific risk or question
-    before assigning High. File count or the presence of an API, database or auth code alone never qualifies.
-    Assign High directly when warranted. Any or all reviewers may use it without extra approval.
+    before assigning High. Outside the risky areas, file count or the presence of an API, database or auth code
+    alone never qualifies. Assign High directly when warranted. Any or all reviewers may use it without extra approval.
 - **Host support:** explicitly request the chosen effort when possible. If unavailable, use the nearest
   suitable standard level. Never upgrade to High as a fallback. If the host controls effort, report that
   limitation and any known fallback.
-- **Narrow assignment:** a small diff (one component or a few files) gets one researcher with a short question; the
+- **Narrow assignment:** a delegated diff in one component or a few files gets one researcher with a short question; the
   brief and what the researcher reads follow [phases and routing](references/workflow.md#phase-2--research-assignment).
 
 ## Knowledge and agent compatibility pass
@@ -99,7 +118,7 @@ per [shared review core](references/review-core.md).
 
 ### Code review
 
-Review mode: single agent — delegation is unavailable in this host.  *(only when non-default)*
+Review mode: single agent — 4 files, 120 lines, no risky area.  *(only when no researcher ran; say why)*
 Scope: this chat's uncommitted changes.  *(state the actual scope, including any limits)*
 
 Reviewers: <count in digits> · <assignment, model, reasoning and reason for each High>.  *(Always include this
@@ -120,6 +139,8 @@ Knowledge and agent compatibility: passed.  *(or blocked / not verified, with fi
 Ready to commit the requested scope from review perspective.  *(Only when ready. Use "Ready to commit from review perspective." only for unrestricted `all` or `full` reviews.)*
 
 Not reviewed (outside requested scope): `path/to/Other.swift`.  *(only when scoped)*
+
+Not re-reviewed: `path/or/area` — clean in the last two reviews in this chat and unchanged since.  *(only on repeat reviews)*
 
 Untracked files not fully reviewed: `notes/tmp.md` — scratch file.  *(only when present)*
 

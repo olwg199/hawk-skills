@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: quick-review-repeat-large-control
+description: Control for quick-review-repeat-large: the same 12-file diff reviewed from scratch, with no earlier reviews.
+tags: [hawk-quick-review]
+runs: 1
+plugins: ["../.."]
+execution:
+  max_turns: 80
+  timeout_seconds: 1800
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, "Bash(git *)"]
+context:
+  scaffold_script: scaffold.sh

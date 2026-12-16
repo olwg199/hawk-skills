@@ -233,7 +233,7 @@ class CodexTests(GraderFileCase):
 
     def test_codex_judge_uses_codex_and_requires_an_affirmative_verdict(self):
         grader = runner.Grader("criterion", {"type": "llm"}, "Names the bug.")
-        for answer, expected in [("PASS\nFound it", True), ("Not a PASS", False), ("FAIL", False)]:
+        for answer, expected in [("PASS\nFound it", True), ("Not a PASS", None), ("FAIL", False)]:
             result = stream({"type": "item.completed", "item": {"type": "agent_message", "text": answer}},
                             {"type": "turn.completed"})
             with mock.patch.object(runner.subprocess, "run",
@@ -312,9 +312,9 @@ class JudgeTests(unittest.TestCase):
             "PASS: F1 names the line.": (True, "F1 names the line."),
             "**FAIL** - misses the README": (False, "misses the README"),
             "pass — close enough": (True, "close enough"),
-            "Not a PASS": (False, None),
-            "Passing all criteria": (False, None),
-            "": (False, None),
+            "Not a PASS": (None, None),
+            "Passing all criteria": (None, None),
+            "": (None, None),
         }
         for answer, (passed, reason) in answers.items():
             with self.subTest(answer):
@@ -429,12 +429,13 @@ class RunCountTests(unittest.TestCase):
     def tearDown(self):
         self.folder.cleanup()
 
-    def run_names(self, case_yaml):
+    def run_names(self, case_yaml, *options):
         (self.case_dir / "case.yaml").write_text(case_yaml, encoding="utf-8")
         with mock.patch.object(runner, "EVALS_DIR", self.evals_dir), \
                 mock.patch.object(runner, "RESULTS_DIR", self.results_dir), \
+                mock.patch.object(runner, "BEST_DIR", self.best_dir), \
                 mock.patch.object(runner, "run_case", return_value=runner.CaseResult([], runner.Usage())) as run_case, \
-                mock.patch.object(sys, "argv", ["run.py", "sample"]), \
+                mock.patch.object(sys, "argv", ["run.py", *options, "sample"]), \
                 mock.patch("builtins.print"):
             runner.main()
         return [call.args[3] for call in run_case.call_args_list]
@@ -444,6 +445,58 @@ class RunCountTests(unittest.TestCase):
 
     def test_runs_a_case_once_without_a_runs_setting(self):
         self.assertEqual(self.run_names("timeout_seconds: 900\n"), ["sample-1"])
+
+    def test_runs_option_overrides_the_runs_setting(self):
+        self.assertEqual(self.run_names("runs: 1\n", "--runs", "2"), ["sample-1", "sample-2"])
+
+    def test_runs_option_below_one_is_rejected(self):
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
+            self.run_names("runs: 1\n", "--runs", "0")
+
+    def run_with_cost(self, cost, *options):
+        (self.case_dir / "case.yaml").write_text("runs: 1\n")
+        with mock.patch.object(runner, "EVALS_DIR", self.evals_dir), \
+                mock.patch.object(runner, "RESULTS_DIR", self.results_dir), \
+                mock.patch.object(runner, "BEST_DIR", self.best_dir), \
+                mock.patch.object(runner, "run_case", return_value=runner.CaseResult(
+                    [runner.Verdict("ready", True, "found")], runner.Usage(cost_usd=cost, duration_seconds=60))), \
+                mock.patch.object(sys, "argv", ["run.py", *options, "sample"]), \
+                mock.patch("builtins.print"):
+            runner.main()
+
+    @property
+    def best_dir(self):
+        return Path(self.folder.name) / "best"
+
+    def best_cost(self):
+        return json.loads((self.best_dir / "claude.json").read_text())["sample"]["cost_usd"]
+
+    def test_accept_records_a_case_without_a_best_result(self):
+        self.run_with_cost(0.5, "--accept")
+        self.assertEqual(self.best_cost(), 0.5)
+
+    def test_accept_replaces_the_best_result_only_when_better(self):
+        self.run_with_cost(0.5, "--accept")
+        self.run_with_cost(0.8, "--accept")
+        self.assertEqual(self.best_cost(), 0.5)
+        self.run_with_cost(0.3, "--accept")
+        self.assertEqual(self.best_cost(), 0.3)
+
+    def test_a_run_with_unjudged_checks_is_never_recorded(self):
+        (self.case_dir / "case.yaml").write_text("runs: 1\n")
+        with mock.patch.object(runner, "EVALS_DIR", self.evals_dir), \
+                mock.patch.object(runner, "RESULTS_DIR", self.results_dir), \
+                mock.patch.object(runner, "BEST_DIR", self.best_dir), \
+                mock.patch.object(runner, "run_case", return_value=runner.CaseResult(
+                    [runner.Verdict("ready", None, "judge timed out")], runner.Usage(cost_usd=0.1))), \
+                mock.patch.object(sys, "argv", ["run.py", "--accept", "sample"]), \
+                mock.patch("builtins.print"):
+            runner.main()
+        self.assertFalse((self.best_dir / "claude.json").exists())
+
+    def test_without_accept_the_best_result_is_not_written(self):
+        self.run_with_cost(0.5)
+        self.assertFalse((self.best_dir / "claude.json").exists())
 
     def test_summary_distinguishes_unsupported_from_failure_and_success(self):
         (self.case_dir / "case.yaml").write_text("runs: 1\n")
@@ -461,6 +514,170 @@ class RunCountTests(unittest.TestCase):
                              {"category": "reporting", "status": status, "reason": "detail"})
             self.assertEqual((summary["sample-1"]["usage"]["cost_usd"], summary["sample-1"]["usage"]["requests"]),
                              (0.5, 3))
+
+
+class SavedResultsTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        root = Path(self.folder.name)
+        self.evals_dir = root / "evals"
+        graders = self.evals_dir / "sample" / "graders"
+        graders.mkdir(parents=True)
+        (graders / "finds-it.md").write_text("---\ntype: llm\n---\n\nRequire the bug.\n", encoding="utf-8")
+        (graders / "ready.md").write_text("---\ntype: regex\npattern: Ready\n---\n", encoding="utf-8")
+        self.results = root / "results-claude"
+        self.results.mkdir()
+        (self.results / "sample-1.md").write_text("F1 the bug", encoding="utf-8")
+        summary = {"sample-1": {"finds-it": {"category": "behavior", "status": "FAIL", "reason": "judge exited 1"},
+                                "ready": {"category": "reporting", "status": "PASS", "reason": "pattern absent"},
+                                "usage": {"cost_usd": 0.25, "duration_seconds": 30}}}
+        (self.results / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+
+    def tearDown(self):
+        self.folder.cleanup()
+
+    def main(self, *options):
+        with mock.patch.object(runner, "EVALS_DIR", self.evals_dir), \
+                mock.patch.object(runner, "BEST_DIR", Path(self.folder.name) / "best"), \
+                mock.patch.object(sys, "argv", ["run.py", *options]), \
+                mock.patch("builtins.print") as printed:
+            exit_code = runner.main()
+        return exit_code, "\n".join(" ".join(map(str, call.args)) for call in printed.call_args_list)
+
+    def test_regrade_judges_saved_reports_again_and_keeps_other_checks(self):
+        with mock.patch.object(runner, "grade_llm", return_value=runner.Verdict("finds-it", True, "found")) as judge:
+            self.main("--regrade", str(self.results))
+        self.assertEqual(judge.call_args.args[1].final_message, "F1 the bug")
+        checks = json.loads((self.results / "summary.json").read_text())["sample-1"]
+        self.assertEqual((checks["finds-it"]["status"], checks["ready"]["reason"]), ("PASS", "pattern absent"))
+
+    def record_run(self, provider="claude", commit="abc1234"):
+        info = {"provider": provider, "commit": commit,
+                "graders": {"sample": runner.grader_hashes(self.evals_dir / "sample")}}
+        (self.results / "run.json").write_text(json.dumps(info), encoding="utf-8")
+
+    def regrade(self, verdict, *options):
+        with mock.patch.object(runner, "grade_llm", return_value=runner.Verdict("finds-it", *verdict)) as judge, \
+                mock.patch.object(runner, "current_commit", return_value="now5678"):
+            exit_code, output = self.main("--regrade", str(self.results), *options)
+        return exit_code, output, judge
+
+    def best(self):
+        path = Path(self.folder.name) / "best" / "claude.json"
+        return json.loads(path.read_text()) if path.exists() else None
+
+    def summary(self):
+        return json.loads((self.results / "summary.json").read_text())
+
+    def test_a_judge_failure_changes_nothing_and_records_nothing(self):
+        self.record_run()
+        before = (self.results / "summary.json").read_bytes()
+        exit_code, output, _ = self.regrade((None, "judge timed out"), "--accept")
+        self.assertEqual(exit_code, 1)
+        self.assertIn("nothing was changed", output)
+        self.assertEqual((self.results / "summary.json").read_bytes(), before)
+        self.assertIsNone(self.best())
+
+    def test_an_unfinished_run_is_not_judged_again(self):
+        (self.results / "sample-1.md").write_text("", encoding="utf-8")
+        _, _, judge = self.regrade((True, "found"))
+        judge.assert_not_called()
+        self.assertEqual(self.summary()["sample-1"]["finds-it"]["status"], "FAIL")
+
+    def test_after_a_criterion_change_the_case_is_compared_and_recorded_with_the_run_commit(self):
+        self.record_run()
+        (self.evals_dir / "sample" / "graders" / "finds-it.md").write_text(
+            "---\ntype: llm\n---\n\nRequire the bug and its line.\n", encoding="utf-8")
+        self.regrade((True, "found"), "--accept")
+        self.assertEqual(self.best()["sample"]["commit"], "abc1234")
+        recorded = json.loads((self.results / "run.json").read_text())["graders"]["sample"]
+        self.assertEqual(recorded, runner.grader_hashes(self.evals_dir / "sample"))
+
+    def test_after_a_change_to_a_grader_it_cannot_judge_again_the_case_is_not_compared(self):
+        self.record_run()
+        (self.evals_dir / "sample" / "graders" / "ready.md").write_text(
+            "---\ntype: regex\npattern: Done\n---\n", encoding="utf-8")
+        _, output, _ = self.regrade((True, "found"), "--accept")
+        self.assertIn("not compared", output)
+        self.assertIsNone(self.best())
+
+    def test_a_folder_without_run_info_is_judged_but_not_compared(self):
+        exit_code, output, _ = self.regrade((True, "found"), "--accept")
+        self.assertEqual((exit_code, self.summary()["sample-1"]["finds-it"]["status"]), (0, "PASS"))
+        self.assertIn("not compared", output)
+        self.assertIsNone(self.best())
+
+    def test_the_judge_is_the_provider_that_made_the_results(self):
+        self.record_run(provider="codex")
+        _, _, judge = self.regrade((True, "found"))
+        self.assertEqual(judge.call_args.args[1].provider, "codex")
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
+            self.regrade((True, "found"), "--provider", "claude")
+
+    def test_table_prints_each_case_without_judging(self):
+        with mock.patch.object(runner, "grade_llm") as judge:
+            exit_code, output = self.main("--table", str(self.results))
+        judge.assert_not_called()
+        self.assertEqual(exit_code, 0)
+        self.assertRegex(output, r"sample\s+1\s+50%\s+0\.25\s+0\.5m")
+
+    def test_saved_results_refuse_cases(self):
+        with self.assertRaises(SystemExit), mock.patch("sys.stderr"):
+            self.main("--table", str(self.results), "sample")
+
+
+def case_result(checks, cost=0.4, duration=60):
+    return {"runs": 3, "checks": checks, "cost_usd": cost, "duration_seconds": duration, "input_tokens": 1000}
+
+
+class BestResultTests(unittest.TestCase):
+    def test_metrics_count_checks_and_take_medians_without_unsupported_checks(self):
+        runs = [{"found": {"status": status}, "codex-only": {"status": "UNSUPPORTED"},
+                 "usage": {"cost_usd": cost, "duration_seconds": 60, "main_input_tokens": 100,
+                           "helper_input_tokens": 50}}
+                for status, cost in [("PASS", 0.2), ("FAIL", 0.9), ("PASS", 0.3)]]
+        metrics = runner.case_metrics(runs)
+        self.assertEqual(metrics["checks"], {"found": [2, 3]})
+        self.assertEqual((metrics["cost_usd"], metrics["input_tokens"]), (0.3, 150))
+
+    def test_no_best_result_is_new(self):
+        self.assertEqual(runner.compare_with_best(None, case_result({"found": [3, 3]}))[0], "new")
+
+    def test_lower_quality_is_worse_even_when_cheaper(self):
+        best = case_result({"found": [3, 3]}, cost=0.5)
+        self.assertEqual(runner.compare_with_best(best, case_result({"found": [2, 3]}, cost=0.1))[0], "worse")
+
+    def test_higher_quality_is_better_even_when_dearer(self):
+        best = case_result({"found": [2, 3]}, cost=0.1)
+        self.assertEqual(runner.compare_with_best(best, case_result({"found": [3, 3]}, cost=0.5))[0], "better")
+
+    def test_cost_change_within_noise_is_the_same(self):
+        best = case_result({"found": [3, 3]}, cost=0.40)
+        self.assertEqual(runner.compare_with_best(best, case_result({"found": [3, 3]}, cost=0.45))[0], "same")
+
+    def test_cost_drop_beyond_noise_is_better(self):
+        best = case_result({"found": [3, 3]}, cost=0.40)
+        self.assertEqual(runner.compare_with_best(best, case_result({"found": [3, 3]}, cost=0.30))[0], "better")
+
+    def test_time_rise_beyond_noise_is_worse_even_when_cheaper(self):
+        best = case_result({"found": [3, 3]}, cost=0.40, duration=60)
+        current = case_result({"found": [3, 3]}, cost=0.20, duration=90)
+        self.assertEqual(runner.compare_with_best(best, current)[0], "worse")
+
+    def test_a_time_change_of_seconds_is_noise_even_beyond_the_ratio(self):
+        best = case_result({"found": [3, 3]}, cost=0.40, duration=30)
+        current = case_result({"found": [3, 3]}, cost=0.40, duration=42)
+        self.assertEqual(runner.compare_with_best(best, current)[0], "same")
+
+    def test_different_graders_are_not_compared(self):
+        best = dict(case_result({"found": [3, 3]}, cost=0.4), graders="old")
+        current = dict(case_result({"found": [1, 3]}, cost=0.9), graders="new")
+        self.assertEqual(runner.compare_with_best(best, current)[0], "changed")
+
+    def test_quality_compares_only_checks_both_results_have(self):
+        best = case_result({"found": [3, 3]})
+        current = case_result({"found": [3, 3], "new-check": [0, 3]})
+        self.assertEqual(runner.compare_with_best(best, current)[0], "same")
 
 
 class ReportCriteriaTests(unittest.TestCase):

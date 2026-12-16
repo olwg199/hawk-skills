@@ -171,7 +171,9 @@ the work is done, never whether to ask.
 24. **Line endings.** Text files use LF; `.bat` and `.cmd` use CRLF. In `.gitattributes`: `* text=auto eol=lf` and
     `*.bat`/`*.cmd text eol=crlf`; in `.editorconfig`: `end_of_line = lf`, and `crlf` for `.bat`/`.cmd`. Write and edit text
     files only with the agent's edit tools, never with PowerShell `Set-Content`, `Add-Content`, `Out-File` or `>` (they write
-    CRLF and mix endings in LF files). If a file you changed has mixed endings, convert it to the project's style. (2026-10-21)
+    CRLF and mix endings in LF files). Python's `write_text` on Windows also writes CRLF: write bytes or pass
+    `newline="\n"`. If a file you changed has mixed endings, convert it to the project's style; in Claude Code the
+    line-ending hook does it after each edit. (2026-10-21)
 25. **One project rule file.** Project rules are edited only in `AGENTS.md` (keep each rule file under 24 KB so Antigravity
     loads it in full); `CLAUDE.md` holds `@AGENTS.md` and lines only Claude needs, and `GEMINI.md` is optional and holds
     only lines Antigravity alone needs, the layout `hawk-docs` (instruction layout mode) sets up. Suggest `hawk-docs`

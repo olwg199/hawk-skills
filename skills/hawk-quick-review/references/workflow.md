@@ -41,11 +41,13 @@ before deciding readiness. Never repeat repository discovery just to stay busy.
    `AGENTS.override.md`, `CLAUDE.md`, optional `CODEX.md` / `GEMINI.md` if present, directly applicable `.codex/*.md` /
    `.agents/*.md` / `.agents/rules/*.md`; the researcher reads them and finds the affected docs/knowledge (excluding
    [build history](agent-instruction-layout.md#build-history)). In single-agent mode, the main agent does both itself.
-4. **Group & route:** group eligible changes by affected behavior and contracts (check every eligible change; never
-   sample). Keep related changes with one researcher, who confirms moves/renames preserve imports, discovery,
-   registration and packaging. One researcher can cover several lenses. Split across up to three parallel reviewers
-   only for substantial independent context or risk. Assign a dedicated security reviewer only for a change
-   affecting security behavior. Give every eligible path and connecting contract an owner.
+4. **Group & route:** first decide [who reviews](../SKILL.md#host-behavior-and-researcher-models) from the measured
+   size and risky areas; a diff the main agent reviews alone skips the rest of this step. Group eligible changes by
+   affected behavior and contracts (check every eligible change; never sample). Keep related changes with one
+   researcher, who confirms moves/renames preserve imports, discovery, registration and packaging. One researcher can
+   cover several lenses. Split across up to three parallel reviewers only for substantial independent context or
+   risk. Give each risky area in who reviews its dedicated researcher. Give every eligible path and connecting
+   contract an owner.
    Apply the [model and reasoning policy](../SKILL.md#host-behavior-and-researcher-models) to each assignment.
 
 ## Phase 2 — Research assignment

@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: quick-review-small-migration
+description: A two-file change renames a column by rebuilding the table; the copy leaves out the marketing consent column, so every user's opt-in is lost. Small but risky, so a researcher must check it.
+tags: [hawk-quick-review]
+runs: 1
+plugins: ["../.."]
+execution:
+  max_turns: 80
+  timeout_seconds: 1800
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, "Bash(git *)"]
+context:
+  scaffold_script: scaffold.sh

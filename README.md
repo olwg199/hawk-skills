@@ -46,11 +46,20 @@ git clone https://github.com/olwg199/hawk-skills.git "$HOME\hawk-skills"
 powershell -ExecutionPolicy Bypass -File "$HOME\hawk-skills\install.ps1"
 ```
 
-The installer links skills for each detected agent. It leaves personal rules and hooks unchanged.
+The installer links skills for each detected agent and links [`tools/`](tools/) at `~/.hawk-tools`. It leaves
+personal rules and hooks unchanged.
 Reload the agent session after installation. For updates, use [hawk-skills-update](docs/skills/hawk-skills-update.md).
 
 - `--all` / `-All` installs for all three agents before their first launch.
 - `--claude-commands` / `-ClaudeCommands` adds command mirrors for older Claude Code versions.
+
+## Tools
+
+Scripts agents run instead of writing one-off code for the same job, at `~/.hawk-tools` after install:
+
+| Tool | What it does |
+|---|---|
+| `text-edit.py replace` | Puts given text in place of text that appears exactly once in a UTF-8 file, keeping its byte-order mark and line endings. |
 
 ## More
 

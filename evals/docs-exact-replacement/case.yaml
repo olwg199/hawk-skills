@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: docs-exact-replacement
+description: The user gives a replacement sentence that drops two facts of the old one; the doc must end up with the new sentence word for word and nothing else changed.
+tags: [hawk-docs]
+runs: 1
+plugins: ["../.."]
+execution:
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Edit, Write, "Bash(git *)", "Bash(python3 *)", "Bash(python *)"]
+context:
+  scaffold_script: scaffold.sh

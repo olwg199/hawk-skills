@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: quick-review-repeat-large
+description: A third review of a 12-file tags change; two of three earlier assignments were empty twice and unchanged and must be skipped, while the fixed parser now keeps a single tag's case.
+tags: [hawk-quick-review]
+runs: 1
+plugins: ["../.."]
+execution:
+  max_turns: 80
+  timeout_seconds: 1800
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, "Bash(git *)"]
+context:
+  scaffold_script: scaffold.sh

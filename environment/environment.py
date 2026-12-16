@@ -72,10 +72,13 @@ CODEX_HOOK_FOLDER = ".codex/hooks/hawk"
 CODEX_HOOKS = ("no_ai_in_pr.py", "no_secret_output.py")
 HOOK_RUNNER = "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')"
 AGY_HOOK_FOLDER = ".gemini/config/hooks/hawk"
-# PreToolUse hooks this script registers: (script, Claude Code matcher), and (named hook, script, Antigravity tools).
+# Hooks this script registers: (script, Claude Code matcher) for each event, and (named hook, script, Antigravity tools).
 CLAUDE_HOOKS = (
     ("no_ai_in_pr.py", "Bash|PowerShell"),
     ("no_secret_output.py", "Bash|PowerShell|Read"),
+)
+CLAUDE_POST_HOOKS = (
+    ("eol_guard.py", "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell"),
 )
 AGY_HOOKS = (
     ("hawk-no-ai-in-pr", "no_ai_in_pr.py", ("run_command",)),
@@ -312,27 +315,28 @@ def merge_settings(dry, stamp):
     user's other hooks stay, even in the same matcher entry. The registered command runs the
     script only when it exists, because a missing script would exit 2, which Claude Code treats as "block" for every
     shell command. The old file is copied to the backups before it is rewritten."""
-    own = []
-    for script, matcher in CLAUDE_HOOKS:
-        command = hook_command(f"{CLAUDE_HOOK_FOLDER}/{script}", HOOK_RUNNER)
-        own.append({"matcher": matcher, "hooks": [{"type": "command", "command": command}]})
+    def own_entries(scripts):
+        return [{"matcher": matcher, "hooks": [{"type": "command",
+                                                "command": hook_command(f"{CLAUDE_HOOK_FOLDER}/{script}", HOOK_RUNNER)}]}
+                for script, matcher in scripts]
 
     def is_own(hook):
-        return any(script in str(hook.get("command", "")) for script, _ in CLAUDE_HOOKS)
+        return any(script in str(hook.get("command", "")) for script, _ in CLAUDE_HOOKS + CLAUDE_POST_HOOKS)
 
     def update(want):
         want["includeCoAuthoredBy"] = False
         want["attribution"] = {"commit": "", "pr": ""}
         hooks = want.setdefault("hooks", {})
-        kept = []
-        for entry in hooks.get("PreToolUse", []):
-            if not entry.get("hooks"):
-                kept.append(entry)
-                continue
-            others = [h for h in entry["hooks"] if not is_own(h)]
-            if others:
-                kept.append({**entry, "hooks": others})
-        hooks["PreToolUse"] = kept + own
+        for event, scripts in (("PreToolUse", CLAUDE_HOOKS), ("PostToolUse", CLAUDE_POST_HOOKS)):
+            kept = []
+            for entry in hooks.get(event, []):
+                if not entry.get("hooks"):
+                    kept.append(entry)
+                    continue
+                others = [h for h in entry["hooks"] if not is_own(h)]
+                if others:
+                    kept.append({**entry, "hooks": others})
+            hooks[event] = kept + own_entries(scripts)
 
     return merge_json_settings(
         ".claude/settings.json",

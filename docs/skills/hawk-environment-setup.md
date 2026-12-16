@@ -13,6 +13,8 @@ If you use these skills yourself, ignore `environment/` or replace its rules wit
 
 - The command hooks are best-effort safeguards against accidental attribution and secret output. They check
   common patterns. An allowed command can still print secrets. Keep sensitive values out of the session.
+- In Claude Code a line-ending hook puts back the endings `.gitattributes` asks for after each edit or shell
+  command, and tells the agent which files it fixed.
 - Pulls on `main` (otherwise uses the files as they are), checks the home folder, applies and reports. Home files are
   copies, so a branch switch never breaks a running session.
 - A home file edited at home is replaced only after you agree, and the old one is backed up first.

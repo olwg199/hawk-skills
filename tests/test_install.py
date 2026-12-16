@@ -50,7 +50,8 @@ class InstallScriptTest(unittest.TestCase):
         else:
             environment["PATH"] = f"{python_dir}:/usr/bin:/bin"
             command = ["bash", str(ROOT / "install.sh"), *flags]
-        completed = subprocess.run(command, env=environment, capture_output=True, text=True, errors="replace")
+        completed = subprocess.run(command, env=environment, capture_output=True, text=True, errors="replace",
+                                   timeout=180)
         return completed.returncode, completed.stdout + completed.stderr
 
     def test_detects_installed_agents_and_leaves_unrelated_skills_alone(self):
@@ -74,6 +75,8 @@ class InstallScriptTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         for rel in (".claude/skills/hawk-build", ".codex/skills/hawk-build", ".gemini/config/skills/hawk-build"):
             self.assertTrue(is_link(self.home / rel), rel)
+        self.assertTrue(is_link(self.home / ".hawk-tools"))
+        self.assertTrue((self.home / ".hawk-tools" / "text-edit.py").is_file())
 
     def test_command_mirrors_are_added_on_request_and_removed_by_default(self):
         commands = self.home / ".claude" / "commands"

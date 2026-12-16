@@ -1,0 +1,1 @@
+In docs/setup.md, replace the sentence "Run `install.sh --all` to link every skill; it needs Git and Bash, and it asks before replacing a folder." with "Run `python install.py` to link the skills for the agents it detects; it refuses to replace a real folder." Use the hawk-docs skill.

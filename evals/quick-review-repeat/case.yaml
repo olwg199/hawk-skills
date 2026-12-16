@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: quick-review-repeat
+description: A repeat review in the same chat; one earlier researcher's assignment (two files) is unchanged and clean and must not be reviewed again, while the other assignment's fixed file has a new bug (the ellipsis makes the text one character longer than the limit).
+tags: [hawk-quick-review]
+runs: 1
+plugins: ["../.."]
+execution:
+  max_turns: 60
+  timeout_seconds: 1200
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, "Bash(git *)"]
+context:
+  scaffold_script: scaffold.sh

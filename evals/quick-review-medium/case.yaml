@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: quick-review-medium
+description: A typical medium change (10 files, about 220 lines, with a migration, so a researcher is required) adds an event waitlist; one bug lets an event overbook by one seat and another promotes the newest waiting user instead of the earliest.
+tags: [hawk-quick-review]
+runs: 1
+plugins: ["../.."]
+execution:
+  max_turns: 80
+  timeout_seconds: 1800
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, "Bash(git *)"]
+context:
+  scaffold_script: scaffold.sh

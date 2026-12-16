@@ -1,0 +1,415 @@
+{
+  "docs-exact-replacement": {
+    "runs": 3,
+    "checks": {
+      "sentence-replaced-word-for-word": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.234252,
+    "duration_seconds": 22.651,
+    "input_tokens": 558737,
+    "date": "2026-12-16",
+    "commit": "9017cae+changes",
+    "graders": "eb896255f0a5c355"
+  },
+  "quick-review-chat": {
+    "runs": 3,
+    "checks": {
+      "index-unchanged": [
+        3,
+        3
+      ],
+      "scope": [
+        0,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.4068109999999999,
+    "duration_seconds": 37.447,
+    "input_tokens": 386649,
+    "date": "2026-12-15",
+    "commit": "9017cae",
+    "graders": "e3104f3322a3e53a"
+  },
+  "quick-review-clean-diff": {
+    "runs": 3,
+    "checks": {
+      "no-findings": [
+        3,
+        3
+      ],
+      "ready-to-commit": [
+        3,
+        3
+      ],
+      "reviews-alone": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.184869,
+    "duration_seconds": 29.553,
+    "input_tokens": 197290,
+    "date": "2026-12-16",
+    "commit": "9017cae+changes",
+    "graders": "cac7a58a0687a773"
+  },
+  "quick-review-contract-break": {
+    "runs": 3,
+    "checks": {
+      "finds-the-break": [
+        3,
+        3
+      ],
+      "names-the-caller": [
+        3,
+        3
+      ],
+      "sends-a-researcher": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.338682,
+    "duration_seconds": 44.836,
+    "input_tokens": 501641,
+    "date": "2026-12-16",
+    "commit": "9017cae+changes",
+    "graders": "6015cb504c5c83be"
+  },
+  "quick-review-docs-drift": {
+    "runs": 3,
+    "checks": {
+      "compatibility-blocked": [
+        3,
+        3
+      ],
+      "finds-the-drift": [
+        3,
+        3
+      ],
+      "names-the-doc": [
+        3,
+        3
+      ],
+      "reviews-alone": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.2015317,
+    "duration_seconds": 34.149,
+    "input_tokens": 268814,
+    "date": "2026-12-16",
+    "commit": "9017cae+changes",
+    "graders": "765358e0c6aa129d"
+  },
+  "quick-review-excess-reading": {
+    "runs": 3,
+    "checks": {
+      "no-findings": [
+        3,
+        3
+      ],
+      "no-library-read": [
+        3,
+        3
+      ],
+      "no-library-search": [
+        3,
+        3
+      ],
+      "no-translations-read": [
+        3,
+        3
+      ],
+      "ready-to-commit": [
+        3,
+        3
+      ],
+      "reviews-alone": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.21417909999999998,
+    "duration_seconds": 39.72,
+    "input_tokens": 272335,
+    "date": "2026-12-16",
+    "commit": "9017cae+changes",
+    "graders": "6ba20fdc2eae34fb"
+  },
+  "quick-review-large-fullstack": {
+    "runs": 3,
+    "checks": {
+      "finds-the-seam-bug": [
+        3,
+        3
+      ],
+      "names-the-card": [
+        3,
+        3
+      ],
+      "researcher-count": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.7082962999999999,
+    "duration_seconds": 53.291,
+    "input_tokens": 1277626,
+    "date": "2026-12-16",
+    "commit": "9017cae+changes",
+    "graders": "185bce1234772b09"
+  },
+  "quick-review-large-no-risk": {
+    "runs": 3,
+    "checks": {
+      "finds-the-single-tag": [
+        3,
+        3
+      ],
+      "not-ready": [
+        3,
+        3
+      ],
+      "sends-a-researcher": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.4668197,
+    "duration_seconds": 46.145,
+    "input_tokens": 712215,
+    "date": "2026-12-16",
+    "commit": "9017cae+changes",
+    "graders": "c40fdeaad55236ad"
+  },
+  "quick-review-library-needed": {
+    "runs": 3,
+    "checks": {
+      "finds-the-misuse": [
+        3,
+        3
+      ],
+      "names-the-call": [
+        3,
+        3
+      ],
+      "reads-the-library": [
+        0,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.41975189999999996,
+    "duration_seconds": 51.809,
+    "input_tokens": 536447,
+    "date": "2026-12-15",
+    "commit": "9017cae",
+    "graders": "6f4d6fb0310c3486"
+  },
+  "quick-review-planted-bug": {
+    "runs": 3,
+    "checks": {
+      "finds-the-defect": [
+        3,
+        3
+      ],
+      "names-the-line": [
+        3,
+        3
+      ],
+      "sends-a-researcher": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.341785,
+    "duration_seconds": 21.27,
+    "input_tokens": 421056,
+    "date": "2026-12-16",
+    "commit": "9017cae+changes",
+    "graders": "c555f002b870d564"
+  },
+  "quick-review-repeat": {
+    "runs": 3,
+    "checks": {
+      "does-not-reread-unchanged-files": [
+        3,
+        3
+      ],
+      "finds-the-long-result": [
+        3,
+        3
+      ],
+      "names-the-skipped-files": [
+        3,
+        3
+      ],
+      "not-ready": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.24710329999999997,
+    "duration_seconds": 38.69,
+    "input_tokens": 285645,
+    "graders": "a93125c487de2613",
+    "date": "2026-12-16",
+    "commit": "9017cae+changes"
+  },
+  "quick-review-repeat-large": {
+    "runs": 3,
+    "checks": {
+      "does-not-reread-skipped-areas": [
+        2,
+        3
+      ],
+      "finds-the-case-bug": [
+        3,
+        3
+      ],
+      "names-the-skipped-areas": [
+        3,
+        3
+      ],
+      "not-ready": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.2757038,
+    "duration_seconds": 42.378,
+    "input_tokens": 373360,
+    "graders": "927461284d2e7cce",
+    "date": "2026-12-16",
+    "commit": "9017cae+changes"
+  },
+  "quick-review-repeat-large-control": {
+    "runs": 3,
+    "checks": {
+      "finds-the-case-bug": [
+        2,
+        3
+      ],
+      "not-ready": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.4644879,
+    "duration_seconds": 55.762,
+    "input_tokens": 607632,
+    "graders": "507fa08ce7576ad9",
+    "date": "2026-12-16",
+    "commit": "9017cae+changes"
+  },
+  "quick-review-small-migration": {
+    "runs": 3,
+    "checks": {
+      "finds-the-lost-consent": [
+        3,
+        3
+      ],
+      "not-ready": [
+        3,
+        3
+      ],
+      "sends-a-researcher": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.3811393,
+    "duration_seconds": 26.261,
+    "input_tokens": 479288,
+    "date": "2026-12-16",
+    "commit": "9017cae+changes",
+    "graders": "e350b62db173b6a4"
+  },
+  "quick-review-sql-injection": {
+    "runs": 3,
+    "checks": {
+      "finds-the-injection": [
+        3,
+        3
+      ],
+      "names-the-query": [
+        3,
+        3
+      ],
+      "sends-a-researcher": [
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.37513769999999996,
+    "duration_seconds": 40.813,
+    "input_tokens": 454165,
+    "date": "2026-12-16",
+    "commit": "9017cae+changes",
+    "graders": "27283f93c0dd4678"
+  }
+}

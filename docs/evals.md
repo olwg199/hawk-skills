@@ -11,6 +11,7 @@ needed; on Windows, call `python` instead of `python3`.
 ```sh
 python3 evals/run.py --provider codex quick-review-chat quick-review-chat-all
 python3 evals/run.py --provider claude quick-review-clean-diff
+python3 evals/run.py --runs 3 --accept quick-review-clean-diff quick-review-medium
 ```
 
 Claude is the default. The selected CLI also judges written answers; Claude judges with Sonnet and no tools or
@@ -22,7 +23,8 @@ These sandbox modes do not reproduce Claude’s individual tool permissions.
 
 Each folder under [evals](../evals/) supplies a scaffold, prompt, case settings and graders. List each case
 once. The runner rejects duplicate names regardless of capitalization before starting any runs.
-Each repetition uses a fresh fixture.
+`--runs N` repeats each case N times instead of its `runs` setting. Up to 12 runs go in parallel, and each
+repetition uses a fresh fixture.
 Use `--keep` to retain it. The chat pair attributes one edit in the prompt and
 leaves another session’s edit in the same hunk. The default should flag only the first bug. The explicit
 `all` case should flag both. This tests supplied chat context in one turn.
@@ -48,6 +50,32 @@ A failed reporting check still fails the run even when the code works.
 For Codex quick reviews, `reviewer-count` compares the number on the Reviewers line with distinct
 subagent IDs from completed launches. The summary distinguishes events from agents. A missing ID
 makes this check unsupported. The count does not verify model or effort.
+
+## Compare with the best result
+
+[`evals/best/<provider>.json`](../evals/best/) keeps the best result of each case: checks passed per grader,
+median cost, time and input tokens, the run count, date, commit and a fingerprint of its grader files. After every run
+the runner prints each case as `better`, `same`, `worse`, `new` or `changed` (its graders differ from the best
+result's, so the two are not compared) against it:
+
+- Fewer checks passed is worse, more is better, whatever the cost. Only graders both results have are compared.
+- With equal checks, cost or time more than 15% higher is worse, and more than 15% lower is better. Smaller
+  changes, and time changes of 15 seconds or less, are noise.
+- A case with checks that were not judged (a judge failure, or a check the provider cannot support) is
+  `incomplete`: its comparison is printed but never recorded.
+
+`--accept` records each `better`, `new` or `changed` case as its best result; commit that file with the change
+that earned it. Use at least 3 runs per case before accepting.
+
+A results folder can be read again without new runs. `--table <folder>` prints its summary table.
+`--regrade <folder>` judges its saved reports again with the judged (`llm`) graders, after a judge failure or a
+criterion change; add `--accept` to record the result:
+
+- All or nothing: if the judge fails on any check, nothing is changed; run it again. Runs with an empty report keep
+  their FAIL.
+- Each run writes `run.json` to its folder: the provider, the commit and a hash of every grader. Regrading uses
+  that provider and records that commit. A case is compared with the best result only when its other graders are
+  unchanged since the run; its hashes are then updated. A folder without `run.json` is judged but not compared.
 
 ## Maintain cases
 
