@@ -22,9 +22,10 @@ JSON
 - On exit 0 and `accepted: true`, publish the decoded `report` Markdown including its ID, without rewriting
   it. Add the host's inline comments separately where supported. Never print the raw envelope to the user.
 - Only when the eval runner explicitly requests it, add `--eval` immediately after the installed script
-  path in the command above. Run that command alone. The tool returns the accepted `data` and `review_id`
-  without a local file. For a saved-review Fix it also returns the verified F/S IDs as top-level `source_ids`
-  for offline validation. Return exactly the bare ID. The runner saves the JSON and renders the report.
+  path. Send JSON on stdin and keep stdout for the tool alone. Every response includes the tool's
+  resolved path in `tool`, including validation errors. On success the tool returns `data` and `review_id`
+  without writing a file. For a saved-review Fix it also returns the verified F/S IDs as top-level
+  `source_ids` for offline validation. Return exactly the bare ID. The runner saves the JSON and renders the report.
 
 ## Format v1
 

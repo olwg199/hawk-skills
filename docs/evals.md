@@ -53,8 +53,10 @@ and `summary.json` with a reason for each result. Git ignores this directory. Ea
 Codex reports tokens but no cost or time.
 
 New Quick Review and Fix cases require [submission](submit-review.md) through the installed tool.
-The runner requests `--eval`, checks the returned ID against the successful tool result and validates its
-JSON before grading. It writes `<run>.report.json` and renders `<run>.md` itself. A missing, invalid or
+The runner identifies submissions by the installed tool path in its JSON output. It excludes both
+accepted and rejected submissions from command checks. Only a successful submission with a matching
+final ID and valid data counts as a report. Before grading,
+it saves `<run>.report.json` without the local tool path and renders `<run>.md`. A missing, invalid or
 mismatched submission fails the case before any judge runs. Other skills keep their existing output.
 For fixes linked to a saved review, the record includes the source F/S IDs verified by the tool.
 Regrading checks those IDs without reopening the original project or temporary review.

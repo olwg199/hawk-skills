@@ -2,7 +2,6 @@
 import importlib.util
 import json
 import os
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -265,7 +264,10 @@ class SubmissionTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         self.tool = EVALS_DIR.parent / "tools" / "submit-review.py"
-        self.command = 'python3 "$HOME/.hawk-tools/submit-review.py" --eval'
+        installed = mock.patch.object(runner, "SUBMIT_TOOL", self.tool.resolve())
+        installed.start()
+        self.addCleanup(installed.stop)
+        self.command = "opaque provider command"
         self.review = dict(version=1, type="review", language="en", scope="all", reviewers=[],
                            single_reason="One small change", findings=[], simplifications=[], suggested_tests=[],
                            ready=True, compatibility="passed", commit="Add cart item counting.")
@@ -317,33 +319,36 @@ class SubmissionTests(unittest.TestCase):
                   "status": "completed", "receiver_thread_ids": ["agent-1"]}}
         verdicts = self.simulate("Quick-Review-Demo", "codex", [launch] + self.codex_events(receipt))
         self.assertEqual([(v.grader, v.passed) for v in verdicts], [("title", True), ("reviewer-count", False)])
-        self.assertEqual(json.loads((self.root / "Quick-Review-Demo-1.report.json").read_text()), receipt)
+        self.assert_saved("Quick-Review-Demo", receipt)
 
-    def test_codex_powershell_saves_only_installed_tool_submissions(self):
+    def assert_saved(self, case, receipt):
+        saved = json.loads((self.root / f"{case}-1.report.json").read_text())
+        self.assertEqual(saved, {k: v for k, v in receipt.items() if k != "tool"})
+
+    def test_codex_uses_tool_output_independently_of_shell_syntax(self):
         receipt = self.receipt(self.review)
-        for shell, flags in [(r"C:\Program Files\PowerShell\7\pwsh.exe", ["-NoProfile", "-Command"]),
-                             ("powershell.exe", ["-Command"])]:
-            for folder in (".hawk-tools", "other"):
-                with self.subTest(shell=shell, folder=folder):
-                    case = f"quick-review-{len(flags)}-{folder}"
-                    script = (f"@'\n{json.dumps(self.review)}\n'@ | "
-                              f'python "$HOME/{folder}/submit-review.py" --eval')
-                    events = self.codex_events(receipt)
-                    events[0]["item"]["command"] = shlex.join([shell, *flags, script])
-                    verdicts = self.simulate(case, "codex", events)
-                    saved = self.root / f"{case}-1.report.json"
-                    self.assertIs(verdicts[0].passed, folder == ".hawk-tools")
-                    if folder == ".hawk-tools":
-                        self.assertEqual(json.loads(saved.read_text()), receipt)
-                    else:
-                        self.assertFalse(saved.exists())
+        for command in ("printf '%s' ... | python3 ...", "pwsh.exe -Command ..."):
+            with self.subTest(command=command):
+                events = self.codex_events(receipt)
+                events[0]["item"]["command"] = command
+                self.assertTrue(self.simulate("quick-review-demo", "codex", events)[0].passed)
+                self.assert_saved("quick-review-demo", receipt)
+
+    def test_command_text_cannot_substitute_for_installed_tool_output(self):
+        receipt = self.receipt(self.review)
+        for tool in (None, str(self.root / "other" / "submit-review.py")):
+            with self.subTest(tool=tool):
+                events = self.codex_events(dict(receipt, tool=tool))
+                events[0]["item"]["command"] = 'python3 "$HOME/.hawk-tools/submit-review.py" --eval'
+                self.assertFalse(self.simulate("quick-review-demo", "codex", events)[0].passed)
+                self.assertFalse((self.root / "quick-review-demo-1.report.json").exists())
 
     def test_codex_retries_then_saves_one_review_and_grades_the_data(self):
         receipt = self.receipt(self.review)
         events = self.codex_events({"accepted": False, "errors": ["missing scope"]}, "error", 1)[:1]
         verdicts = self.simulate("quick-review-demo", "codex", events + self.codex_events(receipt))
         self.assertEqual([(v.grader, v.passed) for v in verdicts], [("title", True), ("reviewer-count", True)])
-        self.assertEqual(json.loads((self.root / "quick-review-demo-1.report.json").read_text()), receipt)
+        self.assert_saved("quick-review-demo", receipt)
         self.assertIn("Reviewers: 0", (self.root / "quick-review-demo-1.md").read_text())
         run = runner.Run("Reviewers: 1", [], "", "codex", submission=receipt)
         self.assertTrue(runner.grade_reviewer_count(run).passed)
@@ -367,6 +372,44 @@ class SubmissionTests(unittest.TestCase):
                 self.assertFalse(self.simulate("quick-review-demo", "codex", events)[0].passed)
                 self.assertFalse((self.root / "quick-review-demo-1.report.json").exists())
                 self.assertEqual((self.root / "quick-review-demo-1.md").read_text(), "")
+
+    def test_rejected_fix_does_not_count_as_running_tests(self):
+        data = dict(version=1, type="fix", language="en", source="legacy", source_ids=["F1"],
+                    items=[dict(id="F1", status="fixed", file="x", line=1, summary="Adjusted")],
+                    verification=["unittest was not run"])
+        draft = json.dumps(data)
+        rejected = subprocess.run([sys.executable, str(self.tool), "--eval"], input=draft,
+                                  cwd=self.root, text=True, capture_output=True)
+        self.assertEqual(rejected.returncode, 1)
+        self.assertIs(json.loads(rejected.stdout)["accepted"], False)
+        receipt = self.receipt(dict(data, docs=["No changes"]))
+        grader = Path("fix-narrowed-check/graders/ran-the-tests.md")
+        (self.root / grader).parent.mkdir(parents=True)
+        (self.root / grader).write_bytes((EVALS_DIR / grader).read_bytes())
+        for provider, prefix in [("codex", ""), ("claude", ""), ("claude", "Exit code 1\n")]:
+            for ran_tests in (False, True):
+                with self.subTest(provider=provider, prefix=prefix, ran_tests=ran_tests):
+                    calls = [("python3 -m unittest", "OK", 0)] if ran_tests else []
+                    calls.append((f"{self.command} <<'JSON'\n{draft}\nJSON", prefix + rejected.stdout, 1))
+                    calls.append((self.command, json.dumps(receipt), 0))
+                    events = []
+                    for index, (command, output, code) in enumerate(calls):
+                        if provider == "codex":
+                            events.append({"type": "item.completed", "item": {"type": "command_execution",
+                                           "command": command, "aggregated_output": output, "exit_code": code}})
+                        else:
+                            event = assistant_event("Bash", {"command": command})
+                            event["message"]["content"][0]["id"] = str(index)
+                            events.extend([event, {"type": "user", "message": {"content": [
+                                {"type": "tool_result", "tool_use_id": str(index),
+                                 "is_error": bool(code), "content": output}]}}])
+                    if provider == "codex":
+                        events.extend(self.codex_events(receipt)[1:])
+                    else:
+                        events.append(result_event(receipt["review_id"]))
+                    verdicts = self.simulate("fix-narrowed-check", provider, events)
+                    self.assertEqual({v.grader: v.passed for v in verdicts},
+                                     {"title": True, "ran-the-tests": ran_tests})
 
     def test_claude_fix_requires_matching_successful_tool_result(self):
         data = dict(version=1, type="fix", language="en", source="legacy", source_ids=["F1"],

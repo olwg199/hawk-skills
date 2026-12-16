@@ -15,7 +15,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from typing import Optional
 
 from fixture import build_case
@@ -25,6 +25,7 @@ sys.path.insert(0, str(EVALS_DIR.parent / "tools"))
 import review_report
 
 RESULTS_DIR = EVALS_DIR / "results"
+SUBMIT_TOOL = (Path.home() / ".hawk-tools" / "submit-review.py").resolve()
 BEST_DIR = EVALS_DIR / "best"
 NOISE_RATIO = 0.15
 COMPARED_METRICS = ("cost_usd", "duration_seconds")
@@ -193,59 +194,24 @@ def report_type(case_dir):
     return None
 
 
-def submission_output(output):
+def submission_output(output, *, claude_error=False):
     if isinstance(output, list):
         output = "".join(part.get("text", "") for part in output if isinstance(part, dict))
     if not isinstance(output, str):
+        return None
+    if claude_error:
+        output = output.removeprefix("Exit code 1\n")
+    if not output.lstrip().startswith("{"):
         return None
     try:
         result = review_report.decode(output)
     except (ValueError, RecursionError):
         return None
-    if isinstance(result, dict) and result.get("accepted") is True:
-        return result
-    return None
-
-
-def is_submission(command):
-    if not isinstance(command, str):
-        return False
-    command = command.strip().replace("\r\n", "\n")
-    if not command.startswith(("python", "@'\n")):
-        try:
-            wrapper = shlex.split(command)
-        except ValueError:
-            return False
-        if len(wrapper) < 3:
-            return False
-        shell = PureWindowsPath(wrapper[0]).name.lower()
-        flags = wrapper[1:-1]
-        if shell in ("sh", "bash", "zsh"):
-            if flags not in (["-lc"], ["-c"]):
-                return False
-        elif shell in ("pwsh", "pwsh.exe", "powershell", "powershell.exe"):
-            if flags not in (["-Command"], ["-NoProfile", "-Command"]):
-                return False
-        else:
-            return False
-        command = wrapper[-1].strip()
-
-    if command.startswith("@'\n"):
-        _, separator, command = command.partition("\n'@ | ")
-        if not separator:
-            return False
-    first, newline, body = command.partition("\n")
-    if newline:
-        header = re.fullmatch(r"""(.+?)\s+<<\s*(['"])(\w+)\2""", first)
-        if not header or body.splitlines()[-1] != header[3] or header[3] in body.splitlines()[:-1]:
-            return False
-        first = header[1]
-    invocation = re.fullmatch(r"""python(?:3)?(?:\.exe)?\s+(.+?)\s+--eval""", first)
-    if not invocation:
-        return False
-    installed = str(Path.home() / ".hawk-tools" / "submit-review.py")
-    return invocation[1] in {'"$HOME/.hawk-tools/submit-review.py"', '$HOME/.hawk-tools/submit-review.py',
-                             '~/.hawk-tools/submit-review.py', installed, f'"{installed}"', f"'{installed}'"}
+    if not isinstance(result, dict) or type(result.get("accepted")) is not bool:
+        return None
+    if result.pop("tool", None) != str(SUBMIT_TOOL):
+        return None
+    return result
 
 
 def submitted_markdown(case_dir, submission):
@@ -314,8 +280,10 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
         elif item["type"] == "command_execution":
             if item.get("status") == "declined":
                 continue
-            if is_submission(item["command"]):
-                submission = submission_output(item.get("aggregated_output")) if item.get("exit_code") == 0 else None
+            result = submission_output(item.get("aggregated_output"))
+            if result is not None:
+                if item.get("exit_code") == 0 and result["accepted"]:
+                    submission = result
                 continue
             calls.append({"tool": "Bash", "input": {"command": item["command"]}, "subagent": False})
             if item.get("exit_code") == 0 and "SKILL.md" in item["command"]:
@@ -367,7 +335,7 @@ def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path, provider: 
 def parse_transcript(stream: str, error: str) -> Run:
     final_result = None
     submission = None
-    submit_id = None
+    bash_calls = {}
     turn_milliseconds = []
     tool_calls = []
     usage = Usage(main_input_tokens=0, helper_input_tokens=0)
@@ -381,11 +349,18 @@ def parse_transcript(stream: str, error: str) -> Run:
             final_result = event
             if event.get("duration_ms") is not None:
                 turn_milliseconds.append(event["duration_ms"])
-        if event.get("type") == "user" and submit_id and not event.get("parent_tool_use_id"):
+        if event.get("type") == "user" and bash_calls and not event.get("parent_tool_use_id"):
             for block in event.get("message", {}).get("content", []):
-                if (isinstance(block, dict) and block.get("type") == "tool_result"
-                        and block.get("tool_use_id") == submit_id and not block.get("is_error")):
-                    submission = submission_output(block.get("content"))
+                if not isinstance(block, dict) or block.get("type") != "tool_result":
+                    continue
+                call = bash_calls.pop(block.get("tool_use_id"), None)
+                if not call:
+                    continue
+                result = submission_output(block.get("content"), claude_error=block.get("is_error", False))
+                if result is not None:
+                    tool_calls.remove(call)
+                    if not block.get("is_error") and result["accepted"]:
+                        submission = result
         if event.get("type") != "assistant":
             continue
         message = event.get("message", {})
@@ -402,12 +377,9 @@ def parse_transcript(stream: str, error: str) -> Run:
                 usage.main_input_tokens += input_tokens
         for block in message.get("content", []):
             if block.get("type") == "tool_use":
-                command = block.get("input", {}).get("command", "")
-                if not from_helper and block.get("name") == "Bash" and is_submission(command):
-                    submit_id = block.get("id")
-                    submission = None
-                    continue
                 tool_calls.append({"tool": block.get("name"), "input": block.get("input", {}), "subagent": from_helper})
+                if not from_helper and block.get("name") == "Bash" and block.get("id"):
+                    bash_calls[block["id"]] = tool_calls[-1]
                 if block.get("name") == "Agent":
                     agent = block.get("input", {})
                     usage.helpers.append(f"{agent.get('subagent_type', 'default')}/{agent.get('model', 'inherited')}")

@@ -72,6 +72,8 @@ def main():
         result = submit(args)
     except (ValueError, OSError, KeyError, TypeError, RecursionError) as error:
         result = {"accepted": False, "errors": [str(error)]}
+    if args.eval:
+        result["tool"] = str(Path(__file__).resolve())
     sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False) + "\n").encode("utf-8"))
     return 0 if result["accepted"] else 1
 
