@@ -65,8 +65,14 @@ class InstallScriptTest(unittest.TestCase):
 
         code, out = self.run_install()
         self.assertEqual(code, 0, out)
-        self.assertTrue(is_link(self.home / ".claude" / "skills" / "hawk-build"))
-        self.assertTrue(is_link(self.home / ".gemini" / "config" / "skills" / "hawk-build"))
+        claude_skill = self.home / ".claude" / "skills" / "hawk-build"
+        self.assertFalse(is_link(claude_skill))
+        self.assertTrue((claude_skill / "SKILL.md").is_file())
+        self.assertTrue((self.home / ".hawk-skills-claude-skills").is_file())
+        ag_skill = self.home / ".gemini" / "config" / "skills" / "hawk-build"
+        self.assertFalse(is_link(ag_skill))
+        self.assertTrue((ag_skill / "SKILL.md").is_file())
+        self.assertTrue((self.home / ".hawk-skills-antigravity-skills").is_file())
         self.assertFalse(is_link(stale) or stale.exists())
         self.assertTrue((custom / "SKILL.md").is_file())
 
@@ -74,7 +80,9 @@ class InstallScriptTest(unittest.TestCase):
         code, out = self.run_install("--all")
         self.assertEqual(code, 0, out)
         for rel in (".claude/skills/hawk-build", ".codex/skills/hawk-build", ".gemini/config/skills/hawk-build"):
-            self.assertTrue(is_link(self.home / rel), rel)
+            skill = self.home / rel
+            self.assertFalse(is_link(skill), rel)
+            self.assertTrue((skill / "SKILL.md").is_file(), rel)
         self.assertTrue(is_link(self.home / ".hawk-tools"))
         self.assertTrue((self.home / ".hawk-tools" / "text-edit.py").is_file())
         self.assertTrue((self.home / ".hawk-tools" / "submit-review.py").is_file())
@@ -108,13 +116,46 @@ class InstallScriptTest(unittest.TestCase):
         self.assertFalse((commands / "hawk-docs.md").exists())
         self.assertTrue((commands / "hawk-docs-notes.md").is_file())
 
-    def test_refuses_to_replace_a_real_folder_with_a_link(self):
+    def test_refuses_to_replace_an_untracked_real_folder(self):
         blocked = self.home / ".codex" / "skills" / "hawk-build"
         blocked.mkdir(parents=True)
         code, out = self.run_install("--all")
         self.assertNotEqual(code, 0, out)
-        self.assertIn("Refusing to replace non-link directory", out)
+        self.assertIn("Refusing to replace untracked directory", out)
         self.assertFalse(is_link(blocked))
+
+    def test_antigravity_upgrades_repo_link_and_cleans_stale_tracked_copy(self):
+        skills_dir = self.home / ".gemini" / "config" / "skills"
+        skills_dir.mkdir(parents=True)
+        make_directory_link(skills_dir / "hawk-build", ROOT / "skills" / "hawk-build")
+        stale_copy = skills_dir / "hawk-removed-copy"
+        stale_copy.mkdir()
+        (stale_copy / "SKILL.md").write_text("---\nname: hawk-removed-copy\n---\n", encoding="utf-8")
+        (self.home / ".hawk-skills-antigravity-skills").write_text("hawk-removed-copy\n", encoding="utf-8")
+
+        code, out = self.run_install()
+        self.assertEqual(code, 0, out)
+        ag_skill = skills_dir / "hawk-build"
+        self.assertFalse(is_link(ag_skill))
+        self.assertTrue((ag_skill / "SKILL.md").is_file())
+        self.assertFalse(stale_copy.exists())
+
+    def test_antigravity_refuses_to_replace_untracked_directory(self):
+        blocked = self.home / ".gemini" / "config" / "skills" / "hawk-build"
+        blocked.mkdir(parents=True)
+        code, out = self.run_install("--all")
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("Refusing to replace untracked directory", out)
+
+    def test_antigravity_refuses_to_replace_unrelated_link(self):
+        other = self.home / "elsewhere" / "hawk-build"
+        other.mkdir(parents=True)
+        skills_dir = self.home / ".gemini" / "config" / "skills"
+        skills_dir.mkdir(parents=True)
+        make_directory_link(skills_dir / "hawk-build", other)
+        code, out = self.run_install("--all")
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("Refusing to replace unrelated link", out)
 
 
 if __name__ == "__main__":

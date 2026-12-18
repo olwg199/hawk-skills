@@ -11,11 +11,14 @@ needed; on Windows, call `python` instead of `python3`.
 ```sh
 python3 evals/run.py --provider codex quick-review-chat quick-review-chat-all
 python3 evals/run.py --provider claude quick-review-clean-diff
+python3 evals/run.py --provider antigravity --model gemini-4-neon-medium quick-review-clean-diff
 python3 evals/run.py --runs 3 --accept quick-review-clean-diff quick-review-medium
 ```
 
 Claude is the default. The selected CLI also judges written answers; Claude judges with Sonnet and no tools or
-MCP servers, though it still loads the user's `CLAUDE.md`. The judge replies with a `REASON:` line, then a
+MCP servers, though it still loads the user's `CLAUDE.md`. Antigravity uses `agy -p` with `--output-format stream-json`,
+`--no-server`, and `--dangerously-skip-permissions` (judging with `gemini-4-hydrogen-medium` and
+`--disable-slash-commands`). The judge replies with a `REASON:` line, then a
 `VERDICT:` line; the verdict is read from that last line, or from the first word of an answer without one. Codex
 uses the CLI on PATH or the bundled CLI in ChatGPT.app on macOS. Claude uses `claude -p` and the case’s allowed
 tools. Codex uses ephemeral sessions, read-only for reviews and judges and workspace-write for cases allowing Edit
@@ -30,9 +33,9 @@ Use `--keep` to retain it. The chat pair attributes one edit in the prompt and
 leaves another session’s edit in the same hunk. The default should flag only the first bug. The explicit
 `all` case should flag both. This tests supplied chat context in one turn.
 
-`--model` and `--effort` set Claude's main agent (the owner's setting is `--model opus --effort medium`); without
-them the CLI's own defaults apply. See [Compare with the best result](#compare-with-the-best-result) for how
-settings are kept apart.
+`--model` and `--effort` set the main agent for Claude (`--model opus --effort medium`) and Antigravity
+(`--model gemini-4-neon-medium`); without them the CLI's own defaults apply. See
+[Compare with the best result](#compare-with-the-best-result) for how settings are kept apart.
 
 ## Choose how much to run
 

@@ -20,6 +20,8 @@
   In PowerShell, Codex pipes UTF-8 JSON to stdin because Windows PowerShell 5.1 can strip quotes
   from native arguments. See the [submission examples](submit-review.md#submit).
   Claude Code can reject inline JSON. Use its file-writing tool outside the project and pass `--file`.
+  Antigravity writes UTF-8 JSON to the conversation's `scratch/` directory outside the project and passes `--file`;
+  when the sandbox blocks `~/.hawk-tools/*.py`, retry that single command with `BypassSandbox: true`.
   Keep Claude commands standalone and use `Bash(python *<tool>.py*)` and `Bash(python3 *<tool>.py*)`
   in skill permissions. Keep sensitive values out of commands and reports.
 - When an input route changes, exercise all three offline with the same data, including errors. For evals,

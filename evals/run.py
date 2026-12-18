@@ -33,7 +33,22 @@ COMPARED_METRICS = ("cost_usd", "duration_seconds")
 MINIMUM_CHANGE = {"cost_usd": 0.0, "duration_seconds": 15.0}
 MAX_PARALLEL_RUNS = 12
 RUN_FILE = "run.json"
-PROVIDERS = ("claude", "codex")
+PROVIDERS = ("claude", "codex", "antigravity")
+ANTIGRAVITY_JUDGE_MODEL = "gemini-4-hydrogen-medium"
+ANTIGRAVITY_TOOL_MAP = {
+    "run_command": "Bash",
+    "view_file": "Read",
+    "read_file": "Read",
+    "grep_search": "Grep",
+    "find_by_name": "Glob",
+    "list_dir": "Glob",
+    "replace_file_content": "Edit",
+    "multi_replace_file_content": "Edit",
+    "edit_file": "Edit",
+    "write_to_file": "Write",
+    "write_file": "Write",
+    "invoke_subagent": "Agent",
+}
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 SMOKE_CASES = ("quick-review-chat", "quick-review-sql-injection", "quick-review-large-no-risk",
                "quick-review-repeat", "quick-review-medium", "quick-review-secret-untracked",
@@ -320,6 +335,117 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
     return Run(message, calls, error, "codex", usage, submission)
 
 
+def antigravity_command_output(output: str) -> tuple:
+    match = re.match(r"^Command exited with code (\d+)\.", output)
+    exit_code = int(match.group(1)) if match else None
+    marker = "\nCommand output:\n"
+    payload = output.split(marker, 1)[1] if marker in output else output
+    return exit_code, payload
+
+
+def parse_antigravity_stream(stream: str, error: str, duration: Optional[float] = None) -> Run:
+    init_conversation_id = None
+    final_result = None
+    submission = None
+    calls = []
+    usage = Usage(duration_seconds=duration)
+    for line in stream.splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        event_type = event.get("event")
+        if event_type == "init":
+            init_conversation_id = event.get("conversation_id")
+            continue
+        if event_type == "result":
+            final_result = event.get("result") or {}
+            continue
+        if event_type != "step_update":
+            continue
+        step = event.get("step_update") or {}
+        if step.get("state") != "DONE":
+            continue
+        is_subagent = bool(init_conversation_id and step.get("conversation_id")
+                           and step["conversation_id"] != init_conversation_id)
+        if step.get("step_type") == "agent_response":
+            usage.requests += 1
+            continue
+        if step.get("step_type") != "tool":
+            continue
+        tool_info = step.get("tool_info") or {}
+        raw_name = step.get("tool_name") or tool_info.get("name") or ""
+        params = tool_info.get("parameters") or {}
+        output = tool_info.get("output") or ""
+        if raw_name == "run_command":
+            exit_code, cmd_output = antigravity_command_output(output)
+            result = submission_output(cmd_output)
+            if result is not None:
+                if exit_code == 0 and result["accepted"]:
+                    submission = result
+                continue
+            calls.append({"tool": "Bash", "input": {"command": params.get("CommandLine", "")}, "subagent": is_subagent})
+        elif raw_name in ("view_file", "read_file"):
+            path = params.get("AbsolutePath") or params.get("Path") or ""
+            calls.append({"tool": "Read", "input": {"file_path": path}, "subagent": is_subagent})
+            if path.endswith("/SKILL.md") or path.endswith("\\SKILL.md"):
+                calls.append({"tool": "Skill", "input": {"skill": Path(path).parent.name}, "subagent": is_subagent})
+        elif raw_name == "invoke_subagent":
+            calls.append({"tool": "Agent", "input": params, "subagent": is_subagent})
+            role = params.get("TypeName") or params.get("Role") or "subagent"
+            model = params.get("Model") or "inherited"
+            usage.helpers.append(f"{role}/{model}")
+        elif raw_name in ANTIGRAVITY_TOOL_MAP:
+            calls.append({"tool": ANTIGRAVITY_TOOL_MAP[raw_name], "input": params, "subagent": is_subagent})
+
+    final_message = ""
+    if final_result is None:
+        error = error or "no result event"
+    else:
+        final_message = (final_result.get("response") or "").strip()
+        if final_result.get("duration_seconds") is not None:
+            usage.duration_seconds = final_result["duration_seconds"]
+        res_usage = final_result.get("usage") or {}
+        uncached = res_usage.get("input_tokens")
+        cached = res_usage.get("cache_read_tokens")
+        if uncached is not None:
+            usage.main_input_tokens = uncached + (cached or 0)
+            usage.cached_input_tokens = cached
+        usage.output_tokens = res_usage.get("output_tokens")
+        if final_result.get("status") != "SUCCESS":
+            error = error or f"run ended with {final_result.get('status')}: {final_message}"
+        elif not final_message:
+            error = error or "empty final report"
+    return Run(final_message, calls, error.strip(), "antigravity", usage, submission)
+
+
+def antigravity_exec(prompt: str, repo_dir: Path, timeout: int, transcript: Optional[Path] = None,
+                     session_options: tuple = (), judge: bool = False) -> Run:
+    cli = shutil.which("agy") or next((p for p in ("/opt/homebrew/bin/agy", "/usr/local/bin/agy") if Path(p).is_file()),
+                                      "agy")
+    command = [cli, "-p", prompt, "--output-format", "stream-json", "--no-server"]
+    if judge:
+        command.extend(["--model", ANTIGRAVITY_JUDGE_MODEL, "--disable-slash-commands"])
+    else:
+        command.extend(["--dangerously-skip-permissions", *session_options])
+    started = time.monotonic()
+    try:
+        completed = subprocess.run(command, cwd=repo_dir, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                   encoding="utf-8", timeout=timeout)
+    except subprocess.TimeoutExpired as expired:
+        partial = expired.stdout or ""
+        if isinstance(partial, bytes):
+            partial = partial.decode("utf-8", errors="replace")
+        if transcript is not None:
+            transcript.write_text(partial, encoding="utf-8")
+        return Run("", [], f"timed out after {timeout} s", "antigravity",
+                   Usage(duration_seconds=time.monotonic() - started))
+    if transcript is not None:
+        transcript.write_text(completed.stdout, encoding="utf-8")
+    return parse_antigravity_stream(completed.stdout, completed.stderr if completed.returncode else "",
+                                    time.monotonic() - started)
+
+
 def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path, provider: str = "claude",
                session_options: tuple = ()) -> Run:
     prompt = (case_dir / "prompt.md").read_text(encoding="utf-8").strip()
@@ -333,11 +459,16 @@ def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path, provider: 
             prompt += (" On POSIX pass --input-json with the complete JSON as one argument, no heredoc. "
                        "In PowerShell pipe a single-quoted here-string to Python on UTF-8 stdin instead. "
                        "Supply the input in the same call, never interactively.")
+        elif provider == "antigravity":
+            prompt += (" Write the UTF-8 JSON to a file outside the project (e.g. under /tmp) and pass --file "
+                       "to submit-review.py --eval as a standalone command, or pass --input-json as one argument.")
         tools.extend(["Bash(python3 *submit-review.py*)", "Bash(python *submit-review.py*)"])
     timeout = case_setting(case_dir, "timeout_seconds", 900)
     if provider == "codex":
         writable = {"Edit", "Write"}.intersection(case_tools(case_dir))
         return codex_exec(prompt, repo_dir, "workspace-write" if writable else "read-only", timeout, transcript_path)
+    if provider == "antigravity":
+        return antigravity_exec(prompt, repo_dir, timeout, transcript_path, session_options)
     command = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--no-session-persistence",
                *session_options, "--allowedTools", *tools]
     try:
@@ -500,6 +631,12 @@ def grade_llm(grader: Grader, run: Run) -> Verdict:
         if run.provider == "codex":
             with tempfile.TemporaryDirectory() as folder:
                 judge = codex_exec(prompt, Path(folder), "read-only", 300)
+            if judge.error:
+                return Verdict(grader.name, None, judge.error)
+            answer = judge.final_message
+        elif run.provider == "antigravity":
+            with tempfile.TemporaryDirectory() as folder:
+                judge = antigravity_exec(prompt, Path(folder), 300, judge=True)
             if judge.error:
                 return Verdict(grader.name, None, judge.error)
             answer = judge.final_message
@@ -837,8 +974,9 @@ def main() -> int:
     parser.add_argument("--smoke", action="store_true",
                         help="run the smoke set, one case per main behavior, once each unless --runs is given")
     parser.add_argument("--runs", type=int, help="runs per case, overriding the runs setting in case.yaml")
-    parser.add_argument("--model", help="Claude main-agent model, such as opus or sonnet; default: the CLI's own")
-    parser.add_argument("--effort", choices=EFFORT_LEVELS, help="Claude main-agent effort; default: the CLI's own")
+    parser.add_argument("--model", help="main-agent model for claude or antigravity; default: the CLI's own")
+    parser.add_argument("--effort", choices=EFFORT_LEVELS,
+                        help="main-agent effort for claude or antigravity; default: the CLI's own")
     parser.add_argument("--accept", action="store_true",
                         help="record each case that is better than its best result, has none, or has new graders, "
                              "as the new best")
@@ -868,8 +1006,8 @@ def main() -> int:
     if not arguments.cases:
         parser.error("name at least one case")
     arguments.provider = arguments.provider or "claude"
-    if arguments.provider != "claude" and (arguments.model or arguments.effort):
-        parser.error("--model and --effort apply only to the claude provider")
+    if arguments.provider not in ("claude", "antigravity") and (arguments.model or arguments.effort):
+        parser.error("--model and --effort apply only to the claude and antigravity providers")
     if arguments.runs is not None and arguments.runs < 1:
         parser.error("--runs must be 1 or more")
     case_dirs = [EVALS_DIR / name for name in arguments.cases]

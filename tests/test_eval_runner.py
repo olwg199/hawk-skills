@@ -1210,5 +1210,85 @@ class GradeTests(GraderFileCase):
                          [(False, "review did not finish: timed out after 900 s")] * 4)
 
 
+class AntigravityTests(GraderFileCase):
+    def test_parses_stream_tools_skills_submission_and_usage(self):
+        submit_payload = json.dumps({
+            "accepted": True,
+            "review_id": "rev-" + "a" * 32,
+            "tool": str(runner.SUBMIT_TOOL),
+            "data": {"version": 1, "type": "review", "language": "en", "scope": "all", "reviewers": [],
+                     "single_reason": "Small change", "findings": [], "simplifications": [], "suggested_tests": [],
+                     "compatibility": "passed", "ready": True, "commit": "Keep cart clean."},
+        })
+        raw = stream(
+            {"event": "init", "conversation_id": "main-1"},
+            {"event": "step_update", "step_update": {
+                "conversation_id": "main-1", "state": "DONE", "step_type": "agent_response",
+            }},
+            {"event": "step_update", "step_update": {
+                "conversation_id": "main-1", "state": "DONE", "step_type": "tool", "tool_name": "view_file",
+                "tool_info": {"name": "view_file",
+                              "parameters": {"AbsolutePath": "/home/u/.gemini/config/skills/hawk-quick-review/SKILL.md"}},
+            }},
+            {"event": "step_update", "step_update": {
+                "conversation_id": "main-1", "state": "DONE", "step_type": "tool", "tool_name": "run_command",
+                "tool_info": {"name": "run_command", "parameters": {"CommandLine": "git diff"},
+                              "output": "Command exited with code 0.\n\nCommand output:\ndiff\n"},
+            }},
+            {"event": "step_update", "step_update": {
+                "conversation_id": "main-1", "state": "DONE", "step_type": "tool", "tool_name": "run_command",
+                "tool_info": {"name": "run_command", "parameters": {"CommandLine": "python3 submit-review.py --eval"},
+                              "output": f"Command exited with code 0.\n\nCommand output:\n{submit_payload}\n"},
+            }},
+            {"event": "step_update", "step_update": {
+                "conversation_id": "main-1", "state": "DONE", "step_type": "tool", "tool_name": "invoke_subagent",
+                "tool_info": {"name": "invoke_subagent", "parameters": {"TypeName": "research", "Model": "flash"}},
+            }},
+            {"event": "step_update", "step_update": {
+                "conversation_id": "child-2", "state": "DONE", "step_type": "tool", "tool_name": "grep_search",
+                "tool_info": {"name": "grep_search", "parameters": {"Query": "foo"}},
+            }},
+            {"event": "result", "result": {
+                "conversation_id": "main-1", "status": "SUCCESS", "response": "rev-" + "a" * 32 + "\n",
+                "duration_seconds": 12.5,
+                "usage": {"input_tokens": 3000, "cache_read_tokens": 7000, "output_tokens": 250},
+            }},
+        )
+        run = runner.parse_antigravity_stream(raw, "")
+        self.assertEqual(run.error, "")
+        self.assertEqual(run.provider, "antigravity")
+        self.assertEqual(run.final_message, "rev-" + "a" * 32)
+        self.assertIsNotNone(run.submission)
+        self.assertEqual(run.submission["review_id"], "rev-" + "a" * 32)
+        self.assertEqual([(c["tool"], c["subagent"]) for c in run.tool_calls], [
+            ("Read", False), ("Skill", False), ("Bash", False), ("Agent", False), ("Grep", True),
+        ])
+        self.assertEqual(run.tool_calls[1]["input"], {"skill": "hawk-quick-review"})
+        self.assertEqual(run.usage.requests, 1)
+        self.assertEqual(run.usage.input_tokens(), 10000)
+        self.assertEqual(run.usage.cached_input_tokens, 7000)
+        self.assertEqual(run.usage.uncached_input_tokens(), 3000)
+        self.assertEqual(run.usage.output_tokens, 250)
+        self.assertEqual(run.usage.helpers, ["research/flash"])
+
+    def test_non_success_status_records_error(self):
+        raw = stream({"event": "result", "result": {"status": "ERROR", "response": "quota exceeded"}})
+        run = runner.parse_antigravity_stream(raw, "")
+        self.assertIn("ERROR", run.error)
+
+    def test_grade_llm_uses_antigravity_judge_flags(self):
+        raw = stream({"event": "result", "result": {"status": "SUCCESS",
+                                                    "response": "REASON: Matches.\nVERDICT: PASS\n"}})
+        finished = subprocess.CompletedProcess([], 0, stdout=raw, stderr="")
+        grader = runner.Grader("judge", {"type": "llm"}, "Names the bug.")
+        with mock.patch.object(runner.subprocess, "run", return_value=finished) as run:
+            verdict = runner.grade_llm(grader, runner.Run("Report", [], "", "antigravity"))
+        command = run.call_args.args[0]
+        self.assertIn("--disable-slash-commands", command)
+        self.assertIn("--no-server", command)
+        self.assertNotIn("--dangerously-skip-permissions", command)
+        self.assertTrue(verdict.passed)
+
+
 if __name__ == "__main__":
     unittest.main()

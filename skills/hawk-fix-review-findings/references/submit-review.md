@@ -27,6 +27,9 @@ Send one UTF-8 JSON object in the same invocation. Use `python` on Windows.
 
 - Claude Code: use the file-writing tool in the session's temporary directory outside the project,
   then run `python3 "$HOME/.hawk-tools/submit-review.py" --file "<path>"` as a standalone command.
+- Antigravity: write the UTF-8 JSON with `write_file` to the conversation's `scratch/` directory outside
+  the project, then run `python3 "$HOME/.hawk-tools/submit-review.py" --file "<path>"` as a standalone
+  command (retry with `BypassSandbox: true` when the sandbox blocks `~/.hawk-tools/`).
 - Other callers can send UTF-8 JSON on stdin. Python callers can use `subprocess.run` with `input`.
 
 Keep commands and report values separate. Never include secrets or raw logs. Never write drafts in the project.

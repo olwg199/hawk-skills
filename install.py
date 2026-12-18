@@ -16,6 +16,9 @@ SSH_PUSH_REMOTE_URL = "git@github.com:olwg199/hawk-skills.git"
 SSH_ORIGIN_URLS = {"git@github.com:olwg199/hawk-skills.git", "ssh://git@github.com/olwg199/hawk-skills.git"}
 HOME = Path.home()
 CLAUDE_COMMANDS_MANIFEST = HOME / ".hawk-skills-claude-commands"
+CLAUDE_SKILLS_MANIFEST = HOME / ".hawk-skills-claude-skills"
+CODEX_SKILLS_MANIFEST = HOME / ".hawk-skills-codex-skills"
+ANTIGRAVITY_SKILLS_MANIFEST = HOME / ".hawk-skills-antigravity-skills"
 LEGACY_COMMAND_NAMES = ("quick-review", "hawk-skills-update", "h-quick-review", "h-skills-update")
 WINDOWS = os.name == "nt"
 
@@ -64,10 +67,10 @@ def remove_link(path: Path) -> None:
         path.rmdir()
 
 
-def read_manifest() -> list:
-    if not CLAUDE_COMMANDS_MANIFEST.is_file():
+def read_manifest(manifest_path: Path) -> list:
+    if not manifest_path.is_file():
         return []
-    lines = CLAUDE_COMMANDS_MANIFEST.read_text(encoding="utf-8", errors="replace").splitlines()
+    lines = manifest_path.read_text(encoding="utf-8", errors="replace").splitlines()
     return [line.strip() for line in lines if line.strip()]
 
 
@@ -101,7 +104,7 @@ def remove_legacy_copied_commands(commands_dir: Path) -> None:
 
 
 def remove_stale_copied_commands(commands_dir: Path) -> None:
-    for name in read_manifest():
+    for name in read_manifest(CLAUDE_COMMANDS_MANIFEST):
         path = commands_dir / f"{name}.md"
         if not skill_exists(name) and is_copied_command(path):
             path.unlink()
@@ -117,7 +120,7 @@ def remove_claude_command_mirrors(commands_dir: Path) -> None:
             path = commands_dir / f"{name}.md"
             if is_copied_command(path) and names_itself(path, re.escape(name)):
                 path.unlink()
-        for name in read_manifest():
+        for name in read_manifest(CLAUDE_COMMANDS_MANIFEST):
             path = commands_dir / f"{name}.md"
             if is_copied_command(path):
                 path.unlink()
@@ -155,8 +158,6 @@ def install_claude_code(mirror_commands: bool) -> None:
     commands_dir = HOME / ".claude" / "commands"
     skills_dir = HOME / ".claude" / "skills"
     commands_dir.mkdir(parents=True, exist_ok=True)
-    skills_dir.mkdir(parents=True, exist_ok=True)
-    remove_stale_skill_links(skills_dir)
     remove_legacy_copied_commands(commands_dir)
     if mirror_commands:
         remove_stale_skill_links(commands_dir)
@@ -165,24 +166,49 @@ def install_claude_code(mirror_commands: bool) -> None:
         remove_claude_command_mirrors(commands_dir)
 
     names = skill_names()
-    for name in names:
-        if mirror_commands:
+    if mirror_commands:
+        for name in names:
             set_file_link_or_copy(commands_dir / f"{name}.md", SKILLS_DIR / name / "SKILL.md")
             ok(f"command: /{name}")
-        set_directory_link(skills_dir / name, SKILLS_DIR / name)
-        ok(f"skill:   /{name} (agent + slash command)")
-
-    if mirror_commands:
         CLAUDE_COMMANDS_MANIFEST.write_text("".join(f"{name}\n" for name in names), encoding="utf-8")
 
+    copy_skills(skills_dir, CLAUDE_SKILLS_MANIFEST, label="skill:   /{name} (agent + slash command)")
 
-def install_skill_links(agent_name: str, target_dir: Path) -> None:
-    print(f"Installing for {agent_name}...")
+
+def copy_skills(target_dir: Path, manifest_path: Path, label: str = "skill: /{name}") -> None:
     target_dir.mkdir(parents=True, exist_ok=True)
+    tracked = set(read_manifest(manifest_path))
+    names = skill_names()
+    for name in names:
+        dest = target_dir / name
+        if is_link(dest):
+            if linked_skill_name(dest) is None:
+                sys.exit(f"Refusing to replace unrelated link: {dest}")
+        elif dest.exists() and (name not in tracked or not dest.is_dir()):
+            sys.exit(f"Refusing to replace untracked directory: {dest}")
+
     remove_stale_skill_links(target_dir)
-    for name in skill_names():
-        set_directory_link(target_dir / name, SKILLS_DIR / name)
-        ok(f"skill: /{name}")
+    for name in tracked:
+        if not skill_exists(name):
+            stale_copy = target_dir / name
+            if stale_copy.is_dir() and not is_link(stale_copy):
+                shutil.rmtree(stale_copy)
+
+    for name in names:
+        dest = target_dir / name
+        if is_link(dest):
+            remove_link(dest)
+        elif dest.exists():
+            shutil.rmtree(dest)
+        shutil.copytree(SKILLS_DIR / name, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        ok(label.format(name=name))
+
+    manifest_path.write_text("".join(f"{name}\n" for name in names), encoding="utf-8")
+
+
+def install_skill_copies(agent_name: str, target_dir: Path, manifest_path: Path) -> None:
+    print(f"Installing for {agent_name}...")
+    copy_skills(target_dir, manifest_path)
 
 
 def any_exists(*paths: Path) -> bool:
@@ -236,7 +262,7 @@ def normalize_origin_remote() -> None:
 def parse_arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="install.sh / install.ps1",
-        description="Detect installed agents (Claude Code, Codex, Antigravity) and link the skills into each. "
+        description="Detect installed agents (Claude Code, Codex, Antigravity) and install tracked copies of the skills into each. "
                     "install.ps1 takes -All, -NoClaudeCommands and -ClaudeCommands.")
     parser.add_argument("--all", action="store_true",
                         help="install into all agent directories even if an agent is not detected yet")
@@ -253,9 +279,10 @@ def main() -> int:
     arguments = parse_arguments()
     agents = [
         ("Claude Code", has_claude_code, lambda: install_claude_code(arguments.claude_commands)),
-        ("Codex CLI", has_codex, lambda: install_skill_links("Codex CLI", HOME / ".codex" / "skills")),
+        ("Codex CLI", has_codex,
+         lambda: install_skill_copies("Codex CLI", HOME / ".codex" / "skills", CODEX_SKILLS_MANIFEST)),
         ("Antigravity", has_antigravity,
-         lambda: install_skill_links("Antigravity", HOME / ".gemini" / "config" / "skills")),
+         lambda: install_skill_copies("Antigravity", HOME / ".gemini" / "config" / "skills", ANTIGRAVITY_SKILLS_MANIFEST)),
     ]
     chosen = [(name, install, arguments.all or detected()) for name, detected, install in agents]
     if not any(selected for _, _, selected in chosen):

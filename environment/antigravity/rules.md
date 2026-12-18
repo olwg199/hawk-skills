@@ -13,3 +13,6 @@
 - **AGENTS.md and GEMINI.md:** Antigravity loads `AGENTS.md` and `GEMINI.md` up to 24 KB per file. Keep shared project
   rules in `AGENTS.md`; in a repository where rules exist only in `CLAUDE.md` or `GEMINI.md`, read them at the start and
   set the project up as rule 13 says.
+- **Hawk CLI tools (`~/.hawk-tools/*.py`):** these scripts live outside the workspace, so when `run_command` fails in
+  the sandbox with `Operation not permitted`, retry that single command with `BypassSandbox: true`. For
+  `submit-review.py`, write the UTF-8 JSON to the conversation's `scratch/` directory and pass `--file "<path>"`.
