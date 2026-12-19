@@ -3,11 +3,11 @@ name: hawk-skills-update
 description: >-
   Check GitHub for hawk-skills updates or install them on request.
   A check only reports availability. Supports --local to refresh installed
-  skill links from the current checkout without fetching or pulling.
+  skill copies from the current checkout without fetching or pulling.
 allowed-tools: Bash(git branch:*), Bash(git diff:*), Bash(git fetch:*), Bash(git log:*), Bash(git pull:*), Bash(git remote get-url:*), Bash(git rev-parse:*), Bash(git status:*), Bash(cat:*), Bash(*install.sh:*), Bash(*install.ps1:*), Bash(pwsh:*), Bash(pwsh.exe:*), Bash(powershell:*), Bash(powershell.exe:*), Bash(python3 "$HOME/.hawk-tools/format-question.py" *), Bash(python "$HOME/.hawk-tools/format-question.py" *)
 ---
 
-Check for updates, update hawk-skills from GitHub, or refresh installed skill links from the current checkout.
+Check for updates, update hawk-skills from GitHub, or refresh installed skill copies from the current checkout.
 
 ## Clarify ambiguous requests
 
@@ -22,8 +22,8 @@ Strip the skill name only when it starts the request as a command.
 
 - **Check only** (the user asks whether updates are available): fetch and compare on `main`. Do not pull,
   run the installer or change remotes. If the check fails, report the failure and stop.
-- **Default mode** (`/hawk-skills-update`): update from `origin/main`, then refresh installed skill links.
-- **Local mode** (`/hawk-skills-update --local`, or if the user asks to update from local changes/current branch): skip fetch and pull, then refresh installed skill links from the currently checked-out branch.
+- **Default mode** (`/hawk-skills-update`): update from `origin/main`, then refresh installed skill copies.
+- **Local mode** (`/hawk-skills-update --local`, or if the user asks to update from local changes/current branch): skip fetch and pull, then refresh installed copies from the current checkout.
 
 Never switch branches automatically. If the user wants to test a branch, they should switch branches before running local mode.
 
@@ -78,8 +78,8 @@ powershell -ExecutionPolicy Bypass -File "<repo_path>\install.ps1"
      git -C <repo_path> status --short skills
      ```
    - When reporting changed skills, infer skill names from changed paths under `skills/<skill-name>/...` when possible.
-   - [Run the installer](#run-the-installer) to refresh installed skill links for the current checkout.
-   - Report that links were refreshed from the current branch and tell the user to restart/reload their agent session.
+   - [Run the installer](#run-the-installer) to refresh installed copies from the current checkout.
+   - Report that skills were copied from the current branch and tell the user to restart/reload their agent session.
    - Stop.
 
 5. For a check or a default update, require the current branch to be `main`.
@@ -106,8 +106,8 @@ powershell -ExecutionPolicy Bypass -File "<repo_path>\install.ps1"
    For installation, continue to step 8 or 9.
 
 8. If **no new commits**:
-   - [Run the installer](#run-the-installer) anyway, so new/renamed/deleted local skill links are synced.
-   - Report "Already up to date." and tell the user to restart/reload their agent session if links changed.
+   - [Run the installer](#run-the-installer) anyway to pick up added, renamed or removed skills.
+   - Report "Already up to date." and tell the user to restart/reload their agent session if installed copies changed.
    - Stop.
 
 9. If **new commits exist**:
@@ -115,7 +115,7 @@ powershell -ExecutionPolicy Bypass -File "<repo_path>\install.ps1"
      ```bash
      git -C <repo_path> pull --ff-only origin main
      ```
-   - [Run the installer](#run-the-installer) to refresh installed skill links.
+   - [Run the installer](#run-the-installer) to refresh installed skill copies.
    - If `environment/` appeared in the pre-pull diff and `~/.hawk-environment-state.json` exists, add a one-line note in
      the report that `environment/` updated and can be synced with `hawk-environment-setup`.
 

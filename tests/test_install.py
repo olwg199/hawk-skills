@@ -1,4 +1,5 @@
 """Tests for the installer launchers against a throwaway home folder: python -m unittest discover -s tests"""
+import io
 import os
 import shutil
 import stat
@@ -6,7 +7,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
+
+import install
 
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = os.name == "nt"
@@ -124,7 +129,7 @@ class InstallScriptTest(unittest.TestCase):
         self.assertIn("Refusing to replace untracked directory", out)
         self.assertFalse(is_link(blocked))
 
-    def test_antigravity_upgrades_repo_link_and_cleans_stale_tracked_copy(self):
+    def test_antigravity_upgrades_repo_link_and_preserves_unknown_stale_copy(self):
         skills_dir = self.home / ".gemini" / "config" / "skills"
         skills_dir.mkdir(parents=True)
         make_directory_link(skills_dir / "hawk-build", ROOT / "skills" / "hawk-build")
@@ -138,7 +143,7 @@ class InstallScriptTest(unittest.TestCase):
         ag_skill = skills_dir / "hawk-build"
         self.assertFalse(is_link(ag_skill))
         self.assertTrue((ag_skill / "SKILL.md").is_file())
-        self.assertFalse(stale_copy.exists())
+        self.assertTrue((stale_copy / "SKILL.md").is_file())
 
     def test_antigravity_refuses_to_replace_untracked_directory(self):
         blocked = self.home / ".gemini" / "config" / "skills" / "hawk-build"
@@ -156,6 +161,160 @@ class InstallScriptTest(unittest.TestCase):
         code, out = self.run_install("--all")
         self.assertNotEqual(code, 0, out)
         self.assertIn("Refusing to replace unrelated link", out)
+
+
+class SkillCopyTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.source = self.root / "source"
+        self.target = self.root / "skills"
+        self.manifest = self.root / "manifest"
+        self.skill = self.target / "hawk-one"
+        for name in ("hawk-one", "hawk-two"):
+            folder = self.source / name
+            folder.mkdir(parents=True)
+            (folder / "SKILL.md").write_bytes(b"original")
+        sources = patch.object(install, "SKILLS_DIR", self.source)
+        sources.start()
+        self.addCleanup(sources.stop)
+
+    def update(self):
+        with redirect_stdout(io.StringIO()):
+            install.copy_skills(self.target, self.manifest)
+
+    def test_invalid_manifest_cannot_delete_skills_or_siblings(self):
+        self.update()
+        other = self.target / "other"
+        sibling = self.root / "hawk-outside"
+        other.mkdir()
+        sibling.mkdir()
+        for entry in (".", "../hawk-outside", str(sibling), "other", "hawk-one/../other"):
+            with self.subTest(entry=entry):
+                self.manifest.write_text("hawk-one\nhawk-two\n" + entry + "\n", encoding="utf-8")
+                with self.assertRaises(SystemExit):
+                    self.update()
+                self.assertTrue(other.is_dir())
+                self.assertTrue(sibling.is_dir())
+
+    def test_same_name_replacement_survives_update_and_cleanup(self):
+        self.update()
+        self.skill.rename(self.root / "saved")
+        self.skill.mkdir()
+        personal = self.skill / "SKILL.md"
+        personal.write_bytes(b"mine")
+        with self.assertRaises(SystemExit):
+            self.update()
+        self.assertEqual(personal.read_bytes(), b"mine")
+        shutil.rmtree(self.source / "hawk-one")
+        self.update()
+        self.assertEqual(personal.read_bytes(), b"mine")
+
+    def test_local_additions_to_a_marked_copy_are_preserved(self):
+        self.update()
+        personal = self.skill / "notes"
+        personal.write_bytes(b"mine")
+        with self.assertRaises(SystemExit):
+            self.update()
+        self.assertEqual(personal.read_bytes(), b"mine")
+
+    def test_modified_file_in_a_stale_copy_survives_cleanup(self):
+        self.update()
+        personal = self.skill / "SKILL.md"
+        personal.write_bytes(b"personal")
+        shutil.rmtree(self.source / "hawk-one")
+        self.update()
+        self.assertEqual(personal.read_bytes(), b"personal")
+
+    def test_stale_copy_with_personal_link_does_not_block_other_updates(self):
+        self.update()
+        personal = self.root / "personal"
+        personal.mkdir()
+        (personal / "notes").write_bytes(b"mine")
+        link = self.skill / "personal"
+        make_directory_link(link, personal)
+        shutil.rmtree(self.source / "hawk-one")
+        (self.source / "hawk-two" / "SKILL.md").write_bytes(b"updated")
+
+        self.update()
+
+        self.assertTrue(is_link(link))
+        self.assertTrue(link.samefile(personal))
+        self.assertEqual((personal / "notes").read_bytes(), b"mine")
+        self.assertEqual((self.skill / "SKILL.md").read_bytes(), b"original")
+        self.assertEqual((self.target / "hawk-two" / "SKILL.md").read_bytes(), b"updated")
+
+    def test_matching_untracked_copy_is_not_adopted(self):
+        shutil.copytree(self.source / "hawk-one", self.skill)
+        with self.assertRaises(SystemExit):
+            self.update()
+        self.assertFalse(self.manifest.exists())
+
+    def test_matching_legacy_copy_is_updated_then_removed_when_obsolete(self):
+        shutil.copytree(self.source / "hawk-one", self.skill)
+        self.manifest.write_bytes(b"hawk-one\n")
+        self.update()
+        (self.source / "hawk-one" / "SKILL.md").write_bytes(b"new")
+        self.update()
+        self.assertEqual((self.skill / "SKILL.md").read_bytes(), b"new")
+        shutil.rmtree(self.source / "hawk-one")
+        self.update()
+        self.assertFalse(self.skill.exists())
+
+    def test_retry_after_second_copy_fails(self):
+        copytree = shutil.copytree
+
+        def interrupted_copy(source, destination, **options):
+            copytree(source, destination, **options)
+            if Path(source).name == "hawk-two":
+                raise OSError("interrupted")
+
+        with patch.object(shutil, "copytree", interrupted_copy), self.assertRaises(OSError):
+            self.update()
+        self.update()
+        for name in ("hawk-one", "hawk-two"):
+            self.assertEqual((self.target / name / "SKILL.md").read_bytes(), b"original")
+
+    def test_retry_with_different_skills_removes_only_unchanged_unlisted_copies(self):
+        replace = Path.replace
+
+        def interrupt_manifest_write(path, destination):
+            if destination == self.manifest:
+                raise OSError("interrupted")
+            return replace(path, destination)
+
+        with patch.object(Path, "replace", interrupt_manifest_write), self.assertRaises(OSError):
+            self.update()
+        self.assertFalse(self.manifest.exists())
+        self.assertEqual((self.skill / "SKILL.md").read_bytes(), b"original")
+        personal = self.target / "hawk-two" / "SKILL.md"
+        self.assertEqual(personal.read_bytes(), b"original")
+        personal.write_bytes(b"mine")
+        (self.source / "hawk-one").rename(self.source / "hawk-three")
+        shutil.rmtree(self.source / "hawk-two")
+
+        self.update()
+
+        self.assertFalse(self.skill.exists())
+        self.assertEqual(personal.read_bytes(), b"mine")
+        self.assertEqual((self.target / "hawk-three" / "SKILL.md").read_bytes(), b"original")
+
+    def test_failed_swap_restores_previous_copy(self):
+        self.update()
+        (self.source / "hawk-one" / "SKILL.md").write_bytes(b"updated")
+        rename = Path.rename
+
+        def fail_publication(path, destination):
+            if destination == self.skill and path.name == "hawk-one":
+                raise OSError("cannot publish")
+            return rename(path, destination)
+
+        with patch.object(Path, "rename", fail_publication), self.assertRaises(OSError):
+            self.update()
+        self.assertEqual((self.skill / "SKILL.md").read_bytes(), b"original")
+        self.update()
+        self.assertEqual((self.skill / "SKILL.md").read_bytes(), b"updated")
 
 
 if __name__ == "__main__":

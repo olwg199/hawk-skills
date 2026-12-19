@@ -12,7 +12,7 @@ Personal agent skills for Claude Code, Codex and Antigravity: build, docs, revie
 | [hawk-project-review](docs/skills/hawk-project-review.md) | Explains and assesses an existing project area. |
 | [hawk-quick-review](docs/skills/hawk-quick-review.md) | Reviews this chat’s uncommitted changes by default. Use `all` or `full` for the whole worktree. |
 | [hawk-fix-review-findings](docs/skills/hawk-fix-review-findings.md) | Fixes findings and applies suggested simplifications by default. |
-| [hawk-skills-update](docs/skills/hawk-skills-update.md) | Checks for skill updates or installs them and refreshes links on request. |
+| [hawk-skills-update](docs/skills/hawk-skills-update.md) | Checks for updates or refreshes installed skill copies on request. |
 | [hawk-environment-setup](docs/skills/hawk-environment-setup.md) | Applies the owner's personal agent environment (owner only). |
 
 ## Using a skill
@@ -46,8 +46,8 @@ git clone https://github.com/olwg199/hawk-skills.git "$HOME\hawk-skills"
 powershell -ExecutionPolicy Bypass -File "$HOME\hawk-skills\install.ps1"
 ```
 
-The installer copies skills for each detected agent (tracked per agent so updates only touch repo copies) and links
-[`tools/`](tools/) at `~/.hawk-tools`. It leaves personal rules and hooks unchanged.
+The installer copies skills for each detected agent and links [`tools/`](tools/) at `~/.hawk-tools`.
+It leaves personal rules and hooks unchanged.
 Reload the agent session after installation. For updates, use [hawk-skills-update](docs/skills/hawk-skills-update.md).
 
 - `--all` / `-All` installs for all three agents before their first launch.

@@ -35,19 +35,17 @@ Their documentation checks use [doc-tool.py](../skills/hawk-docs/scripts/doc-too
 
 Validate skill metadata with the active Skill Creator's validator.
 Codex uses `policy.allow_implicit_invocation: true` in `agents/openai.yaml`. Keep only portable keys in SKILL.md frontmatter.
-Check actual local links
+Check the installed skill copies
 and run `git diff --check`. Inspect host loading separately when relevant;
 file inspection alone does not establish runtime execution.
 
-For installation or newly added skills, use the [installation guide](../README.md#install)
-or the existing update skill's local mode, then start/reload the agent session.
+The [installer](../README.md#install) copies skills to `~/.claude/skills/`, `~/.codex/skills/` and
+`~/.gemini/config/skills/` for detected agents. After editing a skill, use
+[local mode](skills/hawk-skills-update.md#how-it-works) and reload the agent session.
 
 ## Antigravity specifics
 
-- **Tracked copies, not symlinks:** `install.py` installs tracked copies for all three agents (`~/.claude/skills/`,
-  `~/.codex/skills/`, `~/.gemini/config/skills/`) instead of symlinks, which avoids sandbox and read-boundary failures
-  (including Antigravity's `read_file` rejection of external symlinks). After editing any file under `skills/`, re-run
-  `install.py` (or `/hawk-skills-update --local`) so installed copies update.
+- **Skill access:** Antigravity can read local copies without following paths outside the sandbox.
 - **Keep `AGENTS.md` under 24 KB:** Antigravity truncates `AGENTS.md` and `GEMINI.md` past 24 KB per file.
 - **External scripts (`~/.hawk-tools/*.py`):** Antigravity's `run_command` sandbox blocks paths outside the workspace,
   so calls to `~/.hawk-tools/*.py` retry that single command with `BypassSandbox: true`.

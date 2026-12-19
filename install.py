@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 import argparse
+import hashlib
+import io
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import zipfile
 from pathlib import Path
 from typing import Optional
 
@@ -21,6 +26,8 @@ CODEX_SKILLS_MANIFEST = HOME / ".hawk-skills-codex-skills"
 ANTIGRAVITY_SKILLS_MANIFEST = HOME / ".hawk-skills-antigravity-skills"
 LEGACY_COMMAND_NAMES = ("quick-review", "hawk-skills-update", "h-quick-review", "h-skills-update")
 WINDOWS = os.name == "nt"
+COPY_MARKER = ".hawk-skills-copy"
+SKILL_NAME = re.compile(r"hawk-[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
 def ok(message: str) -> None:
@@ -175,35 +182,119 @@ def install_claude_code(mirror_commands: bool) -> None:
     copy_skills(skills_dir, CLAUDE_SKILLS_MANIFEST, label="skill:   /{name} (agent + slash command)")
 
 
+def skill_contents(folder: Path) -> Optional[dict]:
+    def raise_walk_error(error: OSError) -> None:
+        raise error
+
+    contents = {}
+    for directory, folders, files in os.walk(folder, onerror=raise_walk_error):
+        for name in folders + files:
+            path = Path(directory) / name
+            relative = path.relative_to(folder).as_posix()
+            if is_link(path) or not (path.is_dir() or path.is_file()):
+                return None
+            if relative != COPY_MARKER:
+                contents[relative] = None if path.is_dir() else hashlib.sha256(path.read_bytes()).hexdigest()
+    return contents
+
+
+def matches_git_skill(name: str, contents: dict) -> bool:
+    if not shutil.which("git") or not (REPO_DIR / ".git").exists():
+        return False
+    for revision in ("HEAD", "HEAD^"):
+        result = subprocess.run(["git", "-C", str(REPO_DIR), "archive", "--format=zip",
+                                 f"{revision}:skills/{name}"], capture_output=True)
+        if result.returncode:
+            continue
+        with zipfile.ZipFile(io.BytesIO(result.stdout)) as archive:
+            expected = {entry.filename.rstrip("/"): None if entry.is_dir()
+                        else hashlib.sha256(archive.read(entry)).hexdigest() for entry in archive.infolist()}
+        if contents == expected:
+            return True
+    return False
+
+
+def copy_signature(name: str, contents: dict) -> bytes:
+    return json.dumps([name, contents], sort_keys=True).encode("utf-8")
+
+
+def owns_skill(folder: Path, tracked: set) -> bool:
+    marker = folder / COPY_MARKER
+    if not folder.is_dir() or is_link(folder) or is_link(marker):
+        return False
+    has_marker = marker.exists()
+    if not has_marker and (folder.name not in tracked or not (folder / "SKILL.md").is_file()):
+        return False
+    contents = skill_contents(folder)
+    if contents is None:
+        return False
+    if has_marker:
+        return marker.is_file() and marker.read_bytes() == copy_signature(folder.name, contents)
+    source = SKILLS_DIR / folder.name
+    return (source.is_dir() and contents == skill_contents(source)) or matches_git_skill(folder.name, contents)
+
+
+def check_skill_destination(dest: Path, tracked: set) -> None:
+    if is_link(dest):
+        if linked_skill_name(dest) != dest.name:
+            sys.exit(f"Refusing to replace unrelated link: {dest}")
+    elif dest.exists() and not owns_skill(dest, tracked):
+        sys.exit(f"Refusing to replace untracked directory: {dest}")
+
+
 def copy_skills(target_dir: Path, manifest_path: Path, label: str = "skill: /{name}") -> None:
     target_dir.mkdir(parents=True, exist_ok=True)
     tracked = set(read_manifest(manifest_path))
     names = skill_names()
+    for name in tracked.union(names):
+        if not SKILL_NAME.fullmatch(name):
+            sys.exit(f"Invalid skill name: {name!r}")
     for name in names:
-        dest = target_dir / name
-        if is_link(dest):
-            if linked_skill_name(dest) is None:
-                sys.exit(f"Refusing to replace unrelated link: {dest}")
-        elif dest.exists() and (name not in tracked or not dest.is_dir()):
-            sys.exit(f"Refusing to replace untracked directory: {dest}")
+        check_skill_destination(target_dir / name, tracked)
 
     remove_stale_skill_links(target_dir)
-    for name in tracked:
-        if not skill_exists(name):
-            stale_copy = target_dir / name
-            if stale_copy.is_dir() and not is_link(stale_copy):
-                shutil.rmtree(stale_copy)
+    for stale_copy in target_dir.iterdir():
+        if not SKILL_NAME.fullmatch(stale_copy.name) or stale_copy.name in names:
+            continue
+        try:
+            if is_link(stale_copy) or not stale_copy.is_dir():
+                continue
+            if stale_copy.name not in tracked and not (stale_copy / COPY_MARKER).is_file():
+                continue
+            verified = owns_skill(stale_copy, tracked)
+        except OSError as error:
+            print(f"Keeping unverified directory: {stale_copy} ({error})")
+            continue
+        if verified:
+            shutil.rmtree(stale_copy)
+        else:
+            print(f"Keeping unverified directory: {stale_copy}")
 
     for name in names:
         dest = target_dir / name
-        if is_link(dest):
-            remove_link(dest)
-        elif dest.exists():
-            shutil.rmtree(dest)
-        shutil.copytree(SKILLS_DIR / name, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        with tempfile.TemporaryDirectory(dir=target_dir) as staging:
+            prepared = Path(staging) / name
+            shutil.copytree(SKILLS_DIR / name, prepared, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            contents = skill_contents(prepared)
+            if contents is None:
+                sys.exit(f"Unexpected entry in skill: {prepared}")
+            (prepared / COPY_MARKER).write_bytes(copy_signature(name, contents))
+            check_skill_destination(dest, tracked)
+            previous = Path(staging) / "previous"
+            if dest.exists() or is_link(dest):
+                dest.rename(previous)
+            try:
+                prepared.rename(dest)
+            except OSError:
+                if previous.exists() or is_link(previous):
+                    previous.rename(dest)
+                raise
         ok(label.format(name=name))
 
-    manifest_path.write_text("".join(f"{name}\n" for name in names), encoding="utf-8")
+    with tempfile.TemporaryDirectory(dir=manifest_path.parent) as staging:
+        pending = Path(staging) / manifest_path.name
+        pending.write_bytes("".join(f"{name}\n" for name in names).encode("utf-8"))
+        pending.replace(manifest_path)
 
 
 def install_skill_copies(agent_name: str, target_dir: Path, manifest_path: Path) -> None:

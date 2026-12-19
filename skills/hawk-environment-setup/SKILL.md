@@ -20,7 +20,7 @@ Update and apply only for a bare skill command or a request to set up, update or
 The hawk-skills repository keeps the owner's environment in `environment/`. `environment/install.ps1` (Windows) and
 `environment/install.sh` (macOS, Linux) call `environment/environment.py`, which does all the work: it copies the rule
 files, subagent roles and hooks, merges `~/.claude/settings.json`, `~/.codex/hooks.json` and `~/.gemini/config/hooks.json` and sets git settings. This skill
-runs it and reports; it never edits home files by hand. The hawk-skills installer only links skills and never
+runs it and reports; it never edits home files by hand. The hawk-skills installer copies skills and never
 applies the environment, so other users of these skills are not affected unless they run this skill.
 
 ## Steps
