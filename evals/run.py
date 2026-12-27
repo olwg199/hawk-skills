@@ -55,7 +55,7 @@ SMOKE_CASES = ("quick-review-chat", "quick-review-sql-injection", "quick-review-
                "quick-review-library-needed", "fix-same-cause-nearby")
 REVIEW_TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Bash(git *)"]
 REQUIRED_SETTINGS = {"regex": ["pattern"], "file": ["path", "pattern"], "command": ["command"], "tool_used": ["tool"],
-                     "llm": [], "budget": []}
+                     "llm": [], "budget": [], "installed_tool": ["file"]}
 BUDGET_LIMITS = ("max_cost_usd", "max_input_tokens")
 REPORT_CHECKS = {
     "ready=true": lambda data: data["ready"] is True,
@@ -66,7 +66,7 @@ REPORT_CHECKS = {
 }
 SHELL_OPERATORS = {"&&", "||", "|", ";", "<", ">", ">>", "2>", "2>&1", "&"}
 COMMAND_TIMEOUT_SECONDS = 120
-DEFAULT_CATEGORIES = {"tool_used": "execution", "regex": "reporting", "file": "behavior",
+DEFAULT_CATEGORIES = {"tool_used": "execution", "installed_tool": "execution", "regex": "reporting", "file": "behavior",
                       "command": "behavior", "llm": "behavior", "budget": "execution"}
 JUDGE_REPLY_FORMAT = ("Reply in exactly this format and nothing else:\n"
                       "REASON: <up to three sentences that check each requirement of the criterion>\n"
@@ -268,6 +268,30 @@ def accept_submission(case_dir, run):
         run.error = str(error)
 
 
+def record_tool_read(call, provider, output):
+    if call["subagent"] or not output:
+        return
+    folder = {"codex": ".codex", "claude": ".claude", "antigravity": ".hawk-environment"}[provider]
+    source = call["input"].get("file_path" if call["tool"] == "Read" else "command", "")
+    if "hawk-tools" not in source:
+        return
+    source = source.replace("\\", "/").replace("${HOME}", "~").replace("$HOME", "~")
+    source = source.replace(Path.home().as_posix(), "~")
+    prefix = f"~/{folder}/hawk-tools/"
+    if call["tool"] == "Read":
+        if source == prefix + Path(source).name:
+            call["installed_tools"] = [Path(source).name]
+        return
+    for name in re.findall(r"(?<![\w./-])" + re.escape(prefix) + r"([\w-]+\.md)(?![\w./-])", source):
+        reference = EVALS_DIR.parent / "environment" / "tools" / name
+        if not reference.is_file():
+            continue
+        lines = reference.read_text(encoding="utf-8").splitlines()
+        opening = [line for line in lines if line.strip()][:2]
+        if opening and all(line in str(output) and line not in source for line in opening):
+            call.setdefault("installed_tools", []).append(name)
+
+
 def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcript: Optional[Path] = None,
                session_options: tuple = ()) -> Run:
     bundled = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex")
@@ -310,6 +334,8 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
                     submission = result
                 continue
             calls.append({"tool": "Bash", "input": {"command": item["command"]}, "subagent": False})
+            if item.get("exit_code") == 0:
+                record_tool_read(calls[-1], "codex", item.get("aggregated_output"))
             if item.get("exit_code") == 0 and "SKILL.md" in item["command"]:
                 name_line = r"(?m)^(?:[ \t]*\d+[ \t]+)?name: (hawk-[\w-]+)[ \t]*$"
                 for name in re.findall(name_line, item.get("aggregated_output", "")):
@@ -386,11 +412,14 @@ def parse_antigravity_stream(stream: str, error: str, duration: Optional[float] 
                     submission = result
                 continue
             calls.append({"tool": "Bash", "input": {"command": params.get("CommandLine", "")}, "subagent": is_subagent})
+            if exit_code == 0:
+                record_tool_read(calls[-1], "antigravity", cmd_output)
         elif raw_name in ("view_file", "read_file"):
             if output.startswith(("Encountered error", "Permission denied")):
                 continue
             path = params.get("AbsolutePath") or params.get("Path") or ""
             calls.append({"tool": "Read", "input": {"file_path": path}, "subagent": is_subagent})
+            record_tool_read(calls[-1], "antigravity", output)
             if path.endswith("/SKILL.md") or path.endswith("\\SKILL.md"):
                 calls.append({"tool": "Skill", "input": {"skill": Path(path).parent.name}, "subagent": is_subagent})
         elif raw_name == "invoke_subagent":
@@ -491,7 +520,7 @@ def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path, provider: 
 def parse_transcript(stream: str, error: str) -> Run:
     final_result = None
     submission = None
-    bash_calls = {}
+    pending_calls = {}
     turn_milliseconds = []
     tool_calls = []
     usage = Usage(main_input_tokens=0, helper_input_tokens=0)
@@ -505,12 +534,16 @@ def parse_transcript(stream: str, error: str) -> Run:
             final_result = event
             if event.get("duration_ms") is not None:
                 turn_milliseconds.append(event["duration_ms"])
-        if event.get("type") == "user" and bash_calls and not event.get("parent_tool_use_id"):
+        if event.get("type") == "user" and pending_calls and not event.get("parent_tool_use_id"):
             for block in event.get("message", {}).get("content", []):
                 if not isinstance(block, dict) or block.get("type") != "tool_result":
                     continue
-                call = bash_calls.pop(block.get("tool_use_id"), None)
+                call = pending_calls.pop(block.get("tool_use_id"), None)
                 if not call:
+                    continue
+                if not block.get("is_error"):
+                    record_tool_read(call, "claude", block.get("content"))
+                if call["tool"] != "Bash":
                     continue
                 result = submission_output(block.get("content"), claude_error=block.get("is_error", False))
                 if result is not None:
@@ -534,8 +567,8 @@ def parse_transcript(stream: str, error: str) -> Run:
         for block in message.get("content", []):
             if block.get("type") == "tool_use":
                 tool_calls.append({"tool": block.get("name"), "input": block.get("input", {}), "subagent": from_helper})
-                if not from_helper and block.get("name") == "Bash" and block.get("id"):
-                    bash_calls[block["id"]] = tool_calls[-1]
+                if not from_helper and block.get("name") in ("Read", "Bash") and block.get("id"):
+                    pending_calls[block["id"]] = tool_calls[-1]
                 if block.get("name") == "Agent":
                     agent = block.get("input", {})
                     usage.helpers.append(f"{agent.get('subagent_type', 'default')}/{agent.get('model', 'inherited')}")
@@ -685,7 +718,14 @@ def grade_budget(grader: Grader, run: Run) -> Verdict:
     return Verdict(grader.name, not over, "; ".join(over) if over else within)
 
 
-GRADE_BY_TYPE = {"regex": grade_regex, "tool_used": grade_tool_used, "llm": grade_llm, "budget": grade_budget}
+def grade_installed_tool(grader: Grader, run: Run) -> Verdict:
+    name = grader.settings["file"]
+    read = any(name in call.get("installed_tools", ()) for call in run.tool_calls)
+    return Verdict(grader.name, read, f"hawk-tools/{name}: " + ("read" if read else "no confirmed read"))
+
+
+GRADE_BY_TYPE = {"regex": grade_regex, "tool_used": grade_tool_used, "llm": grade_llm, "budget": grade_budget,
+                 "installed_tool": grade_installed_tool}
 GRADE_REPOSITORY_BY_TYPE = {"file": grade_file, "command": grade_command}
 
 

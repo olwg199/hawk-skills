@@ -133,6 +133,7 @@
 27. **Tool instructions: read before first use.** Before the first action of a kind listed here or in this computer's
     list below, in each session, read its file and follow it; what a line itself says always applies. Edit sources in
     `environment/tools/` or `~/.hawk-environment/local/tools/`, not home copies. (2026-12-10)
+    - **Humanizer.** You must read and follow `{tools}/humanizer.md` before writing or editing posts, replies, messages, articles or other prose.
     - **Simulators and emulators** (before booting or using one): `{tools}/simulators.md`. Never use or shut down one
       you did not start.
     - **React Native forms with a keyboard** (before writing or changing one): `{tools}/react-native-keyboards.md`.

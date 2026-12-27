@@ -10,14 +10,16 @@ needed; on Windows, call `python` instead of `python3`.
 
 ```sh
 python3 evals/run.py --provider codex quick-review-chat quick-review-chat-all
+python3 evals/run.py --provider codex env-tool-humanizer-reddit env-tool-humanizer-x env-tool-humanizer-article
 python3 evals/run.py --provider claude quick-review-clean-diff
 python3 evals/run.py --provider antigravity --model gemini-4-neon-medium quick-review-clean-diff
 python3 evals/run.py --provider antigravity --model gemini-4-neon-medium env-tool-doc-writing env-tool-code-clarity env-tool-project-setup env-rule-discussion-no-edit env-rule-post-compact
 python3 evals/run.py --runs 3 --accept quick-review-clean-diff quick-review-medium
 ```
 
-The `env-*` cases test installed global rules and `{tools}/*.md` loading in fresh chats (doc/code/project-setup tool
-triggers, discussion no-edit + structured questions, and post-compaction re-reading). They do not use `submit-review.py`.
+The `env-*` cases test installed global rules and `{tools}/*.md` loading in fresh chats. They do not use `submit-review.py`.
+The Humanizer cases ask for a Reddit reply, an X post and a blog edit without naming the tool.
+They check file access and basic answer patterns. They do not assess writing quality or factual accuracy.
 
 Claude is the default. The selected CLI also judges written answers; Claude judges with Sonnet and no tools or
 MCP servers, though it still loads the user's `CLAUDE.md`. Antigravity uses `agy -p` with `--output-format stream-json`,
@@ -135,6 +137,10 @@ Set `category` in a grader when its purpose differs. Categories do not affect pa
 On structured reviews a `regex` grader can use `report: ready=true`, `ready=false`, `findings=empty`,
 `compatibility=blocked` or `device=present`. Its text pattern remains available for legacy reports.
 A `tool_used` grader's `tool` may name several tools, as in `Read|Bash`, when either one counts.
+An `installed_tool` grader with `file: humanizer.md` checks the main chat's successful read of its own
+`hawk-tools` copy. For shell commands it checks the installed path in the command and the first two
+nonempty lines of the shared file in the output.
+It cannot establish how much of the file the model used.
 
 A `command` grader runs one program without a shell, so `&&`, pipes and redirects are rejected; `python3` runs
 the runner's own Python. A `budget` grader sets `max_cost_usd`, `max_input_tokens` or both, and fails a run that

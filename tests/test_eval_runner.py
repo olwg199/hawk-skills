@@ -154,6 +154,50 @@ class CaseToolsTests(GraderFileCase):
         self.assertEqual(result.final_message, "Fixed F1")
 
 
+class HumanizerTests(unittest.TestCase):
+    def check_read(self, run, expected):
+        grader = runner.read_grader(EVALS_DIR / "env-tool-humanizer-reddit/graders/read-humanizer.md")
+        self.assertEqual(runner.grade_installed_tool(grader, run).passed, expected)
+
+    def test_codex_requires_successful_read_of_the_installed_copy(self):
+        path = "~/.codex/hawk-tools/humanizer.md"
+        contents = (EVALS_DIR.parent / "environment/tools/humanizer.md").read_text(encoding="utf-8")
+        for command, code, output, expected in [
+            (f"cat {path}", 0, contents, True),
+            (f"cat {path}", 1, contents, False),
+            (f"echo {path}", 0, path, False),
+            (f"rg --files {path}", 0, path, False),
+            ("cat environment/tools/humanizer.md", 0, contents, False),
+            ("cat ~/.codex/skills/humanizer/SKILL.md", 0, contents, False),
+        ]:
+            with self.subTest(command=command, code=code):
+                raw = stream({"type": "item.completed", "item": {"type": "command_execution",
+                             "command": command, "exit_code": code, "aggregated_output": output}},
+                             {"type": "item.completed", "item": {"type": "agent_message", "text": path}},
+                             {"type": "turn.completed"})
+                with mock.patch.object(runner.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, raw)):
+                    self.check_read(runner.codex_exec("Draft a reply", Path.cwd(), "read-only", 10), expected)
+
+    def test_antigravity_requires_a_successful_main_chat_read(self):
+        path = str(Path.home() / ".hawk-environment/hawk-tools/humanizer.md")
+        for chat, output, expected in [("main", "32 KB", True), ("helper", "32 KB", False),
+                                       ("main", "Permission denied", False)]:
+            raw = stream({"event": "init", "conversation_id": "main"},
+                         {"event": "step_update", "step_update": {"state": "DONE", "conversation_id": chat,
+                          "step_type": "tool", "tool_name": "read_file",
+                          "tool_info": {"parameters": {"Path": path}, "output": output}}},
+                         {"event": "result", "result": {"status": "SUCCESS", "response": "Done."}})
+            self.check_read(runner.parse_antigravity_stream(raw, ""), expected)
+
+    def test_claude_requires_the_matching_success_result(self):
+        event = assistant_event("Read", {"file_path": str(Path.home() / ".claude/hawk-tools/humanizer.md")})
+        event["message"]["content"][0]["id"] = "read"
+        for tool_id, error, expected in [("read", False, True), ("read", True, False), ("other", False, False)]:
+            reply = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": tool_id,
+                     "content": "text", "is_error": error}]}}
+            self.check_read(runner.parse_transcript(stream(event, reply, result_event("Done.")), ""), expected)
+
+
 class CodexTests(GraderFileCase):
     def setUp(self):
         super().setUp()
