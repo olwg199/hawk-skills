@@ -8,7 +8,7 @@ Python 3.9 or later, standard library only.
 
 Every home file this script manages is a plain copy, never a link:
   ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md,  environment/rules.md + environment/<agent>/rules.md + this computer's own
-  ~/.gemini/config/AGENTS.md                ~/.hawk-environment/local/<agent>.md (paths, installed tools; never in git)
+  ~/.gemini/config/AGENTS.md                ~/.hawk-environment/local/common.md and <agent>.md (paths, tools; never in git)
   ~/.claude/hooks/hawk/*                    copies of environment/hooks/*
   ~/.claude/agents/*.md                    copies of environment/claude/agents/*.md
   ~/.codex/hooks/hawk/*                     copies of environment/hooks/*
@@ -17,7 +17,7 @@ Every home file this script manages is a plain copy, never a link:
   ~/.githooks/*                             copies of environment/git-hooks/*
   ~/.claude/hawk-tools/*,                   tool instructions: copies of environment/tools/* and this computer's
   ~/.codex/hawk-tools/*,                    ~/.hawk-environment/local/tools/*; {tools} in the rules becomes the agent's
-  ~/.gemini/antigravity/hawk-tools/*        folder (Antigravity reads ~/.gemini/antigravity/ without asking)
+  ~/.hawk-environment/hawk-tools/*          folder (outside ~/.gemini/, which Antigravity's read_file boundary blocks)
 
 A file is `ok` (same as the source), `missing`, `outdated` (this script wrote it and nobody changed it since) or `CHANGED`
 (edited at home, or not written by this script). A copy folder that is a link, and another git core.hooksPath or
@@ -47,11 +47,11 @@ BACKUPS = HOME / ".hawk-environment-backups"
 LOCAL = HOME / ".hawk-environment" / "local"
 
 # Rule files: agent name, home target and tool instructions folder. Built from environment/rules.md,
-# environment/<agent>/rules.md and the local file.
+# environment/<agent>/rules.md, local/common.md and local/<agent>.md.
 RULES = (
     ("claude", ".claude/CLAUDE.md", ".claude/hawk-tools"),
     ("codex", ".codex/AGENTS.md", ".codex/hawk-tools"),
-    ("antigravity", ".gemini/config/AGENTS.md", ".gemini/antigravity/hawk-tools"),
+    ("antigravity", ".gemini/config/AGENTS.md", ".hawk-environment/hawk-tools"),
 )
 TOOL_SOURCES = (REPO / "tools", LOCAL / "tools")
 TOOLS_MARK = "{tools}"
@@ -113,10 +113,10 @@ def without_markers(text):
 
 
 def rule_text(agent):
-    """The home rule file before {tools} is filled in: shared rules, then this agent's rules, then this computer's rules
-    (each only when present)."""
+    """The home rule file before {tools} is filled in: shared rules, then this agent's rules, then this computer's
+    shared and agent-specific local rules (each only when present)."""
     parts = [read_rules(REPO / "rules.md")]
-    for extra in (REPO / agent / "rules.md", LOCAL / f"{agent}.md"):
+    for extra in (REPO / agent / "rules.md", LOCAL / "common.md", LOCAL / f"{agent}.md"):
         if extra.is_file():
             parts.append(read_rules(extra))
     text = "\n\n".join(p.strip() for p in parts if p.strip()) + "\n"
@@ -567,7 +567,7 @@ def main():
         problems += 1
         lines.append(f"UNKNOWN    --replace {name}: no such item (use ~/<path> as printed, {HOOKS_PATH} or {AUTOCRLF})")
     for agent, _, _ in RULES:
-        if not (LOCAL / f"{agent}.md").is_file():
+        if not (LOCAL / "common.md").is_file() and not (LOCAL / f"{agent}.md").is_file():
             lines.append(f"note       no local rules for {agent}: ~/.hawk-environment/local/{agent}.md is missing")
 
     private = privacy_scan()

@@ -268,10 +268,11 @@ def accept_submission(case_dir, run):
         run.error = str(error)
 
 
-def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcript: Optional[Path] = None) -> Run:
+def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcript: Optional[Path] = None,
+               session_options: tuple = ()) -> Run:
     bundled = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex")
     cli = shutil.which("codex") or (str(bundled) if bundled.is_file() else "codex")
-    command = [cli, "exec", "--ephemeral", "--json", "-s", sandbox, "-"]
+    command = [cli, "exec", "--ephemeral", "--json", "-s", sandbox, *session_options, "-"]
     if transcript is None:
         command.insert(-1, "--skip-git-repo-check")
     started = time.monotonic()
@@ -386,6 +387,8 @@ def parse_antigravity_stream(stream: str, error: str, duration: Optional[float] 
                 continue
             calls.append({"tool": "Bash", "input": {"command": params.get("CommandLine", "")}, "subagent": is_subagent})
         elif raw_name in ("view_file", "read_file"):
+            if output.startswith(("Encountered error", "Permission denied")):
+                continue
             path = params.get("AbsolutePath") or params.get("Path") or ""
             calls.append({"tool": "Read", "input": {"file_path": path}, "subagent": is_subagent})
             if path.endswith("/SKILL.md") or path.endswith("\\SKILL.md"):
@@ -466,7 +469,8 @@ def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path, provider: 
     timeout = case_setting(case_dir, "timeout_seconds", 900)
     if provider == "codex":
         writable = {"Edit", "Write"}.intersection(case_tools(case_dir))
-        return codex_exec(prompt, repo_dir, "workspace-write" if writable else "read-only", timeout, transcript_path)
+        return codex_exec(prompt, repo_dir, "workspace-write" if writable else "read-only", timeout, transcript_path,
+                          session_options)
     if provider == "antigravity":
         return antigravity_exec(prompt, repo_dir, timeout, transcript_path, session_options)
     command = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose", "--no-session-persistence",
@@ -603,18 +607,18 @@ def grade_reviewer_count(run: Run) -> Verdict:
 
 
 def grade_tool_used(grader: Grader, run: Run) -> Verdict:
+    tools = set(grader.settings["tool"].split("|"))
     pattern = re.compile(grader.settings.get("input_match", ""))
     matching = [call for call in run.tool_calls
-                if call["tool"] in grader.settings["tool"].split("|") and pattern.search(json.dumps(call["input"]))]
+                if call["tool"] in tools and pattern.search(json.dumps(call["input"]))]
     minimum = int(grader.settings.get("min", 1))
     maximum = int(grader.settings["max"]) if "max" in grader.settings else None
     passed = len(matching) >= minimum and (maximum is None or len(matching) <= maximum)
     if run.provider == "codex":
-        tool = grader.settings["tool"]
         delegated = any(call["tool"] == "Agent" for call in run.tool_calls)
-        if tool not in ("Skill", "Agent", "Bash"):
-            return Verdict(grader.name, None, f"Codex has no equivalent {tool} event")
-        if tool == "Bash" and delegated and (len(matching) < minimum or (maximum is not None and passed)):
+        if not tools.intersection(("Skill", "Agent", "Bash")):
+            return Verdict(grader.name, None, f"Codex has no equivalent {grader.settings['tool']} event")
+        if "Bash" in tools and delegated and (len(matching) < minimum or (maximum is not None and passed)):
             return Verdict(grader.name, None, "Codex omits delegated command events")
     subagent_calls = sum(call["subagent"] for call in matching)
     return Verdict(grader.name, passed,
@@ -962,6 +966,14 @@ def report_against_best(case_dirs: list, jobs: list, summary: dict, provider: st
         print(f"New best result: {', '.join(accepted)}")
 
 
+def session_options_for(provider: str, model: Optional[str], effort: Optional[str]) -> tuple:
+    if provider == "codex":
+        pairs = (("-m", model), ("-c", f"model_reasoning_effort={effort}" if effort else None))
+    else:
+        pairs = (("--model", model), ("--effort", effort))
+    return tuple(option for flag, value in pairs if value for option in (flag, value))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run skill eval cases under the current provider login.")
     parser.add_argument("--provider", choices=PROVIDERS, help="default: claude, or the provider of a results folder")
@@ -974,9 +986,9 @@ def main() -> int:
     parser.add_argument("--smoke", action="store_true",
                         help="run the smoke set, one case per main behavior, once each unless --runs is given")
     parser.add_argument("--runs", type=int, help="runs per case, overriding the runs setting in case.yaml")
-    parser.add_argument("--model", help="main-agent model for claude or antigravity; default: the CLI's own")
+    parser.add_argument("--model", help="main-agent model; default: the CLI's own")
     parser.add_argument("--effort", choices=EFFORT_LEVELS,
-                        help="main-agent effort for claude or antigravity; default: the CLI's own")
+                        help="main-agent reasoning effort; default: the CLI's own")
     parser.add_argument("--accept", action="store_true",
                         help="record each case that is better than its best result, has none, or has new graders, "
                              "as the new best")
@@ -1006,8 +1018,6 @@ def main() -> int:
     if not arguments.cases:
         parser.error("name at least one case")
     arguments.provider = arguments.provider or "claude"
-    if arguments.provider not in ("claude", "antigravity") and (arguments.model or arguments.effort):
-        parser.error("--model and --effort apply only to the claude and antigravity providers")
     if arguments.runs is not None and arguments.runs < 1:
         parser.error("--runs must be 1 or more")
     case_dirs = [EVALS_DIR / name for name in arguments.cases]
@@ -1024,8 +1034,7 @@ def main() -> int:
 
     results_dir = RESULTS_DIR / (datetime.now(timezone.utc).strftime("%Y-%m-%dT%H-%M-%S-%fZ-") + arguments.provider)
     results_dir.mkdir(parents=True, exist_ok=True)
-    session_options = tuple(option for flag, value in (("--model", arguments.model), ("--effort", arguments.effort))
-                            if value for option in (flag, value))
+    session_options = session_options_for(arguments.provider, arguments.model, arguments.effort)
     write_run_info(results_dir, {"provider": arguments.provider, "model": arguments.model, "effort": arguments.effort,
                                  "submission_version": 1,
                                  "commit": current_commit(),

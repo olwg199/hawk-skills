@@ -43,11 +43,11 @@ applies the environment, so other users of these skills are not affected unless 
    - A kept item is not replaced; plain apply still updates every other item, and `check` keeps reporting it.
    Never replace a home item without this confirmation.
 5. **Local rules and tool instructions for this computer.** Each home rule file is the shared rules, then the agent's
-   rules, then this computer's own rules from `~/.hawk-environment/local/claude.md`, `codex.md` and `antigravity.md`
-   (installed apps, MCP servers, rules that always apply here). Instructions needed only before using one tool (its
-   paths, devices, how to run it) go to `~/.hawk-environment/local/tools/<name>.md`, one file for all agents, and each
-   local rules file lists it under "Tools on this computer (rule 27)": when to read it, `{tools}/<name>.md`, and any
-   prohibition that must always apply. apply copies these files and `environment/tools/` into every agent's tools folder
+   rules, then this computer's own rules from `~/.hawk-environment/local/common.md` (shared across all agents here) and
+   `claude.md`, `codex.md`, `antigravity.md` (installed apps, MCP servers, rules that always apply here). Instructions needed only before using one tool (its
+   paths, devices, how to run it) go to `~/.hawk-environment/local/tools/<name>.md`, one file for all agents, and
+   `~/.hawk-environment/local/common.md` (or an agent's own local file for one-agent tools) lists it under "Tools on
+   this computer (rule 27)": when to read it, `{tools}/<name>.md`, and any prohibition that must always apply. apply copies these files and `environment/tools/` into every agent's tools folder
    and fills in `{tools}`. None of this goes into git. When `check` notes a local rules file as missing, or the user
    asks to refresh it:
    - **Research:** look at this computer for what the rules should say: MCP servers registered in `~/.claude.json`,
@@ -61,7 +61,7 @@ applies the environment, so other users of these skills are not affected unless 
 6. **Compare local rules with the global ones.** On every run except `check`, read the shared rules
    (`environment/rules.md`, with the files in `environment/tools/` that it points to) and the agent's rules
    (`environment/<agent>/rules.md`), then judge every rule in
-   `~/.hawk-environment/local/claude.md`, `codex.md`, `antigravity.md` and `tools/` as
+   `~/.hawk-environment/local/common.md`, `claude.md`, `codex.md`, `antigravity.md` and `tools/` as
    [rules comparison](references/rules-comparison.md) describes; a long instruction for one tool inside a local rules
    file is Belongs elsewhere (its own file in `tools/`).
    Local rules hold only what is specific to this computer, so Belongs elsewhere here means a general working rule that
@@ -86,7 +86,8 @@ applies the environment, so other users of these skills are not affected unless 
    - **Rule files:** list the rules the installed version does not already cover (skip duplicates and rules the
      repository rules contradict; name any contradiction). For each one propose where it goes: shared
      (`environment/rules.md`, or `environment/<agent>/rules.md` when only one agent needs it) or this computer only
-     (`~/.hawk-environment/local/<agent>.md`; always for paths, tool folders, installed apps and anything personal).
+     (`~/.hawk-environment/local/common.md` when shared across agents here, or `~/.hawk-environment/local/<agent>.md`
+     for one agent; always for paths, tool folders, installed apps and anything personal).
      An instruction needed only before using one tool goes to `environment/tools/<name>.md` (shared) or
      `~/.hawk-environment/local/tools/<name>.md`, listed as step 5 says.
    - **Hooks:** a replaced git hook, or a hooks folder link (its target folder is left as it was): say what it did and
@@ -118,7 +119,7 @@ round.
 - Role definitions in `environment/claude/agents/` and `environment/codex/agents/` go to `~/.claude/agents/`
   and `~/.codex/agents/` respectively. The installer leaves each host's main model and reasoning under local control.
 - Every home file is a copy, never a link: rule files, the tool folders (`~/.claude/hawk-tools/`,
-  `~/.codex/hawk-tools/`, `~/.gemini/antigravity/hawk-tools/`, where Antigravity reads without asking),
+  `~/.codex/hawk-tools/`, `~/.hawk-environment/hawk-tools/`, outside `~/.gemini/` so Antigravity reads it without hitting its protection boundary),
   `~/.claude/hooks/hawk/`, `~/.codex/hooks/hawk/`, `~/.gemini/config/hooks/hawk/` and `~/.githooks/`. Edit shared files in `environment/` and
   this computer's rules and tool instructions in `~/.hawk-environment/local/`, then apply; an edit made in a home copy shows as `CHANGED`. Other files in `~/.claude/hooks/`, `~/.codex/hooks/` and
   `~/.gemini/config/hooks/`, other hooks in both `hooks.json` files, and the rest of the user's settings are

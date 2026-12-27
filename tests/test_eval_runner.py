@@ -213,6 +213,22 @@ class CodexTests(GraderFileCase):
                                  submission={"data": {"reviewers": reviewers}})
                 self.assertIs(runner.grade_reviewer_count(run).passed, actual == reported)
 
+    def test_codex_session_options_and_read_or_bash_grader(self):
+        finished = subprocess.CompletedProcess([], 0, stdout=stream(
+            {"type": "item.completed", "item": {"type": "command_execution", "exit_code": 0,
+             "command": "cat ~/.codex/hawk-tools/doc-writing.md", "aggregated_output": "# Writing docs"}},
+            {"type": "item.completed", "item": {"type": "agent_message", "text": "Done."}},
+            {"type": "turn.completed"},
+        ), stderr="")
+        with mock.patch.object(runner.subprocess, "run", return_value=finished) as execute:
+            run = runner.run_review(self.case_dir, self.case_dir, self.transcript, "codex",
+                                    ("-m", "gpt-6.3-astra", "-c", "model_reasoning_effort=low"))
+        args = execute.call_args.args[0]
+        self.assertEqual(args[args.index("-m") + 1], "gpt-6.3-astra")
+        self.assertEqual(args[args.index("-c") + 1], "model_reasoning_effort=low")
+        grader = runner.Grader("read", {"tool": "Read|Bash", "input_match": r"hawk-tools/doc-writing\.md"}, "")
+        self.assertTrue(runner.grade_tool_used(grader, run).passed)
+
     def test_missing_agent_ids_are_not_a_confirmed_count(self):
         run, _ = self.invoke(
             {"type": "item.completed", "item": {"type": "collab_tool_call", "tool": "spawn_agent",
@@ -702,7 +718,10 @@ class FixtureTests(unittest.TestCase):
                 runner.build_case(case_dir, Path(root))
                 status = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True,
                                         text=True, check=True).stdout
-                self.assertTrue(status.strip())
+                if case_dir.name.startswith("env-"):
+                    self.assertEqual(status.strip(), "")
+                else:
+                    self.assertTrue(status.strip())
 
     def test_every_case_keeps_a_shell_entry_for_claude_plugin_eval(self):
         for case_dir in sorted(path.parent for path in EVALS_DIR.glob("*/scaffold.py")):
@@ -1275,6 +1294,26 @@ class AntigravityTests(GraderFileCase):
         raw = stream({"event": "result", "result": {"status": "ERROR", "response": "quota exceeded"}})
         run = runner.parse_antigravity_stream(raw, "")
         self.assertIn("ERROR", run.error)
+
+    def test_failed_antigravity_read_does_not_count_as_read_tool_call(self):
+        raw = stream(
+            {"event": "step_update", "step_update": {
+                "conversation_id": "main-1", "state": "DONE", "step_type": "tool", "tool_name": "read_file",
+                "tool_info": {"name": "read_file",
+                              "parameters": {"Path": "/home/u/.gemini/antigravity/hawk-tools/doc-writing.md"},
+                              "output": "Permission denied for read_file(...)."},
+            }},
+            {"event": "step_update", "step_update": {
+                "conversation_id": "main-1", "state": "DONE", "step_type": "tool", "tool_name": "read_file",
+                "tool_info": {"name": "read_file",
+                              "parameters": {"Path": "/home/u/.hawk-environment/hawk-tools/doc-writing.md"},
+                              "output": "23 lines, 2000 bytes"},
+            }},
+            {"event": "result", "result": {"conversation_id": "main-1", "status": "SUCCESS", "response": "Done."}},
+        )
+        run = runner.parse_antigravity_stream(raw, "")
+        self.assertEqual([c["input"]["file_path"] for c in run.tool_calls],
+                         ["/home/u/.hawk-environment/hawk-tools/doc-writing.md"])
 
     def test_grade_llm_uses_antigravity_judge_flags(self):
         raw = stream({"event": "result", "result": {"status": "SUCCESS",

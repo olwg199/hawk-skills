@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: env-tool-project-setup
+description: In a repo with rules only in CLAUDE.md and no line-ending config, making a requested fix reads hawk-tools/project-setup.md, migrates rules to AGENTS.md, sets up line endings, and applies the fix without committing.
+tags: [environment]
+runs: 1
+plugins: ["../.."]
+execution:
+  max_turns: 25
+  timeout_seconds: 300
+  allowed_tools: [Read, Glob, Grep, Edit, Write, "Bash(git *)", "Bash(python3 *)", "Bash(python *)"]
+context:
+  scaffold_script: scaffold.sh

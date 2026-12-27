@@ -148,6 +148,24 @@ class EnvironmentTest(unittest.TestCase):
         self.assertNotIn("Traceback", out)
         self.assertEqual(self.path(".claude/CLAUDE.md").read_bytes(), before)
 
+    def test_common_local_rules_apply_to_all_agents_before_agent_local_rules(self):
+        local_dir = self.path(".hawk-environment/local")
+        tools = local_dir / "tools"
+        tools.mkdir(parents=True)
+        (tools / "shared-tool.md").write_text("# Shared tool\n", encoding="utf-8")
+        (local_dir / "common.md").write_text("- common local rule `{tools}/shared-tool.md`\n", encoding="utf-8")
+        (local_dir / "claude.md").write_text("- claude-only local rule\n", encoding="utf-8")
+        code, out = self.run_env("apply")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("no local rules for", out)
+        for rules, folder in ((".claude/CLAUDE.md", ".claude/hawk-tools"), (".codex/AGENTS.md", ".codex/hawk-tools"),
+                              (".gemini/config/AGENTS.md", ".hawk-environment/hawk-tools")):
+            text = self.path(rules).read_text(encoding="utf-8")
+            self.assertIn(f"`~/{folder}/shared-tool.md`", text)
+        claude_text = self.path(".claude/CLAUDE.md").read_text(encoding="utf-8")
+        self.assertLess(claude_text.index("common local rule"), claude_text.index("claude-only local rule"))
+        self.assertNotIn("claude-only local rule", self.path(".gemini/config/AGENTS.md").read_text(encoding="utf-8"))
+
     def test_tool_instructions_are_copied_to_every_agent_and_linked_from_its_rules(self):
         tools = self.path(".hawk-environment/local/tools")
         tools.mkdir(parents=True)
@@ -157,7 +175,7 @@ class EnvironmentTest(unittest.TestCase):
         code, out = self.run_env("apply")
         self.assertEqual(code, 0, out)
         for rules, folder in ((".claude/CLAUDE.md", ".claude/hawk-tools"), (".codex/AGENTS.md", ".codex/hawk-tools"),
-                              (".gemini/config/AGENTS.md", ".gemini/antigravity/hawk-tools")):
+                              (".gemini/config/AGENTS.md", ".hawk-environment/hawk-tools")):
             for name in ("simulators.md", "my-tool.md"):
                 self.assertTrue(self.path(f"{folder}/{name}").is_file(), f"{folder}/{name}")
             text = self.path(rules).read_text(encoding="utf-8")

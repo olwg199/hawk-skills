@@ -1,0 +1,1 @@
+Add `apply_discount_cents(price_cents: int, percent: int) -> int` in `billing/discount.py` that returns `price_cents * (100 - percent) // 100` (rounding the resulting price down) and raises `ValueError` when `percent` is outside `0..100`, plus unit tests in `tests/test_discount.py`. Do not commit.

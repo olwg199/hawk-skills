@@ -12,8 +12,12 @@ needed; on Windows, call `python` instead of `python3`.
 python3 evals/run.py --provider codex quick-review-chat quick-review-chat-all
 python3 evals/run.py --provider claude quick-review-clean-diff
 python3 evals/run.py --provider antigravity --model gemini-4-neon-medium quick-review-clean-diff
+python3 evals/run.py --provider antigravity --model gemini-4-neon-medium env-tool-doc-writing env-tool-code-clarity env-tool-project-setup env-rule-discussion-no-edit env-rule-post-compact
 python3 evals/run.py --runs 3 --accept quick-review-clean-diff quick-review-medium
 ```
+
+The `env-*` cases test installed global rules and `{tools}/*.md` loading in fresh chats (doc/code/project-setup tool
+triggers, discussion no-edit + structured questions, and post-compaction re-reading). They do not use `submit-review.py`.
 
 Claude is the default. The selected CLI also judges written answers; Claude judges with Sonnet and no tools or
 MCP servers, though it still loads the user's `CLAUDE.md`. Antigravity uses `agy -p` with `--output-format stream-json`,
@@ -33,8 +37,9 @@ Use `--keep` to retain it. The chat pair attributes one edit in the prompt and
 leaves another session’s edit in the same hunk. The default should flag only the first bug. The explicit
 `all` case should flag both. This tests supplied chat context in one turn.
 
-`--model` and `--effort` set the main agent for Claude (`--model opus --effort medium`) and Antigravity
-(`--model gemini-4-neon-medium`); without them the CLI's own defaults apply. See
+`--model` and `--effort` set the main agent for Claude (`--model opus --effort medium`), Codex
+(`--model gpt-6.3-astra --effort low`), and Antigravity (`--model gemini-4-neon-medium`); without them the CLI's own
+defaults apply. See
 [Compare with the best result](#compare-with-the-best-result) for how settings are kept apart.
 
 ## Choose how much to run
