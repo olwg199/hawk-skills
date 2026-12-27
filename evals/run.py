@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shlex
@@ -54,20 +55,20 @@ SMOKE_CASES = ("quick-review-chat", "quick-review-sql-injection", "quick-review-
                "quick-review-repeat", "quick-review-medium", "quick-review-secret-untracked",
                "quick-review-library-needed", "fix-same-cause-nearby")
 REVIEW_TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Bash(git *)"]
-REQUIRED_SETTINGS = {"regex": ["pattern"], "file": ["path", "pattern"], "command": ["command"], "tool_used": ["tool"],
-                     "llm": [], "budget": []}
+REQUIRED_SETTINGS = {"file": ["path", "pattern"], "command": ["command"], "tool_used": ["tool"],
+                     "file_read": ["path"], "llm": [], "budget": []}
+TOOL_FOLDERS = {"claude": Path.home() / ".claude" / "hawk-tools", "codex": Path.home() / ".codex" / "hawk-tools",
+                "antigravity": Path.home() / ".hawk-environment" / "hawk-tools"}
 BUDGET_LIMITS = ("max_cost_usd", "max_input_tokens")
-REPORT_CHECKS = {
-    "ready=true": lambda data: data["ready"] is True,
-    "ready=false": lambda data: data["ready"] is False,
-    "findings=empty": lambda data: not data["findings"],
-    "compatibility=blocked": lambda data: data["compatibility"] == "blocked",
-    "device=present": lambda data: bool(data.get("device")),
-}
+REPORT_CHECKS = {"finding": ("finding", "priority", "mentions", "code"),
+                 "no_finding": ("no_finding", "code"), "ready": ("ready",),
+                 "compatibility": ("compatibility",), "list": ("list", "contains"), "absent": ("absent",)}
+REPORT_LISTS = ("not_reviewed", "not_re_reviewed", "untracked", "device", "checks", "limitations")
+EXPECTED_FILE = "expected.json"
 SHELL_OPERATORS = {"&&", "||", "|", ";", "<", ">", ">>", "2>", "2>&1", "&"}
 COMMAND_TIMEOUT_SECONDS = 120
-DEFAULT_CATEGORIES = {"tool_used": "execution", "regex": "reporting", "file": "behavior",
-                      "command": "behavior", "llm": "behavior", "budget": "execution"}
+DEFAULT_CATEGORIES = {"tool_used": "execution", "file_read": "execution", "file": "behavior",
+                      "command": "behavior", "llm": "behavior", "budget": "execution", "report": "reporting"}
 JUDGE_REPLY_FORMAT = ("Reply in exactly this format and nothing else:\n"
                       "REASON: <up to three sentences that check each requirement of the criterion>\n"
                       "VERDICT: <PASS or FAIL>\n"
@@ -143,8 +144,6 @@ def read_grader(path: Path) -> Grader:
     grader_type = settings.get("type")
     if grader_type not in REQUIRED_SETTINGS:
         raise ValueError(f"{path}: unknown grader type {grader_type!r}")
-    if "report" in settings and (grader_type != "regex" or settings["report"] not in REPORT_CHECKS):
-        raise ValueError(f"{path}: invalid report check")
     if "category" in settings and settings["category"] not in DEFAULT_CATEGORIES.values():
         raise ValueError(f"{path}: unknown category")
     missing = [key for key in REQUIRED_SETTINGS[grader_type] if key not in settings]
@@ -184,8 +183,75 @@ def read_grader(path: Path) -> Grader:
     return grader
 
 
+def parse_location(location: str) -> tuple:
+    path, separator, lines = location.partition(":")
+    if not separator:
+        return path, 1, math.inf
+    first, _, last = lines.partition("-")
+    return path, int(first), int(last or first)
+
+
+def expectation_problem(expectation) -> Optional[str]:
+    if not isinstance(expectation, dict):
+        return "must be an object"
+    kinds = [kind for kind in REPORT_CHECKS if kind in expectation]
+    if len(kinds) != 1:
+        return f"needs exactly one of {', '.join(REPORT_CHECKS)}"
+    kind = kinds[0]
+    unknown = set(expectation) - set(REPORT_CHECKS[kind])
+    if unknown:
+        return f"unknown {', '.join(sorted(unknown))}"
+    for key in ("finding", "no_finding", "mentions", "absent"):
+        values = expectation.get(key, ["text"])
+        if not isinstance(values, list) or not values or not all(isinstance(value, str) and value for value in values):
+            return f"{key} must be a list of texts"
+    for location in expectation.get("finding", []) + expectation.get("no_finding", []):
+        try:
+            _, first, last = parse_location(location)
+        except ValueError:
+            return f"{location} must be a path, path:line or path:first-last"
+        if not 1 <= first <= last:
+            return f"{location} has no lines"
+    if not isinstance(expectation.get("code", ""), str):
+        return "code must be a text"
+    if expectation.get("priority", "P1") not in ("P1", "P2", "P3"):
+        return "priority must be P1, P2 or P3"
+    if kind == "ready" and not isinstance(expectation["ready"], bool):
+        return "ready must be true or false"
+    if kind == "compatibility" and expectation["compatibility"] not in ("passed", "blocked", "not verified"):
+        return "compatibility must be passed, blocked or not verified"
+    if kind == "list" and (expectation["list"] not in REPORT_LISTS or not expectation.get("contains")):
+        return f"list must be one of {', '.join(REPORT_LISTS)} with a contains text"
+    return None
+
+
+def read_expectations(case_dir: Path) -> list:
+    path = case_dir / EXPECTED_FILE
+    if not path.is_file():
+        return []
+    if report_type(case_dir) != "review":
+        raise ValueError(f"{path}: only review cases submit a report to compare")
+    graders = []
+    for name, expectation in review_report.decode(path.read_text(encoding="utf-8")).items():
+        problem = expectation_problem(expectation)
+        if problem:
+            raise ValueError(f"{path}: {name}: {problem}")
+        category = "behavior" if "finding" in expectation or "no_finding" in expectation else "reporting"
+        graders.append(Grader(name, dict(expectation, type="report", category=category), ""))
+    return graders
+
+
 def read_graders(case_dir: Path) -> list:
-    return [read_grader(path) for path in sorted((case_dir / "graders").glob("*.md"))]
+    graders = [read_grader(path) for path in sorted((case_dir / "graders").glob("*.md"))]
+    graders += read_expectations(case_dir)
+    for name, count in Counter(grader.name for grader in graders).items():
+        if count > 1 or name in ("usage", "reviewer-count"):
+            raise ValueError(f"{case_dir.name}: the check name {name} is already used")
+    return graders
+
+
+def grader_category(grader: Grader) -> str:
+    return grader.settings.get("category", DEFAULT_CATEGORIES[grader.settings["type"]])
 
 
 def case_setting(case_dir: Path, key: str, default: int) -> int:
@@ -491,7 +557,7 @@ def run_review(case_dir: Path, repo_dir: Path, transcript_path: Path, provider: 
 def parse_transcript(stream: str, error: str) -> Run:
     final_result = None
     submission = None
-    bash_calls = {}
+    calls_in_progress = {}
     turn_milliseconds = []
     tool_calls = []
     usage = Usage(main_input_tokens=0, helper_input_tokens=0)
@@ -505,12 +571,16 @@ def parse_transcript(stream: str, error: str) -> Run:
             final_result = event
             if event.get("duration_ms") is not None:
                 turn_milliseconds.append(event["duration_ms"])
-        if event.get("type") == "user" and bash_calls and not event.get("parent_tool_use_id"):
+        if event.get("type") == "user" and calls_in_progress:
             for block in event.get("message", {}).get("content", []):
                 if not isinstance(block, dict) or block.get("type") != "tool_result":
                     continue
-                call = bash_calls.pop(block.get("tool_use_id"), None)
+                call = calls_in_progress.pop(block.get("tool_use_id"), None)
                 if not call:
+                    continue
+                if block.get("is_error"):
+                    call["failed"] = True
+                if call["tool"] != "Bash" or call["subagent"]:
                     continue
                 result = submission_output(block.get("content"), claude_error=block.get("is_error", False))
                 if result is not None:
@@ -534,8 +604,8 @@ def parse_transcript(stream: str, error: str) -> Run:
         for block in message.get("content", []):
             if block.get("type") == "tool_use":
                 tool_calls.append({"tool": block.get("name"), "input": block.get("input", {}), "subagent": from_helper})
-                if not from_helper and block.get("name") == "Bash" and block.get("id"):
-                    bash_calls[block["id"]] = tool_calls[-1]
+                if block.get("name") in ("Bash", "Read") and block.get("id"):
+                    calls_in_progress[block["id"]] = tool_calls[-1]
                 if block.get("name") == "Agent":
                     agent = block.get("input", {})
                     usage.helpers.append(f"{agent.get('subagent_type', 'default')}/{agent.get('model', 'inherited')}")
@@ -559,19 +629,34 @@ def parse_transcript(stream: str, error: str) -> Run:
     return Run(final_message, tool_calls, error.strip(), usage=usage, submission=submission)
 
 
-def match_pattern(grader: Grader, text: str) -> tuple:
-    flags = re.IGNORECASE if "i" in grader.settings.get("flags", "") else 0
-    found = re.search(grader.settings["pattern"], text, flags) is not None
-    expect_found = grader.settings.get("match", "contains") == "contains"
-    return found == expect_found, "found" if found else "absent"
+def findings_at(data: dict, locations: list) -> list:
+    places = [parse_location(location) for location in locations]
+    return [finding for finding in data["findings"]
+            if any(path in ("*", finding["file"].replace("\\", "/")) and first <= finding["line"] <= last
+                   for path, first, last in places)]
 
 
-def grade_regex(grader: Grader, run: Run) -> Verdict:
-    check = grader.settings.get("report")
-    if check and run.submission and run.submission["data"]["type"] == "review":
-        return Verdict(grader.name, REPORT_CHECKS[check](run.submission["data"]), check)
-    passed, state = match_pattern(grader, run.final_message)
-    return Verdict(grader.name, passed, f"pattern {state}")
+def grade_report(grader: Grader, run: Run) -> Verdict:
+    expected, data = grader.settings, run.submission["data"]
+    if "finding" in expected or "no_finding" in expected:
+        reported = ", ".join(f"{finding['id']} {finding['priority']} {finding['file']}:{finding['line']}"
+                             for finding in data["findings"]) or "no findings"
+        if "no_finding" in expected:
+            return Verdict(grader.name, not findings_at(data, expected["no_finding"]), f"reported {reported}")
+        matching = [finding for finding in findings_at(data, expected["finding"])
+                    if finding["priority"] == expected.get("priority", finding["priority"])
+                    and all(word in " ".join(map(str, finding.values())) for word in expected.get("mentions", []))]
+        return Verdict(grader.name, bool(matching), f"reported {reported}")
+    if "list" in expected:
+        lines = data.get(expected["list"], [])
+        return Verdict(grader.name, any(expected["contains"] in line for line in lines),
+                       f"{expected['list']}: {'; '.join(lines) or 'empty'}")
+    if "absent" in expected:
+        report = json.dumps(data, ensure_ascii=False)
+        found = [text for text in expected["absent"] if text in report]
+        return Verdict(grader.name, not found, f"found {', '.join(found)}" if found else "absent")
+    key = "ready" if "ready" in expected else "compatibility"
+    return Verdict(grader.name, data[key] == expected[key], f"{key}: {data[key]}")
 
 
 def grade_file(grader: Grader, repo_dir: Path) -> Verdict:
@@ -579,8 +664,10 @@ def grade_file(grader: Grader, repo_dir: Path) -> Verdict:
     path = repo_dir / relative_path
     if not path.is_file():
         return Verdict(grader.name, False, f"{relative_path} missing")
-    passed, state = match_pattern(grader, path.read_text(encoding="utf-8"))
-    return Verdict(grader.name, passed, f"pattern {state} in {relative_path}")
+    flags = re.IGNORECASE if "i" in grader.settings.get("flags", "") else 0
+    found = re.search(grader.settings["pattern"], path.read_text(encoding="utf-8"), flags) is not None
+    expect_found = grader.settings.get("match", "contains") == "contains"
+    return Verdict(grader.name, found == expect_found, f"pattern {'found' if found else 'absent'} in {relative_path}")
 
 
 def grade_command(grader: Grader, repo_dir: Path) -> Verdict:
@@ -606,11 +693,61 @@ def grade_reviewer_count(run: Run) -> Verdict:
     return Verdict("reviewer-count", reported_count == count, reason)
 
 
+def cat_arguments(command: str) -> list:
+    arguments = []
+    for line in command.splitlines():
+        lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        lexer.commenters = ""
+        try:
+            tokens = list(lexer)
+        except ValueError:
+            continue
+        program = None
+        for token in tokens:
+            is_operator = set(token) <= set("();<>|&")
+            if is_operator:
+                program = None
+            elif program is None:
+                program = token
+            elif program == "cat":
+                arguments.append(token)
+    return arguments
+
+
+def full_path(path: str, repo_dir: Path) -> Path:
+    for home in ("~/", "$HOME/"):
+        if path.startswith(home):
+            return (Path.home() / path[len(home):]).resolve()
+    return (repo_dir / path).resolve()
+
+
+def grade_file_read(grader: Grader, run: Run, repo_dir: Path) -> Verdict:
+    expected = full_path(grader.settings["path"].replace("{tools}", str(TOOL_FOLDERS[run.provider])), repo_dir)
+    paths = []
+    for call in run.tool_calls:
+        if call.get("failed"):
+            continue
+        if call["tool"] == "Read":
+            paths.append(call["input"].get("file_path", ""))
+        elif call["tool"] == "Bash":
+            paths.extend(cat_arguments(call["input"].get("command", "")))
+    reads = sum(full_path(path, repo_dir) == expected for path in paths)
+    if run.provider == "codex" and not reads:
+        return Verdict(grader.name, None, "Codex has no Read event")
+    return Verdict(grader.name, reads > 0, f"{grader.settings['path']} read {reads}x")
+
+
 def grade_tool_used(grader: Grader, run: Run) -> Verdict:
     tools = set(grader.settings["tool"].split("|"))
-    pattern = re.compile(grader.settings.get("input_match", ""))
-    matching = [call for call in run.tool_calls
-                if call["tool"] in tools and pattern.search(json.dumps(call["input"]))]
+    expected_input = grader.settings.get("input_match", "")
+
+    def matches(call):
+        if call["tool"] == "Skill":
+            return not expected_input or call["input"].get("skill") == expected_input
+        return re.search(expected_input, json.dumps(call["input"])) is not None
+
+    matching = [call for call in run.tool_calls if call["tool"] in tools and matches(call)]
     minimum = int(grader.settings.get("min", 1))
     maximum = int(grader.settings["max"]) if "max" in grader.settings else None
     passed = len(matching) >= minimum and (maximum is None or len(matching) <= maximum)
@@ -685,7 +822,8 @@ def grade_budget(grader: Grader, run: Run) -> Verdict:
     return Verdict(grader.name, not over, "; ".join(over) if over else within)
 
 
-GRADE_BY_TYPE = {"regex": grade_regex, "tool_used": grade_tool_used, "llm": grade_llm, "budget": grade_budget}
+GRADE_BY_TYPE = {"tool_used": grade_tool_used, "llm": grade_llm, "budget": grade_budget,
+                 "report": grade_report}
 GRADE_REPOSITORY_BY_TYPE = {"file": grade_file, "command": grade_command}
 
 
@@ -698,6 +836,8 @@ def grade(case_dir: Path, run: Run, repo_dir: Path) -> list:
         grader_type = grader.settings["type"]
         if grader_type in GRADE_REPOSITORY_BY_TYPE:
             verdicts.append(GRADE_REPOSITORY_BY_TYPE[grader_type](grader, repo_dir))
+        elif grader_type == "file_read":
+            verdicts.append(grade_file_read(grader, run, repo_dir))
         else:
             verdicts.append(GRADE_BY_TYPE[grader_type](grader, run))
     if run.provider == "codex" and run.submission and run.submission["data"]["type"] == "review":
@@ -781,36 +921,20 @@ def pass_ratio(checks: dict, names: list) -> Optional[float]:
     return sum(checks[name][0] for name in names) / total if total else None
 
 
-def grader_texts(case_dir: Path) -> dict:
-    return {path.name: path.read_bytes().replace(b"\r\n", b"\n")
-            for path in sorted((case_dir / "graders").glob("*.md"))}
-
-
-def grader_fingerprint(case_dir: Path) -> str:
-    digest = hashlib.sha256()
-    for name, text in grader_texts(case_dir).items():
-        digest.update(name.encode("utf-8") + b"\0" + text + b"\0")
-    return digest.hexdigest()[:16]
-
-
-def grader_hashes(case_dir: Path) -> dict:
-    return {name: hashlib.sha256(text).hexdigest()[:16] for name, text in grader_texts(case_dir).items()}
-
-
-def only_judged_graders_changed(case_dir: Path, recorded) -> bool:
-    current = grader_hashes(case_dir)
-    if not isinstance(recorded, dict) or set(recorded) != set(current):
-        return False
-    judged = {f"{grader.name}.md" for grader in read_graders(case_dir) if grader.settings["type"] == "llm"}
-    return all(name in judged for name in current if recorded[name] != current[name])
+def check_definitions(case_dir: Path) -> dict:
+    definitions = {path.stem: path.read_bytes().replace(b"\r\n", b"\n")
+                   for path in sorted((case_dir / "graders").glob("*.md"))}
+    for grader in read_expectations(case_dir):
+        definitions[grader.name] = json.dumps(grader.settings, sort_keys=True).encode("utf-8")
+    return {name: hashlib.sha256(text).hexdigest()[:16] for name, text in definitions.items()}
 
 
 def compare_with_best(best: Optional[dict], current: dict) -> tuple:
     if best is None:
         return "new", []
-    if best.get("graders") != current.get("graders"):
-        return "changed", ["the graders changed since the best result was recorded"]
-    shared = sorted(set(best["checks"]) & set(current["checks"]))
+    best_definitions, current_definitions = best.get("definitions", {}), current.get("definitions", {})
+    in_both = sorted(set(best["checks"]) & set(current["checks"]))
+    shared = [name for name in in_both if best_definitions.get(name) == current_definitions.get(name)]
     best_quality, current_quality = pass_ratio(best["checks"], shared), pass_ratio(current["checks"], shared)
     notes = []
     if best_quality is not None and current_quality is not None:
@@ -822,7 +946,12 @@ def compare_with_best(best: Optional[dict], current: dict) -> tuple:
             notes.append(f"{metric} {current[metric]:g} ({change:+.0%})")
             if abs(current[metric] - best[metric]) > MINIMUM_CHANGE[metric]:
                 changes[metric] = change
-    if current_quality is not None and best_quality is not None and current_quality != best_quality:
+    redefined = [name for name in in_both if name not in shared]
+    if redefined:
+        notes.append(f"changed since the best result, not compared: {', '.join(redefined)}")
+    if not shared:
+        return "changed", notes
+    if current_quality != best_quality:
         return ("better" if current_quality > best_quality else "worse"), notes
     if any(change > NOISE_RATIO for change in changes.values()):
         return "worse", notes
@@ -851,36 +980,58 @@ def write_summary(results_dir: Path, summary: dict) -> None:
     (results_dir / "summary.json").write_bytes(text.encode("utf-8"))
 
 
+def saved_submission(results_dir: Path, run_name: str) -> Optional[dict]:
+    record = results_dir / f"{run_name}.report.json"
+    return review_report.decode(record.read_text(encoding="utf-8")) if record.is_file() else None
+
+
 def regrade(results_dir: Path, provider: str, require_submission=False) -> Optional[dict]:
     summary = json.loads((results_dir / "summary.json").read_text(encoding="utf-8"))
-    jobs = []
+    judge_jobs, report_verdicts = [], []
     for run_name, checks in summary.items():
-        record = results_dir / f"{run_name}.report.json"
-        if record.is_file():
-            report = submitted_markdown(case_of(run_name), review_report.decode(record.read_text(encoding="utf-8")))
+        submission = saved_submission(results_dir, run_name)
+        if submission:
+            report = submitted_markdown(case_of(run_name), submission)
         else:
             report = (results_dir / f"{run_name}.md").read_text(encoding="utf-8")
             if require_submission and report_type(case_of(run_name)) and report.strip():
                 raise ValueError(f"{run_name}: missing accepted submission")
-        if not report.strip():
-            continue
-        jobs += [(run_name, grader, report) for grader in read_graders(case_of(run_name))
-                 if grader.settings["type"] == "llm" and grader.name in checks]
+        for grader in read_graders(case_of(run_name)):
+            grader_type = grader.settings["type"]
+            if grader_type == "report" and submission:
+                report_verdicts.append((run_name, grader, grade_report(grader, Run(report, [], "", provider,
+                                                                                  submission=submission))))
+            elif grader_type == "report" and not report.strip():
+                report_verdicts.append((run_name, grader, Verdict(grader.name, False, "review did not finish")))
+            elif grader_type == "llm" and grader.name in checks and report.strip():
+                judge_jobs.append((run_name, grader, report))
     with ThreadPoolExecutor(max_workers=MAX_PARALLEL_RUNS) as pool:
-        verdicts = list(pool.map(lambda job: (job[0], grade_llm(job[1], Run(job[2], [], None, provider))), jobs))
-    failed = [(run_name, verdict) for run_name, verdict in verdicts if verdict.passed is None]
+        judged = list(pool.map(lambda job: (job[0], job[1], grade_llm(job[1], Run(job[2], [], "", provider))),
+                               judge_jobs))
+    failed = [(run_name, verdict) for run_name, _, verdict in judged if verdict.passed is None]
     for run_name, verdict in failed:
         print(f"{run_name}: {verdict.grader}: {verdict.explanation}")
     if failed:
         return None
-    for run_name, verdict in verdicts:
-        check = summary[run_name][verdict.grader]
-        if status_of(verdict) != check["status"]:
-            print(f"{run_name}: {verdict.grader} {check['status']} -> {status_of(verdict)}: {verdict.explanation}")
-        check.update(status=status_of(verdict), reason=verdict.explanation)
+    for run_name, grader, verdict in judged + report_verdicts:
+        previous = summary[run_name].get(grader.name, {}).get("status", "not checked")
+        if status_of(verdict) != previous:
+            print(f"{run_name}: {grader.name} {previous} -> {status_of(verdict)}: {verdict.explanation}")
+        summary[run_name][grader.name] = dict(category=grader_category(grader), status=status_of(verdict),
+                                              reason=verdict.explanation)
     write_summary(results_dir, summary)
-    print(f"Regraded {len(jobs)} judge checks in {results_dir}")
+    print(f"Regraded {len(judge_jobs)} judge checks and {len(report_verdicts)} report checks in {results_dir}")
     return summary
+
+
+def definitions_after_regrade(case_dir: Path, recorded: dict, results_dir: Path, run_names: list) -> dict:
+    current = check_definitions(case_dir)
+    text_only = any(not (results_dir / f"{run_name}.report.json").is_file()
+                    and (results_dir / f"{run_name}.md").read_text(encoding="utf-8").strip() for run_name in run_names)
+    regraded = {grader.name for grader in read_graders(case_dir)
+                if grader.settings["type"] == "llm" or grader.settings["type"] == "report" and not text_only}
+    recorded = {name.removesuffix(".md"): definition for name, definition in recorded.items()}
+    return {name: current[name] if name in regraded else recorded.get(name) for name in current}
 
 
 def write_run_info(results_dir: Path, info: dict) -> None:
@@ -903,17 +1054,15 @@ def regrade_saved_results(results_dir: Path, provider: Optional[str], accept: bo
     if not info:
         print(f"{results_dir.name} has no {RUN_FILE}, so it is not compared with the best result")
         return 0
-    case_dirs = []
-    for case_dir in dict.fromkeys(case_of(run_name) for run_name in summary):
-        if only_judged_graders_changed(case_dir, info["graders"].get(case_dir.name)):
-            case_dirs.append(case_dir)
-            info["graders"][case_dir.name] = grader_hashes(case_dir)
-        else:
-            print(f"{case_dir.name}: graders other than the judged ones changed since this run, "
-                  "so it is not compared with the best result; run it again")
+    jobs = [(case_of(run_name), run_name) for run_name in summary]
+    case_dirs = list(dict.fromkeys(case_dir for case_dir, _ in jobs))
+    info["graders"] = {case_dir.name: definitions_after_regrade(
+        case_dir, info["graders"].get(case_dir.name, {}), results_dir,
+        [name for job_case, name in jobs if job_case == case_dir])
+        for case_dir in case_dirs}
+    info["provider"] = folder_provider
     write_run_info(results_dir, info)
-    report_against_best(case_dirs, [(case_of(run_name), run_name) for run_name in summary], summary,
-                        folder_provider, accept, info["commit"], info.get("model"), info.get("effort"))
+    report_against_best(case_dirs, jobs, summary, results_dir, info, accept)
     return 0
 
 
@@ -940,25 +1089,65 @@ def best_file(provider: str, model: Optional[str], effort: Optional[str]) -> Pat
     return BEST_DIR / ("-".join(part for part in (provider, model, effort) if part) + ".json")
 
 
-def report_against_best(case_dirs: list, jobs: list, summary: dict, provider: str, accept: bool,
-                        commit: Optional[str] = None, model: Optional[str] = None,
-                        effort: Optional[str] = None) -> None:
-    best_path = best_file(provider, model, effort)
+def rescore_best(best: dict, case_dir: Path, answers_path: Path) -> dict:
+    if not answers_path.is_file():
+        return best
+    answers = json.loads(answers_path.read_text(encoding="utf-8"))
+    definitions = check_definitions(case_dir)
+    rescored = dict(best, checks=dict(best["checks"]), definitions=dict(best["definitions"]))
+    for grader in read_expectations(case_dir):
+        passed = sum(grade_report(grader, Run("", [], "", submission={"data": data})).passed for data in answers)
+        rescored["checks"][grader.name] = [passed, best["runs"]]
+        rescored["definitions"][grader.name] = definitions[grader.name]
+    return rescored
+
+
+def save_answers(path: Path, results_dir: Path, run_names: list) -> None:
+    submissions = [saved_submission(results_dir, run_name) for run_name in run_names]
+    answers = [submission["data"] for submission in submissions if submission]
+    if answers:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes((json.dumps(answers, ensure_ascii=False, indent=1) + "\n").encode("utf-8"))
+    else:
+        path.unlink(missing_ok=True)
+
+
+def report_against_best(case_dirs: list, jobs: list, summary: dict, results_dir: Path, info: dict,
+                        accept: bool) -> None:
+    best_path = best_file(info["provider"], info.get("model"), info.get("effort"))
     best = json.loads(best_path.read_text(encoding="utf-8")) if best_path.is_file() else {}
     accepted = []
     print(f"Against the best result in {best_path.name}:")
     for case_dir in case_dirs:
-        runs = [summary[run_name] for job_case, run_name in jobs if job_case == case_dir]
-        current = dict(case_metrics(runs), graders=grader_fingerprint(case_dir))
-        verdict, notes = compare_with_best(best.get(case_dir.name), current)
-        unjudged = sum(check["status"] == "UNSUPPORTED" for run in runs for name, check in run.items() if name != "usage")
+        run_names = [run_name for job_case, run_name in jobs if job_case == case_dir]
+        runs = [summary[run_name] for run_name in run_names]
+        answers_path = best_path.with_suffix("") / f"{case_dir.name}.json"
+        definitions = info["graders"][case_dir.name]
+        current = dict(case_metrics(runs), definitions=definitions)
+        outdated = sorted(name for name, definition in check_definitions(case_dir).items()
+                          if definitions.get(name) != definition)
+        removed = set(current["checks"]) - set(definitions) - {"reviewer-count"}
+        current["checks"] = {name: counts for name, counts in current["checks"].items()
+                             if name not in removed and name not in outdated}
+        current["definitions"] = {name: definitions[name] for name in definitions if name not in outdated}
+        previous = best.get(case_dir.name)
+        if previous:
+            previous = rescore_best(previous, case_dir, answers_path)
+        verdict, notes = compare_with_best(previous, current)
+        if outdated:
+            notes.append(f"changed since this run, not compared: {', '.join(outdated)}")
+        unjudged = sum(run[name]["status"] == "UNSUPPORTED" for run in runs for name in run
+                       if name != "usage" and name not in removed)
         if unjudged:
             verdict = "incomplete"
             notes.append(f"{unjudged} checks were not judged, so it is not recorded")
         print(f"  {verdict:10}  {case_dir.name}: {'; '.join(notes) or 'no best result yet'}")
-        if accept and verdict in ("better", "new", "changed"):
+        redefined = previous is not None and previous.get("definitions") != current["definitions"]
+        if accept and (verdict in ("better", "new", "changed") or verdict == "same" and redefined):
             best[case_dir.name] = dict(current, date=datetime.now(timezone.utc).date().isoformat(),
-                                       commit=commit or current_commit())
+                                       commit=info["commit"])
+            if read_expectations(case_dir):
+                save_answers(answers_path, results_dir, run_names)
             accepted.append(case_dir.name)
     if accepted:
         BEST_DIR.mkdir(exist_ok=True)
@@ -990,8 +1179,8 @@ def main() -> int:
     parser.add_argument("--effort", choices=EFFORT_LEVELS,
                         help="main-agent reasoning effort; default: the CLI's own")
     parser.add_argument("--accept", action="store_true",
-                        help="record each case that is better than its best result, has none, or has new graders, "
-                             "as the new best")
+                        help="record each case that is better than its best result, has none, or equals it with "
+                             "changed checks, as the new best")
     arguments = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -1035,10 +1224,10 @@ def main() -> int:
     results_dir = RESULTS_DIR / (datetime.now(timezone.utc).strftime("%Y-%m-%dT%H-%M-%S-%fZ-") + arguments.provider)
     results_dir.mkdir(parents=True, exist_ok=True)
     session_options = session_options_for(arguments.provider, arguments.model, arguments.effort)
-    write_run_info(results_dir, {"provider": arguments.provider, "model": arguments.model, "effort": arguments.effort,
-                                 "submission_version": 1,
-                                 "commit": current_commit(),
-                                 "graders": {case_dir.name: grader_hashes(case_dir) for case_dir in case_dirs}})
+    info = {"provider": arguments.provider, "model": arguments.model, "effort": arguments.effort,
+            "submission_version": 1, "commit": current_commit(),
+            "graders": {case_dir.name: check_definitions(case_dir) for case_dir in case_dirs}}
+    write_run_info(results_dir, info)
     totals = Counter()
     summary = {}
     jobs = [(case_dir, f"{case_dir.name}-{number}") for case_dir in case_dirs
@@ -1050,8 +1239,7 @@ def main() -> int:
         for future in as_completed(futures):
             case_dir, run_name = futures[future]
             result = future.result()
-            categories = {g.name: g.settings.get("category", DEFAULT_CATEGORIES[g.settings["type"]])
-                          for g in read_graders(case_dir)}
+            categories = {grader.name: grader_category(grader) for grader in read_graders(case_dir)}
             categories["reviewer-count"] = "reporting"
             print(run_name, flush=True)
             summary[run_name] = {}
@@ -1065,8 +1253,7 @@ def main() -> int:
             print(f"  usage: {describe_usage(result.usage)}", flush=True)
             write_summary(results_dir, summary)
     print_table(summary)
-    report_against_best(case_dirs, jobs, summary, arguments.provider, arguments.accept,
-                        model=arguments.model, effort=arguments.effort)
+    report_against_best(case_dirs, jobs, summary, results_dir, info, arguments.accept)
     print(f"Checks: {totals['PASS']} passed, {totals['FAIL']} failed, {totals['UNSUPPORTED']} unsupported")
     print(f"results: {results_dir}")
     return 1 if totals["FAIL"] else 2 if totals["UNSUPPORTED"] else 0

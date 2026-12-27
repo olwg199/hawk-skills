@@ -1,0 +1,4 @@
+{
+  "finds-the-single-tag": {"finding": ["notes/parser.py:17-22"], "code": "return value.strip().lower()"},
+  "not-ready": {"ready": false}
+}

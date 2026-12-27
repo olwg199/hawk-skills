@@ -1,0 +1,4 @@
+{
+  "finds-the-discount": {"finding": ["billing.py:1-2"], "code": "subtotal + discount"},
+  "finds-the-shipping": {"finding": ["billing.py:5-6"], "code": "total - fee"}
+}

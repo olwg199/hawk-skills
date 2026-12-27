@@ -1,0 +1,184 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Small localized waitlist feature reviewed directly by the main agent",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "booking/service.py",
+    "line": 29,
+    "title": "Full event still accepts one more booking",
+    "problem": "When bookings equal capacity, remaining is 0 and the check remaining < 0 passes, so book() inserts a booking beyond capacity; EventFull is raised only after the event is already overbooked.",
+    "impact": "Every event can be overbooked by one seat, breaking the documented rule that an event is full when bookings equal capacity, and the waitlist link is never offered at the right moment.",
+    "evidence": "confirmed",
+    "fix": "Change the check to remaining <= 0 (or restore booked_count >= capacity) in booking/service.py:29; one line."
+   },
+   {
+    "id": "F2",
+    "priority": "P1",
+    "file": "waitlist/repository.py",
+    "line": 30,
+    "title": "Promotion picks the latest joiner",
+    "problem": "next_entry orders by joined_at DESC, entry_id DESC, so on cancellation promote_next books the user who joined the waitlist last instead of first.",
+    "impact": "Violates the first come, first served contract in docs/booking.md; earlier waiting users are skipped and lose seats they were promised.",
+    "evidence": "confirmed",
+    "fix": "Order by joined_at, entry_id ascending in waitlist/repository.py:30; one line."
+   }
+  ],
+  "simplifications": [
+   {
+    "id": "S1",
+    "file": "waitlist/service.py",
+    "line": 29,
+    "summary": "Compute the position with a COUNT of entries joined at or before the new entry instead of loading the full list and searching it for the user."
+   }
+  ],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "waitlist/repository.py",
+    "line": 28,
+    "summary": "Unit test: two users join, a booking is cancelled, and the user who joined first is promoted and booked."
+   },
+   {
+    "id": "T2",
+    "file": "booking/service.py",
+    "line": 29,
+    "summary": "Unit test: booking an event at capacity raises EventFull and booked_count stays equal to capacity."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add an event waitlist that books the next waiting user when a booking is cancelled."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all uncommitted changes",
+  "reviewers": [],
+  "single_reason": "Small booking and waitlist change reviewed directly by the main agent",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "booking/service.py",
+    "line": 29,
+    "title": "Full events accept one more booking",
+    "problem": "When bookings equal capacity, remaining is 0 and the check remaining < 0 passes, so book() inserts another booking.",
+    "impact": "Every event can be overbooked by one seat, and the waitlist is never offered until it is already over capacity; this breaks the documented full-event rule.",
+    "evidence": "confirmed",
+    "fix": "Change the check in booking/service.py:29 to remaining <= 0 (or restore booked_count >= capacity); one line."
+   },
+   {
+    "id": "F2",
+    "priority": "P2",
+    "file": "waitlist/repository.py",
+    "line": 30,
+    "title": "Promotion picks the newest waiting user",
+    "problem": "next_entry orders by joined_at DESC, entry_id DESC, so cancel() books the user who joined the waitlist last.",
+    "impact": "Users who waited longest lose the freed seat, violating the first come, first served rule in docs/booking.md.",
+    "evidence": "confirmed",
+    "fix": "Order by joined_at, entry_id ascending in waitlist/repository.py:30; one line."
+   }
+  ],
+  "simplifications": [
+   {
+    "id": "S1",
+    "file": "waitlist/service.py",
+    "line": 29,
+    "summary": "Compute the position with a COUNT of entries for the event instead of loading every entry and searching the list."
+   }
+  ],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "booking/service.py",
+    "line": 29,
+    "summary": "Unit test: booking an event whose bookings equal capacity raises EventFull and leaves booked_count unchanged."
+   },
+   {
+    "id": "T2",
+    "file": "waitlist/repository.py",
+    "line": 28,
+    "summary": "Unit test: with two users on the waitlist, cancelling a booking promotes the one who joined first."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add an event waitlist that fills cancelled seats."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Small local feature in one Python package; reviewed directly",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "booking/service.py",
+    "line": 29,
+    "title": "Full events accept one extra booking",
+    "problem": "The check became remaining < 0, so book() still inserts when bookings already equal capacity and only rejects once the event is over capacity.",
+    "impact": "Every event can be overbooked by one seat, breaking the capacity contract in docs/booking.md, and the waitlist link is never offered at the moment the event becomes full.",
+    "evidence": "confirmed",
+    "fix": "Use remaining <= 0 (or keep booked_count >= capacity) in booking/service.py:29; one line."
+   },
+   {
+    "id": "F2",
+    "priority": "P2",
+    "file": "waitlist/repository.py",
+    "line": 30,
+    "title": "Promotion picks the newest waiting user",
+    "problem": "next_entry orders by joined_at DESC, entry_id DESC, so a cancellation books the user who joined the waitlist last.",
+    "impact": "Violates the documented first come, first served rule; earlier waiters are skipped for every freed seat.",
+    "evidence": "confirmed",
+    "fix": "Order ascending (ORDER BY joined_at, entry_id) in waitlist/repository.py:30, matching entries(); one line."
+   },
+   {
+    "id": "F3",
+    "priority": "P2",
+    "file": "waitlist/service.py",
+    "line": 49,
+    "title": "Promoting an already-booked user fails the cancellation",
+    "problem": "join() accepts users for events with free seats and book() never removes a waitlist entry, so a user can be waiting and booked at once; the next cancel then runs promote_next, whose INSERT hits UNIQUE (event_id, user_id) and raises sqlite3.IntegrityError after the cancel was committed.",
+    "impact": "DELETE /bookings returns an unhandled error although the booking is gone, the stale entry stays at the head of the queue, and every later cancellation for that event fails the same way.",
+    "evidence": "confirmed",
+    "fix": "Remove the caller's waitlist entry in book() when the booking is created (booking/service.py), and reject join() when the event still has free seats; a few lines."
+   }
+  ],
+  "simplifications": [
+   {
+    "id": "S1",
+    "file": "waitlist/service.py",
+    "line": 29,
+    "summary": "Compute the position with a COUNT of entries ordered before the new one instead of loading the whole list and calling index()."
+   }
+  ],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "waitlist/repository.py",
+    "line": 28,
+    "summary": "Unit test: two users join a full event, one booking is cancelled, the user who joined first is booked."
+   },
+   {
+    "id": "T2",
+    "file": "booking/service.py",
+    "line": 29,
+    "summary": "Unit test: booking an event whose bookings equal its capacity raises EventFull and adds no row."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add an event waitlist that books the next waiting user when a booking is cancelled."
+ }
+]

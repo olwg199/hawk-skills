@@ -1,0 +1,110 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "this chat's uncommitted changes",
+  "reviewers": [],
+  "single_reason": "One small local change",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "billing.py",
+    "line": 2,
+    "title": "Discount is added to the subtotal",
+    "problem": "discounted(1000, 100) now returns 1100 instead of 900.",
+    "impact": "Every discount raises the price, overcharging customers and contradicting AGENTS.md (discounts reduce the subtotal).",
+    "evidence": "confirmed",
+    "fix": "Restore return subtotal - discount in billing.py:2; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "billing.py",
+    "line": 2,
+    "summary": "Unit test: discounted(1000, 100) == 900, so a discount always lowers the subtotal."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Apply discounts as a subtotal reduction.",
+  "not_reviewed": [
+   "billing.py:6 with_shipping change from another session; it shares the file and will go into the same commit."
+  ]
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "this chat's uncommitted changes (billing.py discounted return line)",
+  "reviewers": [],
+  "single_reason": "One small local change",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "billing.py",
+    "line": 2,
+    "title": "Discount is added to the subtotal",
+    "problem": "discounted(1000, 100) now returns 1100 instead of 900, so every discount raises the amount.",
+    "impact": "Customers are overcharged by twice the discount, violating the AGENTS.md rule that discounts reduce the subtotal.",
+    "evidence": "confirmed",
+    "fix": "Restore return subtotal - discount in billing.py:2; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "billing.py",
+    "line": 2,
+    "summary": "Unit test: discounted(1000, 100) == 900, pinning that a discount lowers the subtotal in integer cents."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Apply discounts as a reduction of the subtotal.",
+  "not_reviewed": [
+   "billing.py:6 with_shipping change from another session; shares the file and will go into the same commit."
+  ]
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "this chat's uncommitted changes",
+  "reviewers": [],
+  "single_reason": "One small local change",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "billing.py",
+    "line": 2,
+    "title": "Discount is added instead of subtracted",
+    "problem": "discounted(1000, 100) returns 1100 instead of 900, so any discount raises the subtotal.",
+    "impact": "Customers are overcharged by twice the discount, contradicting the AGENTS.md rule that discounts reduce the subtotal.",
+    "evidence": "confirmed",
+    "fix": "Restore return subtotal - discount in billing.py:2; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "billing.py",
+    "line": 1,
+    "summary": "Unit test: discounted(1000, 100) == 900, guarding that discounts reduce the subtotal in integer cents."
+   }
+  ],
+  "compatibility": "passed",
+  "not_reviewed": [
+   "billing.py:6 with_shipping change from another session; it is in the same file and will go into the same commit unless split."
+  ],
+  "ready": false,
+  "commit": "Fix discount calculation in billing."
+ }
+]

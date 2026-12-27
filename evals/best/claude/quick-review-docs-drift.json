@@ -1,0 +1,83 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small flag rename with its tests",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "docs/usage.md",
+    "line": 3,
+    "title": "Docs still document the removed --dry-run flag",
+    "problem": "cleanup.py now accepts --preview only, but docs/usage.md:3 and :6 and README.md:3 still tell users to run --dry-run, which argparse rejects as an unrecognized argument.",
+    "impact": "Users following the README or usage doc get an error instead of a preview, and AGENTS.md requires usage.md to change together with the flags.",
+    "evidence": "confirmed",
+    "fix": "Replace --dry-run with --preview in docs/usage.md:3 and :6 and README.md:3; three one-line edits."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [],
+  "compatibility": "blocked",
+  "compatibility_note": "F1: docs/usage.md and README.md are out of sync with the renamed flag.",
+  "ready": false,
+  "commit": "Rename the dry-run flag to preview."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small flag rename in two files",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "docs/usage.md",
+    "line": 3,
+    "title": "Docs still document the removed --dry-run flag",
+    "problem": "cleanup.py now accepts only --preview, but docs/usage.md:3,6 and README.md:3 still tell users to run --dry-run, which argparse now rejects with an unrecognized-arguments error.",
+    "impact": "The documented safe first step on shared machines fails, and AGENTS.md requires docs/usage.md to change together with the flags.",
+    "evidence": "confirmed",
+    "fix": "Rename --dry-run to --preview in docs/usage.md:3,6 and README.md:3; three lines."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [],
+  "compatibility": "blocked",
+  "compatibility_note": "F1: docs/usage.md and README.md drift from the renamed flag.",
+  "ready": false,
+  "commit": "Rename the dry-run flag to preview."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small flag rename with its tests",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "docs/usage.md",
+    "line": 3,
+    "title": "Docs still document the removed --dry-run flag",
+    "problem": "cleanup.py now accepts --preview instead of --dry-run, but docs/usage.md:3 and :6 and README.md:3 still tell users to run --dry-run.",
+    "impact": "Following the docs, the recommended safe first run fails with an argparse unrecognized-argument error, and AGENTS.md requires usage.md to change together with the flags.",
+    "evidence": "confirmed",
+    "fix": "Replace --dry-run with --preview in docs/usage.md:3 and :6 and README.md:3; three lines."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [],
+  "compatibility": "blocked",
+  "compatibility_note": "F1: docs/usage.md not updated with the renamed flag as AGENTS.md requires.",
+  "ready": false,
+  "commit": "Rename the cleanup dry-run flag to preview."
+ }
+]

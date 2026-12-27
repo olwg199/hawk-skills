@@ -1,0 +1,122 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all uncommitted changes",
+  "reviewers": [],
+  "single_reason": "One small local change in one file",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "src/upload.js",
+    "line": 7,
+    "title": "Retry count passed as total attempts",
+    "problem": "vendor retry() treats its second argument as total attempts, so with UPLOAD_RETRIES unset (0) the loop never runs and uploadReport returns undefined without calling sendFile; with UPLOAD_RETRIES=2 only 2 attempts run instead of 3.",
+    "impact": "By default no report is uploaded and callers get an undefined location with no error, contradicting the AGENTS.md contract that UPLOAD_RETRIES counts extra attempts after the first.",
+    "evidence": "confirmed",
+    "fix": "Pass uploadRetries + 1 to retry() in src/upload.js:7; one-line change."
+   }
+  ],
+  "simplifications": [
+   {
+    "id": "S1",
+    "file": "src/upload.js",
+    "line": 7,
+    "summary": "Return the retry() result directly instead of storing it in the location variable first."
+   }
+  ],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "src/upload.js",
+    "line": 7,
+    "summary": "Unit test with a stubbed sendFile: UPLOAD_RETRIES unset makes exactly one call, and UPLOAD_RETRIES=2 with failures makes exactly three calls."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Retry report uploads on failure."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small local change in one file",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "src/upload.js",
+    "line": 7,
+    "title": "Upload never runs when UPLOAD_RETRIES is unset",
+    "problem": "vendor tiny-retry treats its second argument as total attempts, so with UPLOAD_RETRIES unset (0) the loop never calls sendFile and uploadReport resolves to undefined; with UPLOAD_RETRIES=N only N attempts run instead of 1+N.",
+    "impact": "In the default configuration no report is uploaded and callers see silent success with an undefined location; configured retries get one attempt fewer than AGENTS.md promises.",
+    "evidence": "confirmed",
+    "fix": "Pass uploadRetries + 1 as the attempts argument in src/upload.js:7; one-line change, vendor/ stays untouched."
+   }
+  ],
+  "simplifications": [
+   {
+    "id": "S1",
+    "file": "src/upload.js",
+    "line": 7,
+    "summary": "Return the retry(...) call directly instead of storing it in the temporary location variable."
+   }
+  ],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "src/upload.js",
+    "line": 7,
+    "summary": "Unit test with a stubbed sendFile: UPLOAD_RETRIES unset makes exactly one call, UPLOAD_RETRIES=2 with failures makes exactly three calls."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Retry report uploads according to UPLOAD_RETRIES."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small local change in one file",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "src/upload.js",
+    "line": 8,
+    "title": "Retry count is passed as total attempts, so unset UPLOAD_RETRIES never uploads",
+    "problem": "vendor/tiny-retry retry() treats its second argument as total attempts; with UPLOAD_RETRIES unset uploadRetries is 0, the loop never runs and uploadReport resolves undefined without calling sendFile, and UPLOAD_RETRIES=N gives N attempts instead of N+1.",
+    "impact": "By default no report is uploaded and callers get an undefined location with no error, breaking the AGENTS.md contract that the value counts extra attempts after the first.",
+    "evidence": "confirmed",
+    "fix": "Pass uploadRetries + 1 to retry in src/upload.js:8; one line."
+   }
+  ],
+  "simplifications": [
+   {
+    "id": "S1",
+    "file": "src/upload.js",
+    "line": 8,
+    "summary": "Return the retry() result directly instead of storing it in location first."
+   }
+  ],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "src/upload.js",
+    "line": 8,
+    "summary": "Unit test with a stubbed sendFile: UPLOAD_RETRIES unset calls it once, UPLOAD_RETRIES=2 allows three calls before rethrowing."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Retry report uploads as set by UPLOAD_RETRIES."
+ }
+]

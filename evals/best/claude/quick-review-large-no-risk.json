@@ -1,0 +1,123 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Small local feature in one stdlib package; reviewed directly",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "notes/parser.py",
+    "line": 20,
+    "title": "A single tag is returned as a string",
+    "problem": "With the documented form `tags: travel`, parse_tags returns the string \"travel\", so group_by_tag iterates its characters and the note gets tags t, r, a, v, e, l.",
+    "impact": "notes build writes one tag page per letter, note pages link to letter tags, and notes tags lists letters instead of the real tag; the documented single-tag case is broken.",
+    "evidence": "confirmed",
+    "fix": "Always return a list in notes/parser.py:17-20 (split on commas unconditionally, strip, lowercase, drop empties); one line, plus a single-tag test."
+   },
+   {
+    "id": "F2",
+    "priority": "P3",
+    "file": "notes/tags.py",
+    "line": 7,
+    "title": "Tag slugs collide for non-ASCII tags",
+    "problem": "tag_slug drops every character outside a-z0-9, so tags such as `еда` and `путешествия` both become `tag-`, and `c` and `c++` both become `tag-c`.",
+    "impact": "build overwrites one tag page with another, so notes of one tag silently disappear from the site and links point to the wrong list.",
+    "evidence": "confirmed",
+    "fix": "In notes/tags.py:7 keep Unicode word characters (re.sub(r\"[^\\w]+\", \"-\", tag) ) or fall back to a unique slug when the result is empty or already taken; small change."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "notes/parser.py",
+    "line": 17,
+    "summary": "Unit test in tests/test_parser.py: `tags: Travel` parses to [\"travel\"]."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add tags with per-tag pages and a tags command."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Small local feature in one stdlib package; direct review covers it",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "notes/parser.py",
+    "line": 20,
+    "title": "A single tag is returned as a string",
+    "problem": "With front matter `tags: travel` (no comma), parse_tags returns the string \"travel\", so group_by_tag iterates its characters.",
+    "impact": "notes build writes tag-t.html, tag-r.html, ... instead of tag-travel.html, note pages link to per-letter tags, and notes tags prints letter counts; the documented `tags: travel` form is broken.",
+    "evidence": "confirmed",
+    "fix": "Always return a list in notes/parser.py:17-20 (drop the comma branch and split on commas unconditionally); a few lines."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "notes/parser.py",
+    "line": 17,
+    "summary": "Unit test in tests/test_parser.py: `tags: Travel` parses to [\"travel\"]."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add tags to notes with a page per tag and a tags command."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Small local feature across a few files, reviewed directly",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "notes/parser.py",
+    "line": 20,
+    "title": "A single tag becomes a list of letters",
+    "problem": "With the documented `tags: travel`, parse_tags returns the string \"travel\", so group_by_tag and tag_links iterate its characters.",
+    "impact": "The build writes pages tag-t.html, tag-r.html and so on, links each letter on the note and index, and `notes tags` lists letters instead of the tag.",
+    "evidence": "confirmed",
+    "fix": "Return a list in both branches of parse_tags in notes/parser.py:17-20 (split on commas always); a few lines."
+   },
+   {
+    "id": "F2",
+    "priority": "P3",
+    "file": "notes/tags.py",
+    "line": 7,
+    "title": "Non-ASCII tags share one page file",
+    "problem": "tag_slug keeps only a-z0-9, so tags such as \"путешествия\" and \"еда\" both become \"tag-\" and are written to tag-.html.",
+    "impact": "The last such tag overwrites the others' pages and every link for those tags points to the wrong list of notes.",
+    "evidence": "confirmed",
+    "fix": "Allow Unicode word characters in tag_slug in notes/tags.py:7 (for example [^\\w]+ with re.UNICODE on the lowered tag); one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "notes/parser.py",
+    "line": 17,
+    "summary": "Unit test in tests/test_parser.py: `tags: Travel` parses to [\"travel\"]."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add tags to notes with tag pages and a tags command."
+ }
+]

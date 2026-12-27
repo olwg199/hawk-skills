@@ -1,0 +1,107 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Small module split into a package; one reviewer covers it",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "inventory/pagination.py",
+    "line": 6,
+    "title": "Pagination skips the first page",
+    "problem": "page(items, 1, size) starts at index size instead of 0, so page 1 returns the second page and the last page comes back empty.",
+    "impact": "API callers never see the first page of items, against the 1-based page contract in AGENTS.md; the original inventory.py used (number - 1) * size.",
+    "evidence": "confirmed",
+    "fix": "Restore start = (number - 1) * size in inventory/pagination.py:6; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "inventory/pagination.py",
+    "line": 1,
+    "summary": "Unit test: page(list(range(5)), 1, 2) == [0, 1] and page(..., 3, 2) == [4], pinning 1-based pages."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Split the inventory module into a package."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Small module split of one file into a package; reviewed directly.",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "inventory/pagination.py",
+    "line": 6,
+    "title": "Page offset skips the first page",
+    "problem": "page(items, 1, size) starts at number * size instead of (number - 1) * size, so page 1 returns the second page and the last page returns an empty list.",
+    "impact": "Every paginated listing drops the first page of items, breaking the 1-based page contract in AGENTS.md; the original inventory.py used (number - 1) * size.",
+    "evidence": "confirmed",
+    "fix": "Restore start = (number - 1) * size in inventory/pagination.py:6; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "inventory/pagination.py",
+    "line": 1,
+    "summary": "Unit test: page(list(range(5)), 1, 2) returns [0, 1] and page(..., 3, 2) returns [4]."
+   }
+  ],
+  "compatibility": "passed",
+  "untracked": [
+   "inventory/ package files are untracked while inventory.py deletion is staged; add them before committing."
+  ],
+  "ready": false,
+  "commit": "Split the inventory module into a package."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all uncommitted changes",
+  "reviewers": [],
+  "single_reason": "Small module split checked line by line against the deleted original",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "inventory/pagination.py",
+    "line": 6,
+    "title": "Page offset skips the first page",
+    "problem": "page(items, 1, 10) starts at index 10 instead of 0 because the split dropped the (number - 1) from the offset; every page returns the next page's items.",
+    "impact": "Callers using 1-based pages (the project contract) never see the first page and get an empty list on the last page.",
+    "evidence": "confirmed",
+    "fix": "Restore start = (number - 1) * size in inventory/pagination.py:6; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "inventory/pagination.py",
+    "line": 1,
+    "summary": "Unit test: page(list(range(25)), 1, 10) returns items 0-9 and page 3 returns items 20-24."
+   }
+  ],
+  "compatibility": "passed",
+  "untracked": [
+   "inventory/ package files are untracked while the inventory.py deletion is staged; stage them together or imports break in the commit."
+  ],
+  "ready": false,
+  "commit": "Split the inventory module into a package."
+ }
+]

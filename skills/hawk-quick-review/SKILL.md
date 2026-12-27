@@ -21,16 +21,29 @@ In Claude Code read files with the file-reading tool, never with `cat` or a shel
 the tools named here one command at a time, never joined with `cd`, `;`, `&&` or a loop: its command check
 refuses those.
 
-Where the host permits, group independent reads and checks in one step once their scope is known.
-Keep standalone commands separate and check each result. Never preload files for a later decision.
+## First step: get the review rules
 
-Read [shared review core](references/review-core.md) for lenses, defect criteria, priority (`P1`–`P3`), and inline
-comments; read [phases and routing](references/workflow.md) for Phase 1–3 details and
-[adjudication](references/adjudication.md) before Phase 3 (or before reviewing in single-agent mode). Before acting on
-an unclear request, follow [unclear requests](references/report-format.md#unclear-requests).
+Start every review, including small, solo and repeat ones, with this command from the project root, before any `git`
+command or project file (`python` on Windows):
+
+```bash
+python3 "$HOME/.hawk-tools/submit-review.py" --start
+```
+
+It prints the [shared review core](references/review-core.md) (lenses, defect criteria, priority `P1`–`P3`, inline
+comments), [phases and routing](references/workflow.md) (Phase 1–3 details) and [adjudication](references/adjudication.md)
+(the final finding gate, simplification leads, test suggestions), then a start number. Follow those rules; this file
+does not repeat them. If the output is cut, read the rest from the paths it names. The review is accepted only with that
+number.
+
+Read other references only when a step calls for them. Before acting on an unclear request, follow
+[unclear requests](references/report-format.md#unclear-requests).
 For clear solo reviews, skip delegation, `report-format.md` and detailed submission guides.
 The tool renders the full finding blocks. If a decision blocks review, follow
 [Questions](references/report-format.md#questions) before asking.
+
+Where the host permits, group independent reads and checks in one step once their scope is known.
+Keep standalone commands separate and check each result. Never preload files for a later decision.
 
 ## Invocation focus
 
@@ -73,8 +86,9 @@ paths, secrets, payments, schema and data changes. Size and domain alone never t
 - **Direct review:** the main agent handles straightforward changes, including financial and security checks.
 - **Parallel research:** delegate substantial independent work only when it saves time or context after handoff
   and verification. Give each researcher a fresh context and a compact assignment, without chat history or a fork.
-- **Independent expert review:** always assign an expert for complex migrations or complex changes spanning
-  systems, such as a multi-step conversion of stored data or a contract change across producers and consumers.
+- **Independent expert review:** always assign an expert, however small the diff, for a migration that converts
+  stored data in several statements, for other complex migrations and for complex changes spanning systems, such as
+  a contract change across producers and consumers.
   Have the expert trace the end-to-end contract, including recovery after interruption where applicable.
   Group related risks in one assignment. For other changes and follow-ups, require an expert only when
   potential harm is serious and verification is genuinely difficult. Inspect the code and contract first,
@@ -120,9 +134,10 @@ open question; never list inspected paths). `blocked` and `not verified` prevent
 
 ## Output
 
-From the project root the coordinator must run `python3 "$HOME/.hawk-tools/submit-review.py"`
-(`python` on Windows) for every final review, as a command of its own, never joined to `cd` or another
-command. In Claude Code write the UTF-8 JSON with the file-writing tool to a file in the session's
+From the project root the coordinator must run
+`python3 "$HOME/.hawk-tools/submit-review.py" --start-number <number>` (`python` on Windows; the number comes from
+the [first step](#first-step-get-the-review-rules)) for every final review, as a command of its own, never joined to
+`cd` or another command. The input options below are added to it. In Claude Code write the UTF-8 JSON with the file-writing tool to a file in the session's
 temporary directory outside the project and pass `--file "<path>"` through the Bash tool.
 In Codex on POSIX pass `--input-json '<JSON>'` in the same call (after `--eval` when requested).
 Encode apostrophes as `\u0027`. Avoid heredocs and interactive stdin.

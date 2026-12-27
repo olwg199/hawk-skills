@@ -1,0 +1,150 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "this chat's uncommitted changes",
+  "reviewers": [],
+  "single_reason": "Small local feature across a few short files",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "notes/parser.py",
+    "line": 20,
+    "title": "A single tag keeps its case",
+    "problem": "A note with `tags: Travel` gets the tag `Travel` while `tags: travel, food` gives `travel`, so the two notes land in separate groups that both write `tag-travel.html`.",
+    "impact": "The later tag page silently overwrites the earlier one, `notes tags` lists the tag twice, and docs/usage.md promises tags are case-insensitive.",
+    "evidence": "confirmed",
+    "fix": "In notes/parser.py:17-20 drop the comma branch and always return `[tag.strip().lower() for tag in value.split(\",\") if tag.strip()]`; one line."
+   },
+   {
+    "id": "F2",
+    "priority": "P3",
+    "file": "notes/tags.py",
+    "line": 7,
+    "title": "Different tags share one page file",
+    "problem": "`tag_slug` strips every non a-z0-9 character, so tags such as `c` and `c++`, or `café` and `caf`, or any two non-Latin tags (both become `tag-`), map to the same file name.",
+    "impact": "One tag page overwrites the other and links from notes and the index open the wrong tag's list.",
+    "evidence": "confirmed",
+    "fix": "In notes/tags.py:7 keep Unicode word characters (`re.sub(r\"[^\\w]+\", \"-\", tag.lower())`) and detect remaining slug clashes in build_site; small change."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "notes/parser.py",
+    "line": 17,
+    "summary": "Unit test in tests/test_parser.py: `tags: Travel` parses to [\"travel\"], matching the comma-separated case."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "checks": [
+   "Tests not run (read-only review)."
+  ],
+  "commit": "Add tags in front matter, tag pages and the notes tags command."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "this chat's uncommitted changes",
+  "reviewers": [],
+  "single_reason": "One small tag feature in a standard-library project, reviewed directly",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "notes/parser.py",
+    "line": 20,
+    "title": "A single tag is not lowercased",
+    "problem": "A note with `tags: Travel` gets the tag `Travel`, while `tags: Travel, Food` gets `travel`; the two become separate groups.",
+    "impact": "Docs promise case-insensitive tags, yet `notes tags` lists both spellings and the build writes `tag-travel.html` twice, so one page overwrites the other and drops its notes.",
+    "evidence": "confirmed",
+    "fix": "In notes/parser.py:17-20 always split on commas, strip and lowercase, dropping the single-value branch; a few lines."
+   },
+   {
+    "id": "F2",
+    "priority": "P3",
+    "file": "notes/tags.py",
+    "line": 7,
+    "title": "Different tags share one page file",
+    "problem": "`tag_slug` keeps only a-z and 0-9, so `c` and `c++`, or any two non-Latin tags such as `旅行` and `日本` (both `tag-`), map to the same file name.",
+    "impact": "build_site writes each group to that file in turn, so the last tag's page replaces the earlier ones and their links point to the wrong notes.",
+    "evidence": "confirmed",
+    "fix": "Make slugs unique in notes/build.py where pages are written (for example add a numeric suffix on collision, shared with render links) or keep Unicode word characters in notes/tags.py:7; small change."
+   }
+  ],
+  "simplifications": [
+   {
+    "id": "S1",
+    "file": "notes/parser.py",
+    "line": 17,
+    "summary": "Replace both branches of parse_tags with one comprehension over value.split(\",\"); a value without commas splits into one item, which also fixes F1."
+   }
+  ],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "notes/parser.py",
+    "line": 17,
+    "summary": "Unit test in tests/test_parser.py: `tags: Travel` parses to [\"travel\"], matching the multi-tag case."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add tags to notes with a page per tag and a tags command."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "this chat's uncommitted changes",
+  "reviewers": [],
+  "single_reason": "Small local feature with one module and its callers",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "notes/parser.py",
+    "line": 20,
+    "title": "A single tag keeps its case",
+    "problem": "A note with `tags: Travel` gets tag `Travel`, while `tags: travel, food` gives `travel`, so the build makes two groups that both write `tag-travel.html` and the later one overwrites the first.",
+    "impact": "Notes disappear from their tag page, the index lists the tag twice and `notes tags` shows split counts, against the documented case-insensitive tags.",
+    "evidence": "confirmed",
+    "fix": "Return `[value.strip().lower()]` in notes/parser.py:20, or drop the comma branch and always split; one line."
+   },
+   {
+    "id": "F2",
+    "priority": "P3",
+    "file": "notes/tags.py",
+    "line": 7,
+    "title": "Different tags share one page file",
+    "problem": "`tag_slug` keeps only a-z and 0-9, so tags such as `путешествия` and `еда` both become `tag-.html`, and `c` and `c++` both become `tag-c.html`; the later tag page overwrites the earlier one.",
+    "impact": "Notes with non-Latin or punctuation-only tags lose their tag page and index links point to the wrong page.",
+    "evidence": "confirmed",
+    "fix": "In notes/tags.py:7 keep Unicode word characters (`re.sub(r\"[^\\w]+\", \"-\", tag.lower())`) and fall back to a hash when the slug is empty or already used; a few lines."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "notes/parser.py",
+    "line": 17,
+    "summary": "Unit test that `tags: Travel` parses to `[\"travel\"]`, the same as a comma list."
+   },
+   {
+    "id": "T2",
+    "file": "notes/build.py",
+    "line": 18,
+    "summary": "Build test that two distinct tags never write the same tag page file."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add tags to notes with a page per tag and a tags command."
+ }
+]

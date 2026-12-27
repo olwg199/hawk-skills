@@ -101,6 +101,11 @@ Apply the gate as follows:
   operator behavior, arbitrary tampering, generic transient infrastructure
   errors, or simultaneous independent failures, unless project-specific evidence
   shows they realistically occur.
+- A changed migration of stored data must survive an interrupted or failed run. When the code shows that a partly
+  applied migration can be neither rerun nor rolled back, report it as a finding: that code is the evidence, and the
+  interruption is not a transient infrastructure error or a hypothetical failure. If the project does not show
+  whether its runner wraps the migration in a transaction, that evidence is missing: name the open question in
+  `checks`, starting the line with "Not verified:", not as a finding. It does not block readiness.
 - For a multi-failure chain, verify every material link and establish that each
   additional failure is realistically likely during the preceding one. For
   example, do not report "primary operation fails → optional follow-up query

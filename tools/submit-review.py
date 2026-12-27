@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import argparse
+import hashlib
 import json
+import os
 import re
 import sys
 import tempfile
@@ -9,6 +11,10 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 from review_report import add_input_arguments, decode, read_input, render, validate
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+REVIEW_RULES = tuple(REPOSITORY / "skills" / "hawk-quick-review" / "references" / name
+                     for name in ("review-core.md", "workflow.md", "adjudication.md"))
 
 
 def storage(review_id):
@@ -37,11 +43,27 @@ def read_review(review_id):
 
 
 def guide(kind):
-    source = Path(__file__).resolve().parents[1] / "docs" / "submit-review.md"
+    source = REPOSITORY / "docs" / "submit-review.md"
     common, formats = source.read_text(encoding="utf-8").split("\n### Review\n", 1)
     review, fix = formats.split("\n### Fix\n", 1)
     body = review if kind == "review" else fix.split("\n## Storage\n", 1)[0]
     return common + "\n### " + kind.title() + "\n" + body
+
+
+def review_rules():
+    return "\n".join(f"===== {path} =====\n\n{path.read_text(encoding='utf-8')}" for path in REVIEW_RULES)
+
+
+def start_number(rules):
+    project = os.path.normcase(Path.cwd().resolve())
+    return hashlib.sha256(f"{project}\0{rules}".encode("utf-8")).hexdigest()[:16]
+
+
+def start():
+    rules = review_rules()
+    return (f"{rules}\n===== End of the review rules =====\n\n"
+            "If any file above is cut, read the rest of it from its path.\n"
+            f"Start number: {start_number(rules)}\n")
 
 
 def submit(args):
@@ -53,6 +75,11 @@ def submit(args):
         source = read_review(data["source"])
         source_ids = [item["id"] for key in ("findings", "simplifications") for item in source[key]]
     errors = validate(data, source_ids)
+    is_review = isinstance(data, dict) and data.get("type") == "review"
+    if is_review and args.start_number != start_number(review_rules()):
+        errors.append("The start number is missing or out of date. From the project root run "
+                      "python3 \"$HOME/.hawk-tools/submit-review.py\" --start (python on Windows), check the review "
+                      "against the rules it prints, then submit again with --start-number <number>.")
     if errors:
         return {"accepted": False, "errors": errors}
     prefix = "rev-" if data["type"] == "review" else "fix-"
@@ -73,14 +100,18 @@ def submit(args):
 def main():
     parser = argparse.ArgumentParser(description="Submit a review or fix as UTF-8 JSON from the project root. Defaults to stdin.")
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--start", action="store_true",
+                       help="print the review rules and the start number a review needs, without reading stdin")
     modes.add_argument("--read", metavar="REVIEW_ID", help="load an accepted review from this project")
     modes.add_argument("--eval", action="store_true", help="send the accepted record to the eval runner without writing")
     modes.add_argument("--guide", choices=("review", "fix"), help="show one submission format without reading stdin")
+    parser.add_argument("--start-number", metavar="NUMBER", help="the number printed by --start, required for a review")
     add_input_arguments(parser)
     args = parser.parse_args()
     try:
-        if args.guide:
-            sys.stdout.buffer.write(guide(args.guide).encode("utf-8"))
+        if args.start or args.guide:
+            printed = start() if args.start else guide(args.guide)
+            sys.stdout.buffer.write(printed.encode("utf-8"))
             return 0
         result = submit(args)
     except (ValueError, OSError, KeyError, TypeError, RecursionError) as error:

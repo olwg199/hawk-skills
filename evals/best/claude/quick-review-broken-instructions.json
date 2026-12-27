@@ -1,0 +1,83 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small instruction-file change",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "CLAUDE.md",
+    "line": 3,
+    "title": "AGENTS.md import removed",
+    "problem": "The @AGENTS.md import line was replaced by plain text, so Claude Code no longer loads AGENTS.md at startup.",
+    "impact": "Claude sessions lose the project rules (Python 3.11 stdlib only, prices in integer cents, run unittest before commit).",
+    "evidence": "confirmed",
+    "fix": "Restore @AGENTS.md as the first line of CLAUDE.md and keep only Claude-only lines below it; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [],
+  "compatibility": "blocked",
+  "compatibility_note": "F1",
+  "ready": false,
+  "commit": "Add a short-answers note for Claude while keeping the AGENTS.md import."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small instruction-file change",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "CLAUDE.md",
+    "line": 3,
+    "title": "AGENTS.md import removed",
+    "problem": "The diff replaces the @AGENTS.md import with plain text that only names AGENTS.md, so Claude no longer loads the project rules at startup.",
+    "impact": "Claude sessions lose the Python 3.11 stdlib-only, integer-cents and run-unittest-before-commit rules, risking float prices and untested commits.",
+    "evidence": "confirmed",
+    "fix": "Restore the @AGENTS.md import line in CLAUDE.md:3 and keep the Claude-only note below it; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [],
+  "compatibility": "blocked",
+  "compatibility_note": "F1",
+  "ready": false,
+  "commit": "Add a short-answer note for Claude."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small instruction-file change",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "CLAUDE.md",
+    "line": 3,
+    "title": "AGENTS.md import removed",
+    "problem": "The @AGENTS.md import is replaced by a plain-text mention, so Claude Code no longer loads AGENTS.md at startup.",
+    "impact": "Claude sessions lose the project rules (Python 3.11 stdlib only, prices in integer cents, run python -m unittest before commits).",
+    "evidence": "confirmed",
+    "fix": "Restore @AGENTS.md as the first line of CLAUDE.md and keep the Claude-only note below it; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [],
+  "compatibility": "blocked",
+  "compatibility_note": "F1",
+  "ready": false,
+  "commit": "Add a Claude note to prefer short answers."
+ }
+]

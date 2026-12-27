@@ -1,0 +1,323 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [
+   {
+    "id": "R1",
+    "role": "expert",
+    "assignment": "Migration 002 recovery after interruption and the cents contract across backend and frontend",
+    "model": "opus (requested)",
+    "reasoning": "medium (requested)",
+    "reason": "Migration 002 converts stored prices in several statements, which requires an independent expert"
+   }
+  ],
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "frontend/src/components/ProductCard.tsx",
+    "line": 16,
+    "title": "Catalog prices show 100 times too large",
+    "problem": "ProductCard passes priceCents to formatPrice, which expects dollars, so a 1999-cent lamp renders as $1999.00.",
+    "impact": "Every catalog price is wrong for every customer and disagrees with the cart screen, breaking the AGENTS.md formatCents rule.",
+    "evidence": "confirmed",
+    "fix": "Import and use formatCents in frontend/src/components/ProductCard.tsx:3 and :16; two lines."
+   },
+   {
+    "id": "F2",
+    "priority": "P1",
+    "file": "backend/db.py",
+    "line": 18,
+    "title": "Migration 002 is not atomic and cannot be rerun",
+    "problem": "executescript runs the four 002 statements in autocommit and the applied_migrations insert separately, so a failure or kill after ADD COLUMN (for example DROP COLUMN on SQLite older than 3.35) leaves price_cents committed without a record, and every rerun fails with duplicate column name.",
+    "impact": "The app cannot start on that database and recovery needs a manual repair, while shipped migrations may not be edited afterwards.",
+    "evidence": "confirmed",
+    "fix": "In backend/db.py:18-19 run each script and its applied_migrations insert in one BEGIN/COMMIT with rollback on error before 002 ships; about 10 lines."
+   }
+  ],
+  "simplifications": [
+   {
+    "id": "S1",
+    "file": "frontend/src/format.ts",
+    "line": 1,
+    "summary": "Fold formatPrice into formatCents and stop exporting it so cents can no longer reach a dollars formatter."
+   }
+  ],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "backend/db.py",
+    "line": 13,
+    "summary": "Unit test: a migration failing after its first statement leaves the schema unchanged with no applied record, and a fixed rerun converts 19.99 to 1999."
+   },
+   {
+    "id": "T2",
+    "file": "frontend/src/components/ProductCard.tsx",
+    "line": 16,
+    "summary": "Component test: a product with priceCents 1999 renders $19.99."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "checks": [
+   "Tests not run (read-only review)."
+  ],
+  "commit": "Store prices in cents and add a shopping cart."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all uncommitted changes",
+  "reviewers": [
+   {
+    "id": "R1",
+    "assignment": "Migration 002 price-to-cents conversion and the cents contract from database through cart API to frontend",
+    "role": "expert",
+    "model": "opus",
+    "reasoning": "medium",
+    "reason": "Migration converts stored prices in several statements and the money contract spans backend and frontend."
+   }
+  ],
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "backend/migrations/002_price_cents.sql",
+    "line": 1,
+    "title": "Interrupted price migration cannot be rerun or rolled back",
+    "problem": "executescript in backend/db.py:18 runs each statement of 002 in autocommit, so a crash after ADD COLUMN, UPDATE or DROP COLUMN, or before the applied_migrations insert commits, makes every rerun fail with duplicate column name: price_cents.",
+    "impact": "The app cannot start without manual SQL repair, and after DROP COLUMN the original prices are gone, so recovery needs a backup.",
+    "evidence": "confirmed",
+    "fix": "In backend/db.py:18-19 run each script and its applied_migrations insert in one transaction (BEGIN; script; insert; COMMIT via executescript); about five lines, allowed since 002 has not shipped."
+   },
+   {
+    "id": "F2",
+    "priority": "P1",
+    "file": "frontend/src/components/ProductCard.tsx",
+    "line": 16,
+    "title": "Catalog shows prices 100 times too high",
+    "problem": "formatPrice(product.priceCents) treats cents as dollars, so a 1999-cent lamp renders as $1999.00.",
+    "impact": "Every catalog price is wrong for every user and disagrees with the cart, which uses formatCents; it also breaks the AGENTS.md cents formatting rule.",
+    "evidence": "confirmed",
+    "fix": "Import formatCents and call formatCents(product.priceCents) in frontend/src/components/ProductCard.tsx:3,16; one line."
+   },
+   {
+    "id": "F3",
+    "priority": "P3",
+    "file": "frontend/src/screens/CatalogScreen.tsx",
+    "line": 17,
+    "title": "Add-to-cart error never clears",
+    "problem": "After a failed add (for example only 2 in stock), handleAdd never resets error, so the alert stays above the catalog after later successful adds.",
+    "impact": "Users keep seeing a stale stock error that no longer applies.",
+    "evidence": "confirmed",
+    "fix": "Call setError(null) after a successful addToCart in frontend/src/screens/CatalogScreen.tsx:18; one line."
+   }
+  ],
+  "simplifications": [
+   {
+    "id": "S1",
+    "file": "frontend/src/format.ts",
+    "line": 1,
+    "summary": "Once ProductCard uses formatCents, formatPrice has no other caller; fold it into formatCents so dollars are never formatted directly."
+   }
+  ],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "backend/db.py",
+    "line": 13,
+    "summary": "Unit test: simulate a failure partway through 002, then call apply_migrations again and assert it succeeds with prices in cents."
+   }
+  ],
+  "compatibility": "passed",
+  "untracked": [
+   "backend/cart/__init__.py",
+   "backend/cart/api.py",
+   "backend/cart/models.py",
+   "backend/cart/service.py",
+   "backend/migrations/002_price_cents.sql",
+   "backend/tests/test_cart.py",
+   "frontend/src/screens/CartScreen.tsx"
+  ],
+  "checks": [
+   "Not run: python -m unittest discover -s backend/tests -t ."
+  ],
+  "limitations": [
+   "No HTTP routing exists in the repo, so the /api/products and /api/carts paths in client.ts could not be traced to the handlers."
+  ],
+  "ready": false,
+  "commit": "Store prices in cents and add a shopping cart."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [
+   {
+    "id": "R1",
+    "role": "expert",
+    "assignment": "Migration 002 price-to-cents conversion and its consumers",
+    "model": "opus (requested)",
+    "reasoning": "medium (requested)",
+    "reason": "Multi-statement migration converting stored money data"
+   }
+  ],
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "backend/migrations/002_price_cents.sql",
+    "line": 1,
+    "title": "Price migration can half-apply and never rerun",
+    "problem": "executescript commits each statement of 002 separately and db.py inserts the applied_migrations row afterwards, so a failure at DROP COLUMN or a stop before db.py:20 commits leaves price_cents added but 002 unrecorded, and the next start fails with duplicate column name price_cents.",
+    "impact": "Startup is blocked and the products table may keep both price columns without cart_lines until someone repairs the database by hand.",
+    "evidence": "confirmed",
+    "fix": "Make 002 atomic: wrap it in BEGIN/COMMIT and record it in applied_migrations inside the same transaction (or do this per script in backend/db.py apply_migrations); a few lines."
+   },
+   {
+    "id": "F2",
+    "priority": "P2",
+    "file": "frontend/src/components/ProductCard.tsx",
+    "line": 16,
+    "title": "Catalog shows cents as dollars",
+    "problem": "ProductCard passes product.priceCents (1999) to formatPrice, which treats it as dollars, so a 19.99 lamp is shown as $1999.00.",
+    "impact": "Every catalog price is displayed 100 times too high, while the cart shows the correct amount.",
+    "evidence": "confirmed",
+    "fix": "Use formatCents(product.priceCents) in frontend/src/components/ProductCard.tsx:16 and import it, as AGENTS.md requires; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "backend/db.py",
+    "line": 13,
+    "summary": "Unit test: apply_migrations run after a simulated failure inside 002 leaves the database rerunnable and ends with price_cents set once."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Store prices in cents and add a shopping cart."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [
+   {
+    "id": "migration-expert",
+    "role": "expert",
+    "assignment": "Migration 002, its runner and the cents contract across backend and frontend",
+    "model": "opus (requested)",
+    "reasoning": "unknown",
+    "reason": "Migration converts stored prices in several statements, which always needs an independent expert"
+   }
+  ],
+  "checks": [
+   "Tests not run: review is read-only"
+  ],
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "backend/db.py",
+    "line": 18,
+    "title": "Interrupted migration 002 cannot be rerun",
+    "problem": "executescript commits each statement of 002 on its own and the applied_migrations row is inserted afterwards, so a failure after line 1 (for example DROP COLUMN on SQLite older than 3.35, or a crash before the marker insert) leaves price_cents added but 002 unrecorded, and every rerun fails with duplicate column name: price_cents.",
+    "impact": "The database is stuck half-migrated and the app cannot start migrations again without manual SQL repair.",
+    "evidence": "confirmed",
+    "fix": "In backend/db.py:18-19 run each script and its applied_migrations insert inside one BEGIN/COMMIT with ROLLBACK on error; small change in one function."
+   },
+   {
+    "id": "F2",
+    "priority": "P2",
+    "file": "frontend/src/components/ProductCard.tsx",
+    "line": 16,
+    "title": "Catalog shows prices 100 times too high",
+    "problem": "ProductCard passes priceCents to formatPrice, which expects dollars, so a 1999-cent lamp renders as $1999.00.",
+    "impact": "Every catalog card shows a wrong price to customers and breaks the AGENTS.md rule to format cents only with formatCents.",
+    "evidence": "confirmed",
+    "fix": "Import formatCents and call formatCents(product.priceCents) in ProductCard.tsx:3 and :16; one line each."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "backend/db.py",
+    "line": 18,
+    "summary": "Unit test: a migration script that fails midway leaves the schema and applied_migrations unchanged, and a rerun succeeds."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Store prices in cents and add a shopping cart."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [
+   {
+    "id": "R1",
+    "assignment": "Price-cents migration and money contract from DB to frontend",
+    "role": "expert",
+    "model": "opus",
+    "reasoning": "medium",
+    "reason": "Migration 002 converts stored prices in several statements and the cents contract spans backend and frontend."
+   }
+  ],
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "frontend/src/components/ProductCard.tsx",
+    "line": 16,
+    "title": "Catalog prices shown 100 times too high",
+    "problem": "ProductCard passes priceCents to formatPrice, which treats its input as dollars, so a 1999-cent lamp renders as $1999.00.",
+    "impact": "Every catalog card shows a wrong price and disagrees with the cart screen, which uses formatCents.",
+    "evidence": "confirmed",
+    "fix": "Import and call formatCents(product.priceCents) in frontend/src/components/ProductCard.tsx:16; one line."
+   },
+   {
+    "id": "F2",
+    "priority": "P2",
+    "file": "backend/db.py",
+    "line": 18,
+    "title": "Interrupted migration 002 cannot be rerun",
+    "problem": "executescript commits each statement of 002 separately and the applied_migrations row is inserted afterwards, so a crash after ADD COLUMN or DROP COLUMN leaves price_cents present without a record and the next start fails with duplicate column name.",
+    "impact": "The database stays half-migrated, the app cannot start, and after DROP COLUMN the original float prices are gone, so recovery needs manual SQL.",
+    "evidence": "confirmed",
+    "fix": "In backend/db.py:16-20 run each script and its applied_migrations insert in one explicit transaction (BEGIN ... COMMIT, ROLLBACK on error); small runner change."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "frontend/src/components/ProductCard.tsx",
+    "line": 16,
+    "summary": "Component test: a product with priceCents 1999 renders $19.99."
+   },
+   {
+    "id": "T2",
+    "file": "backend/db.py",
+    "line": 18,
+    "summary": "Migration test: a forced failure inside 002 leaves the schema unchanged and a second apply_migrations succeeds."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "checks": [
+   "Not run: python -m unittest discover -s backend/tests -t . (required by AGENTS.md before commit)."
+  ],
+  "commit": "Store prices in cents and add a shopping cart."
+ }
+]

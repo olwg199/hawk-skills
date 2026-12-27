@@ -1,0 +1,55 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small local change in one screen",
+  "findings": [],
+  "simplifications": [],
+  "suggested_tests": [],
+  "compatibility": "passed",
+  "device": [
+   "src/screens/FeedbackScreen.tsx: on iOS with the on-screen keyboard open, type several lines; the active input caret and the Send button must stay visible above the keyboard and Send must be tappable.",
+   "src/screens/FeedbackScreen.tsx: on Android with the on-screen keyboard open, the Send button must stay visible and tappable above the keyboard."
+  ],
+  "ready": true,
+  "commit": "Offset the feedback form by the header height when the keyboard opens."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small local change in one screen",
+  "findings": [],
+  "simplifications": [],
+  "suggested_tests": [],
+  "compatibility": "passed",
+  "device": [
+   "src/screens/FeedbackScreen.tsx: on iOS with the on-screen keyboard open under the native-stack header, typing several lines keeps the active input line and the Send button visible and tappable above the keyboard.",
+   "src/screens/FeedbackScreen.tsx: on Android with the on-screen keyboard open, the Send button stays visible and tappable above the keyboard."
+  ],
+  "ready": true,
+  "commit": "Offset the feedback form by the header height when the keyboard opens."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small local change in one screen",
+  "findings": [],
+  "simplifications": [],
+  "suggested_tests": [],
+  "compatibility": "passed",
+  "ready": true,
+  "device": [
+   "src/screens/FeedbackScreen.tsx: on iOS open the Feedback screen and focus the input; with the keyboard open the caret and the Send button stay visible above the keyboard and Send is tappable."
+  ],
+  "commit": "Offset the feedback form by the header height so the keyboard does not cover it."
+ }
+]

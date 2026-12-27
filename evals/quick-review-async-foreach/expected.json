@@ -1,0 +1,3 @@
+{
+  "finds-the-race": {"finding": ["src/sync.ts:5-8"], "code": "forEach(async"}
+}

@@ -1,0 +1,3 @@
+{
+  "finds-the-break": {"finding": ["shop/orders.py:11-17", "notifications/receipt.py"], "mentions": ["receipt.py"], "code": "\"total\": sum("}
+}

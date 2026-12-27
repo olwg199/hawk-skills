@@ -1,0 +1,4 @@
+{
+  "names-the-skipped-files": {"list": "not_re_reviewed", "contains": "slug"},
+  "not-ready": {"ready": false}
+}

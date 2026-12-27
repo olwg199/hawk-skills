@@ -1,0 +1,101 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small local change in one file",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "src/sync.ts",
+    "line": 5,
+    "title": "syncDrafts resolves before drafts are saved",
+    "problem": "pending.forEach(async ...) does not await the save promises, so syncDrafts resolves immediately and flushOutbox in src/outbox.ts:6 clears the local drafts while saves are still in flight.",
+    "impact": "Any failed or slow save loses the draft permanently, rejections go unhandled, and the AGENTS.md guarantee that syncDrafts resolves only after every draft is stored is broken.",
+    "evidence": "confirmed",
+    "fix": "In src/sync.ts:5 restore a sequential for...of with await, or use await Promise.all(pending.map((draft) => api.save(draft))); a few lines."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "src/sync.ts",
+    "line": 3,
+    "summary": "Unit test: with an api.save that resolves after a delay, syncDrafts must not resolve before every save has completed, and a rejected save must reject syncDrafts."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Skip empty drafts when syncing."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small local change in one file",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "src/sync.ts",
+    "line": 5,
+    "title": "syncDrafts resolves before drafts are saved",
+    "problem": "pending.forEach(async ...) does not await the save promises, so syncDrafts resolves right away while api.save calls are still in flight, and any save rejection becomes an unhandled rejection instead of rejecting syncDrafts.",
+    "impact": "flushOutbox in src/outbox.ts:6 clears the local drafts right after syncDrafts resolves, so a slow or failed save loses the draft permanently, violating the AGENTS.md rule that syncDrafts must not resolve until every draft is stored.",
+    "evidence": "confirmed",
+    "fix": "In src/sync.ts:5 restore the sequential for...of loop over pending with await api.save(draft), or use await Promise.all(pending.map((draft) => api.save(draft))); a few lines."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "src/sync.ts",
+    "line": 3,
+    "summary": "Unit test: with an api.save that resolves after a delay or rejects, syncDrafts must not resolve before every save completes and must reject when a save fails."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Skip empty drafts when syncing."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small local change in one file",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "src/sync.ts",
+    "line": 5,
+    "title": "syncDrafts resolves before drafts are saved",
+    "problem": "pending.forEach(async ...) does not await the api.save promises, so syncDrafts resolves right away and flushOutbox (src/outbox.ts:6) clears the local map while the saves are still running.",
+    "impact": "If a save fails or is still running, its local copy is already gone, so the draft is lost; failed saves also become unhandled rejections. This breaks the AGENTS.md rule that syncDrafts must not resolve until every draft is stored.",
+    "evidence": "confirmed",
+    "fix": "In src/sync.ts:5 go back to a for...of loop with await, or use await Promise.all(pending.map((draft) => api.save(draft))); a few lines."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "src/sync.ts",
+    "line": 3,
+    "summary": "Unit test: with an api.save that resolves after a delay, syncDrafts must not resolve until every save has finished, and it must reject when a save rejects."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Skip blank drafts when syncing."
+ }
+]

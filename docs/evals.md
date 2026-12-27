@@ -29,7 +29,8 @@ tools. Codex uses ephemeral sessions, read-only for reviews and judges and works
 or Write.
 These sandbox modes do not reproduce Claude’s individual tool permissions.
 
-Each folder under [evals](../evals/) supplies a scaffold, prompt, case settings and graders. List each case
+Each folder under [evals](../evals/) supplies a scaffold, prompt, case settings, graders and, for reviews,
+[the expected report](#expected-reports). List each case
 once. The runner rejects duplicate names regardless of capitalization before starting any runs.
 `--runs N` repeats each case N times instead of its `runs` setting. Up to 12 runs go in parallel, and each
 repetition uses a fresh fixture.
@@ -51,7 +52,7 @@ Every run spends the provider's plan limit, so run the smallest level that answe
   $6 on Opus). One run is too few to
   `--accept`.
 - **Rarely** (a large skill change, a new model): every case with `--runs 3` (about $55 on Opus).
-- **Only graders changed:** `--regrade` the saved results; it makes no new runs.
+- **Only `llm` graders or `expected.json` changed:** `--regrade` the saved results; it makes no new runs.
 
 ## Read the results
 
@@ -96,31 +97,33 @@ makes this check unsupported. The count does not verify model or effort.
 
 [`evals/best/`](../evals/best/) keeps the best result of each case, one file per provider, model and effort
 (`claude.json` for runs without `--model` and `--effort`, `claude-opus-medium.json` with them): checks passed per
-grader, median cost, time and token counts, the run count, date, commit and a fingerprint of its grader files.
-After every run the runner prints each case as `better`, `same`, `worse`, `new` or `changed` (its graders differ
-from the best result's, so the two are not compared) against it:
+check, median cost, time and token counts, the run count, date, commit and a hash of each check's definition.
+The folder of the same name keeps the submitted reports of cases with an `expected.json`. After every run the runner prints each case
+as `better`, `same`, `worse`, `new` or `changed` (no check is the same as in the best result) against it:
 
-- Fewer checks passed is worse, more is better, whatever the cost. Only graders both results have are compared.
+- Fewer checks passed is worse, more is better, whatever the cost. Only checks both results have, with the same
+  definition, are compared; the others are named. Cost and time are always shown.
+- Checks in `expected.json` stay comparable after a change: the runner scores the best result's saved reports
+  against the current file. A changed check of any other type is compared again after the next recorded run.
 - With equal checks, cost or time more than 15% higher is worse, and more than 15% lower is better; when one is
   worse and the other better, the result is worse. Smaller changes, and time changes of 15 seconds or less, are
   noise.
 - A case with checks that were not judged (a judge failure, or a check the provider cannot support) is
   `incomplete`: its comparison is printed but never recorded.
 
-`--accept` records each `better`, `new` or `changed` case as its best result; commit that file with the change
-that earned it. The runner does not check the run count, so use at least 3 runs per case before accepting.
+`--accept` records each `better`, `new` or `changed` case as its best result, and a `same` one whose checks changed;
+commit the file and its reports with the change that earned it. The runner does not check the run count, so use at least 3 runs per case before accepting.
 
 A results folder can be read again without new runs. `--table <folder>` prints its summary table.
 `--regrade <folder>` renders stored submissions again and uses Markdown for older text-only runs.
-It calls the provider again for the judged (`llm`) graders after a judge failure or a
-criterion change; add `--accept` to record the result:
+It scores the saved reports against the current `expected.json` for free and calls the provider again for the judged
+(`llm`) graders; add `--accept` to record the result:
 
 - All or nothing: if the judge fails on any check, nothing is changed; run it again. Runs with an empty report keep
   their FAIL.
-- Each run writes `run.json` to its folder: the provider, model, effort, commit and a hash of every grader.
+- Each run writes `run.json` to its folder: the provider, model, effort, commit and a hash of every check.
   Regrading compares with that provider, model and effort's best file and records that commit; the judge stays
-  Sonnet. A case is compared with the best result
-  only when its other graders are unchanged since the run; its hashes are then updated. A folder without `run.json`
+  Sonnet. Other checks changed since the run are left out of the comparison. A folder without `run.json`
   is judged but not compared.
 
 ## Maintain cases
@@ -130,14 +133,41 @@ Each case builds its repository in `scaffold.py`: a `build(repo)` function that 
 `claude plugin eval`, which runs scaffolds as Bash, builds the same repository.
 
 The `runs` and `timeout_seconds` settings in `case.yaml` control repetition and task timeout. Graders use
-`command`, `file` or `llm` for behavior, `regex` for reporting and `tool_used` and `budget` for execution by default.
+`command`, `file` or `llm` for behavior and `tool_used`, `file_read` and `budget` for execution by default.
 Set `category` in a grader when its purpose differs. Categories do not affect pass criteria.
-On structured reviews a `regex` grader can use `report: ready=true`, `ready=false`, `findings=empty`,
-`compatibility=blocked` or `device=present`. Its text pattern remains available for legacy reports.
-A `tool_used` grader's `tool` may name several tools, as in `Read|Bash`, when either one counts.
+A `tool_used` grader's `tool` may name several tools, as in `Read|Bash`, when either one counts. Its `input_match`
+is the exact skill name for `Skill` and a pattern searched in the call's input for other tools.
+
+To check that an agent opened a file, use `file_read`, never `tool_used`: it compares the full path of every
+successful `Read` call and `cat` argument with `path`, which is relative to the case repository or starts with
+`{tools}/` for the provider's folder of tool instructions. On Codex it is unsupported when no `cat` argument matches.
+Quick Review needs no such check, because the [start number](submit-review.md#review) already requires its rules.
 
 A `command` grader runs one program without a shell, so `&&`, pipes and redirects are rejected; `python3` runs
 the runner's own Python. A `budget` grader sets `max_cost_usd`, `max_input_tokens` or both, and fails a run that
 goes over; a provider that does not report the value makes it unsupported.
+
+### Expected reports
+
+A Quick Review case states what the submitted report must hold in `expected.json`: one entry per check, named after
+what it proves, with exactly one of these keys. Nothing here calls a model.
+
+| Key | Passes when |
+| --- | --- |
+| `finding`: list of places | an F item is at one of them |
+| `no_finding`: list of places | no F item is at any of them; `*` means any file |
+| `ready`: true or false | the report says the same |
+| `compatibility`: status | the report has this status |
+| `list` and `contains` | a line of that report list holds the text |
+| `absent`: list of texts | none of them is anywhere in the report |
+
+- **Places:** `path`, `path:line` or `path:first-last`. Cover the lines where a correct finding can point, without
+  overlapping another check of the case.
+- **Narrowing a `finding`:** `priority` requires that priority and `mentions` requires each text in the same F item.
+- **`code`:** the planted code at the first place. The runner tests build the case and fail when a scaffold edit moved it.
+- **Limit:** a finding at the right place with a wrong explanation passes. Add an `llm` grader only where one place can
+  hold both a right and a wrong diagnosis, or where the meaning of the text is the point of the case.
+
+`claude plugin eval` does not read this file.
 
 Run the runner tests offline with `python3 -m unittest discover -s tests -p test_eval_runner.py`.

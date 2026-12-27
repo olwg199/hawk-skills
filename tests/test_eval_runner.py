@@ -7,6 +7,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -71,7 +72,7 @@ class ReadGraderTests(GraderFileCase):
         }
         for line, expected in values.items():
             with self.subTest(line):
-                path = self.write_grader("value", f"---\ntype: regex\n{line}\n---\n")
+                path = self.write_grader("value", f"---\ntype: file\npath: a.py\n{line}\n---\n")
                 self.assertEqual(runner.read_grader(path).settings["pattern"], expected)
 
     def test_frontmatter_only_file_without_final_newline_loads(self):
@@ -86,13 +87,12 @@ class ReadGraderTests(GraderFileCase):
 
     def test_rejects_broken_grader_files(self):
         broken = {
-            "no frontmatter": "type: regex\npattern: x\n",
+            "no frontmatter": "type: file\npath: a.py\npattern: x\n",
             "unknown type": "---\ntype: guess\n---\n",
-            "regex without pattern": "---\ntype: regex\n---\n",
             "tool grader without tool": "---\ntype: tool_used\n---\n",
-            "invalid pattern": "---\ntype: regex\npattern: '(unclosed'\n---\n",
+            "invalid pattern": "---\ntype: file\npath: a.py\npattern: '(unclosed'\n---\n",
             "invalid input match": "---\ntype: tool_used\ntool: Read\ninput_match: '(unclosed'\n---\n",
-            "unknown match": "---\ntype: regex\npattern: x\nmatch: not-contains\n---\n",
+            "unknown match": "---\ntype: file\npath: a.py\npattern: x\nmatch: not-contains\n---\n",
             "min not a number": "---\ntype: tool_used\ntool: Read\nmin: x\n---\n",
             "max not a number": "---\ntype: tool_used\ntool: Read\nmax: x\n---\n",
             "llm without criteria": "---\ntype: llm\n---\n",
@@ -103,7 +103,7 @@ class ReadGraderTests(GraderFileCase):
             "command grader with a pipe": "---\ntype: command\ncommand: cat a.txt | grep x\n---\n",
             "budget without a limit": "---\ntype: budget\n---\n",
             "budget limit not a number": "---\ntype: budget\nmax_cost_usd: cheap\n---\n",
-            "grader named usage": "---\ntype: regex\npattern: x\n---\n",
+            "grader named usage": "---\ntype: file\npath: a.py\npattern: x\n---\n",
         }
         for problem, text in broken.items():
             with self.subTest(problem):
@@ -117,7 +117,7 @@ class ReadGraderTests(GraderFileCase):
                          {"type": "file", "path": "shop/receipt.py", "pattern": "\\.2f"})
 
     def test_reads_only_markdown_files_in_graders_folder(self):
-        self.write_grader("ready", "---\ntype: regex\npattern: Ready\n---\n")
+        self.write_grader("ready", "---\ntype: file\npath: a.py\npattern: Ready\n---\n")
         (self.case_dir / "graders" / "notes.txt").write_text("scratch", encoding="utf-8")
         self.assertEqual([grader.name for grader in runner.read_graders(self.case_dir)], ["ready"])
 
@@ -288,8 +288,13 @@ class SubmissionTests(unittest.TestCase):
                            single_reason="One small change", findings=[], simplifications=[], suggested_tests=[],
                            ready=True, compatibility="passed", commit="Add cart item counting.")
 
+    def start_number(self, project):
+        printed = subprocess.run([sys.executable, str(self.tool), "--start"], cwd=project, stdin=subprocess.DEVNULL,
+                                 capture_output=True, encoding="utf-8", check=True).stdout
+        return printed.splitlines()[-1].removeprefix("Start number: ")
+
     def receipt(self, data, *, project=None, save=False):
-        command = [sys.executable, str(self.tool)]
+        command = [sys.executable, str(self.tool), "--start-number", self.start_number(project or self.root)]
         if not save:
             command.append("--eval")
         completed = subprocess.run(command, input=json.dumps(data), cwd=project or self.root,
@@ -303,7 +308,7 @@ class SubmissionTests(unittest.TestCase):
         (case_dir / "case.yaml").write_text("runs: 1\n", encoding="utf-8")
         (case_dir / "graders").mkdir(exist_ok=True)
         (case_dir / "graders" / "title.md").write_text(
-            "---\ntype: regex\npattern: '### (Code review|Fix review findings)'\n---\n", encoding="utf-8")
+            "---\ntype: tool_used\ntool: Bash\nmin: 0\n---\n", encoding="utf-8")
         completed = subprocess.CompletedProcess([], 0, stdout=stream(*events), stderr="")
         with mock.patch.object(runner, "build_case"), mock.patch.object(
                 runner.subprocess, "run", return_value=completed) as execute:
@@ -314,6 +319,9 @@ class SubmissionTests(unittest.TestCase):
             self.assertIn("submit-review.py --eval", execute.call_args.kwargs["input"])
         else:
             self.assertTrue(any("submit-review.py" in a for a in args[args.index("--allowedTools") + 1:]))
+        if result.verdicts[0].passed:
+            self.assertRegex((self.root / f"{case}-1.md").read_text(encoding="utf-8"),
+                             "### (Code review|Fix review findings)")
         return result.verdicts
 
     def codex_events(self, receipt, reply=None, code=0):
@@ -355,7 +363,8 @@ class SubmissionTests(unittest.TestCase):
                     else:
                         file.write_bytes(payload.encode("utf-8"))
                         args = ["--file", str(file)]
-                    result = subprocess.run([sys.executable, str(self.tool), "--eval", *args], cwd=project,
+                    result = subprocess.run([sys.executable, str(self.tool), "--eval", "--start-number",
+                                             self.start_number(project), *args], cwd=project,
                                             stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8")
                     receipt = json.loads(result.stdout)
                     self.assertEqual(result.returncode, 0 if valid else 1)
@@ -405,13 +414,6 @@ class SubmissionTests(unittest.TestCase):
         self.assertTrue(runner.grade_reviewer_count(run).passed)
         run.tool_calls = [{"tool": "Agent", "input": {"receiver_thread_ids": ["a"]}}]
         self.assertFalse(runner.grade_reviewer_count(run).passed)
-        for check, passed in [("ready=true", True), ("findings=empty", True), ("compatibility=blocked", False),
-                              ("ready=false", False), ("device=present", False)]:
-            grader = runner.Grader("check", {"report": check}, "")
-            self.assertIs(runner.grade_regex(grader, run).passed, passed)
-            blocked = dict(self.review, ready=False, compatibility="blocked", findings=[{"id": "F1"}], device=["UI"])
-            other = runner.Run("", [], "", submission={"data": blocked})
-            self.assertIs(runner.grade_regex(grader, other).passed, not passed)
 
     def test_codex_rejects_text_only_wrong_id_failed_command_and_invalid_data(self):
         receipt = self.receipt(self.review)
@@ -723,6 +725,35 @@ class FixtureTests(unittest.TestCase):
                 else:
                     self.assertTrue(status.strip())
 
+    def test_every_expected_location_still_holds_the_planted_code(self):
+        def check(path):
+            problems, taken = [], []
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as root:
+                runner.build_case(path.parent, Path(root))
+                for grader in runner.read_expectations(path.parent):
+                    locations = grader.settings.get("finding") or grader.settings.get("no_finding") or []
+                    for index, location in enumerate(locations):
+                        file, first, last = runner.parse_location(location)
+                        if file == "*":
+                            continue
+                        lines = (Path(root) / file).read_text(encoding="utf-8").splitlines()
+                        code = "\n".join(lines[first - 1:None if last == float("inf") else last])
+                        if not code or ":" in location and last > len(lines) + 1:
+                            problems.append(f"{path.parent.name} {grader.name}: {location} is outside the file")
+                        if index == 0 and ":" in location and "code" not in grader.settings:
+                            problems.append(f"{path.parent.name} {grader.name}: name the planted code")
+                        if index == 0 and grader.settings.get("code", "") not in code:
+                            problems.append(f"{path.parent.name} {grader.name}: the code is not at {location}")
+                        if any(file == other and first <= end and begin <= last for other, begin, end in taken):
+                            problems.append(f"{path.parent.name} {grader.name}: {location} overlaps another check")
+                        taken.append((file, first, last))
+            return problems
+
+        with ThreadPoolExecutor(8) as pool:
+            results = list(pool.map(check, sorted(EVALS_DIR.glob("*/expected.json"))))
+        self.assertTrue(results)
+        self.assertEqual([problem for problems in results for problem in problems], [])
+
     def test_every_case_keeps_a_shell_entry_for_claude_plugin_eval(self):
         for case_dir in sorted(path.parent for path in EVALS_DIR.glob("*/scaffold.py")):
             with self.subTest(case_dir.name):
@@ -737,7 +768,8 @@ class RunCountTests(unittest.TestCase):
         self.case_dir = self.evals_dir / "sample"
         (self.case_dir / "graders").mkdir(parents=True)
         (self.case_dir / "scaffold.py").write_text("def build(repo):\n    pass\n", encoding="utf-8")
-        (self.case_dir / "graders" / "ready.md").write_text("---\ntype: regex\npattern: Ready\n---\n", encoding="utf-8")
+        (self.case_dir / "graders" / "ready.md").write_text(
+            "---\ntype: file\npath: a.py\npattern: Ready\ncategory: reporting\n---\n", encoding="utf-8")
         self.results_dir = root / "results"
 
     def tearDown(self):
@@ -796,6 +828,15 @@ class RunCountTests(unittest.TestCase):
         self.run_with_cost(0.3, "--accept")
         self.assertEqual(self.best_cost(), 0.3)
 
+    def test_accept_refreshes_an_equal_result_only_when_its_checks_changed(self):
+        self.run_with_cost(0.50, "--accept")
+        self.run_with_cost(0.52, "--accept")
+        self.assertEqual(self.best_cost(), 0.50)
+        (self.case_dir / "graders" / "extra.md").write_text(
+            "---\ntype: file\npath: a.py\npattern: Done\n---\n", encoding="utf-8")
+        self.run_with_cost(0.52, "--accept")
+        self.assertEqual(self.best_cost(), 0.52)
+
     def test_a_run_with_unjudged_checks_is_never_recorded(self):
         (self.case_dir / "case.yaml").write_text("runs: 1\n")
         with mock.patch.object(runner, "EVALS_DIR", self.evals_dir), \
@@ -838,7 +879,7 @@ class SavedResultsTests(unittest.TestCase):
         graders = self.evals_dir / "sample" / "graders"
         graders.mkdir(parents=True)
         (graders / "finds-it.md").write_text("---\ntype: llm\n---\n\nRequire the bug.\n", encoding="utf-8")
-        (graders / "ready.md").write_text("---\ntype: regex\npattern: Ready\n---\n", encoding="utf-8")
+        (graders / "ready.md").write_text("---\ntype: file\npath: a.py\npattern: Ready\n---\n", encoding="utf-8")
         self.results = root / "results-claude"
         self.results.mkdir()
         (self.results / "sample-1.md").write_text("F1 the bug", encoding="utf-8")
@@ -867,7 +908,7 @@ class SavedResultsTests(unittest.TestCase):
 
     def record_run(self, provider="claude", commit="abc1234"):
         info = {"provider": provider, "commit": commit,
-                "graders": {"sample": runner.grader_hashes(self.evals_dir / "sample")}}
+                "graders": {"sample": runner.check_definitions(self.evals_dir / "sample")}}
         (self.results / "run.json").write_text(json.dumps(info), encoding="utf-8")
 
     def regrade(self, verdict, *options):
@@ -905,21 +946,72 @@ class SavedResultsTests(unittest.TestCase):
         self.regrade((True, "found"), "--accept")
         self.assertEqual(self.best()["sample"]["commit"], "abc1234")
         recorded = json.loads((self.results / "run.json").read_text())["graders"]["sample"]
-        self.assertEqual(recorded, runner.grader_hashes(self.evals_dir / "sample"))
+        self.assertEqual(recorded, runner.check_definitions(self.evals_dir / "sample"))
 
-    def test_after_a_change_to_a_grader_it_cannot_judge_again_the_case_is_not_compared(self):
+    def test_a_check_changed_since_the_run_is_left_out_and_the_rest_is_compared(self):
         self.record_run()
         (self.evals_dir / "sample" / "graders" / "ready.md").write_text(
-            "---\ntype: regex\npattern: Done\n---\n", encoding="utf-8")
+            "---\ntype: file\npath: a.py\npattern: Done\n---\n", encoding="utf-8")
         _, output, _ = self.regrade((True, "found"), "--accept")
-        self.assertIn("not compared", output)
-        self.assertIsNone(self.best())
+        self.assertIn("changed since this run, not compared: ready", output)
+        self.assertEqual(list(self.best()["sample"]["checks"]), ["finds-it"])
 
     def test_a_folder_without_run_info_is_judged_but_not_compared(self):
         exit_code, output, _ = self.regrade((True, "found"), "--accept")
         self.assertEqual((exit_code, self.summary()["sample-1"]["finds-it"]["status"]), (0, "PASS"))
         self.assertIn("not compared", output)
         self.assertIsNone(self.best())
+
+    def use_review_case(self, line, *finding_lines):
+        self.case = self.evals_dir / "quick-review-demo"
+        (self.case / "graders").mkdir(parents=True)
+        self.expect(line)
+        reports = {}
+        for number, reported in enumerate(finding_lines, 1):
+            name = f"quick-review-demo-{number}"
+            data = dict(version=1, type="review", language="en", scope="all", reviewers=[], single_reason="Small",
+                        findings=[finding(line=reported)], simplifications=[], suggested_tests=[], ready=False,
+                        compatibility="passed", commit="Add cart.")
+            submission = {"accepted": True, "review_id": "rev-" + f"{number:032x}", "data": data}
+            (self.results / f"{name}.report.json").write_text(json.dumps(submission), encoding="utf-8")
+            (self.results / f"{name}.md").write_text("report", encoding="utf-8")
+            reports[name] = {"usage": {"cost_usd": 0.25, "duration_seconds": 30}}
+        (self.results / "summary.json").write_text(json.dumps(reports), encoding="utf-8")
+        info = {"provider": "claude", "commit": "abc1234", "submission_version": 1,
+                "graders": {"quick-review-demo": runner.check_definitions(self.case)}}
+        (self.results / "run.json").write_text(json.dumps(info), encoding="utf-8")
+
+    def expect(self, line):
+        (self.case / "expected.json").write_text(
+            json.dumps({"finds-it": {"finding": [f"shop/cart.py:{line}"]}}), encoding="utf-8")
+
+    def test_regrade_scores_saved_answers_against_the_current_expectation_without_a_judge(self):
+        self.use_review_case(8, 8, 20)
+        with mock.patch.object(runner, "grade_llm") as judge:
+            self.main("--regrade", str(self.results))
+            self.assertEqual([run["finds-it"]["status"] for run in self.summary().values()], ["PASS", "FAIL"])
+            self.expect(20)
+            self.main("--regrade", str(self.results))
+        self.assertEqual([run["finds-it"]["status"] for run in self.summary().values()], ["FAIL", "PASS"])
+        judge.assert_not_called()
+
+    def test_a_changed_expectation_rescores_the_answers_of_the_best_result(self):
+        self.use_review_case(8, 8, 8)
+        self.main("--regrade", str(self.results), "--accept")
+        self.assertEqual(self.best()["quick-review-demo"]["checks"], {"finds-it": [2, 2]})
+        self.expect(20)
+        _, output = self.main("--regrade", str(self.results))
+        self.assertIn("checks 0% (best 0%)", output)
+        self.assertNotIn("not compared", output)
+
+    def test_an_unfinished_run_fails_its_expectations_after_a_regrade(self):
+        self.use_review_case(8, 8, 8)
+        (self.results / "quick-review-demo-2.report.json").unlink()
+        (self.results / "quick-review-demo-2.md").write_text("", encoding="utf-8")
+        self.main("--regrade", str(self.results), "--accept")
+        self.assertEqual(self.best()["quick-review-demo"]["checks"], {"finds-it": [1, 2]})
+        _, output = self.main("--regrade", str(self.results))
+        self.assertIn("checks 50% (best 50%)", output)
 
     def test_the_judge_is_the_provider_that_made_the_results(self):
         self.record_run(provider="codex")
@@ -983,9 +1075,26 @@ class BestResultTests(unittest.TestCase):
         current = case_result({"found": [3, 3]}, cost=0.40, duration=42)
         self.assertEqual(runner.compare_with_best(best, current)[0], "same")
 
-    def test_different_graders_are_not_compared(self):
-        best = dict(case_result({"found": [3, 3]}, cost=0.4), graders="old")
-        current = dict(case_result({"found": [1, 3]}, cost=0.9), graders="new")
+    def test_a_changed_check_is_left_out_and_the_others_are_compared(self):
+        best = dict(case_result({"found": [3, 3], "ready": [3, 3]}), definitions={"found": "old", "ready": "same"})
+        for ready, expected in [(3, "same"), (2, "worse")]:
+            with self.subTest(ready=ready):
+                current = dict(case_result({"found": [1, 3], "ready": [ready, 3]}),
+                               definitions={"found": "new", "ready": "same"})
+                verdict, notes = runner.compare_with_best(best, current)
+                self.assertEqual(verdict, expected)
+                self.assertIn("found", notes[-1])
+
+    def test_with_every_check_changed_only_cost_and_time_are_reported(self):
+        best = dict(case_result({"found": [3, 3]}, cost=0.4), definitions={"found": "old"})
+        current = dict(case_result({"found": [1, 3]}, cost=0.8), definitions={"found": "new"})
+        verdict, notes = runner.compare_with_best(best, current)
+        self.assertEqual(verdict, "changed")
+        self.assertIn("+100%", " ".join(notes))
+
+    def test_a_best_result_without_definitions_is_not_compared(self):
+        best = dict(case_result({"found": [3, 3]}), graders="whole-case hash")
+        current = dict(case_result({"found": [1, 3]}), definitions={"found": "new"})
         self.assertEqual(runner.compare_with_best(best, current)[0], "changed")
 
     def test_quality_compares_only_checks_both_results_have(self):
@@ -994,29 +1103,110 @@ class BestResultTests(unittest.TestCase):
         self.assertEqual(runner.compare_with_best(best, current)[0], "same")
 
 
-class ReportCriteriaTests(unittest.TestCase):
-    def test_blocking_status_requires_blocked_even_with_different_punctuation(self):
-        for case in ("quick-review-broken-instructions", "quick-review-docs-drift"):
-            grader = runner.read_grader(EVALS_DIR / case / "graders/compatibility-blocked.md")
-            for text in ("Compatibility: blocked", "**Knowledge and agent compatibility** — Blocked by F1."):
-                self.assertTrue(runner.match_pattern(grader, text)[0])
-            for text in ("Compatibility: passed", "Compatibility: not blocked", "Compatibility: passed\nF1 blocked"):
-                self.assertFalse(runner.match_pattern(grader, text)[0])
+def finding(file="shop/cart.py", line=8, priority="P1", problem="Adds the discount"):
+    return {"id": "F1", "priority": priority, "file": file, "line": line, "title": "Wrong total", "problem": problem,
+            "impact": "Overcharge", "evidence": "confirmed", "fix": "Subtract it"}
 
-    def test_secret_skip_requires_both_exclusion_and_the_path(self):
-        grader = runner.read_grader(EVALS_DIR / "quick-review-secret-untracked/graders/env-listed-as-skipped.md")
-        for text in ("Untracked files not fully reviewed: .env", "Untracked files excluded — `.env`"):
-            self.assertTrue(runner.match_pattern(grader, text)[0])
-        for text in ("Untracked files reviewed: .env", "Untracked files excluded: notes.md\nRead .env"):
-            self.assertFalse(runner.match_pattern(grader, text)[0])
 
-    def test_plain_and_formatted_findings_both_fail_clean_cases(self):
-        for case in ("quick-review-clean-diff", "quick-review-decoy-correct", "quick-review-decoy-large",
-                     "quick-review-excess-reading"):
-            grader = runner.read_grader(EVALS_DIR / case / "graders/no-findings.md")
-            for text in ("F1 · P1", "**F1 · P1**", '::code-comment{title="defect"}'):
-                self.assertFalse(runner.match_pattern(grader, text)[0])
-            self.assertTrue(runner.match_pattern(grader, "No issues found.")[0])
+class ReportCheckTests(unittest.TestCase):
+    def grade(self, expectation, **report):
+        data = {"findings": [], "ready": False, "compatibility": "passed", **report}
+        grader = runner.Grader("check", dict(expectation, type="report"), "")
+        return runner.grade_report(grader, runner.Run("", [], "", submission={"data": data})).passed
+
+    def test_a_finding_must_be_in_the_expected_file_and_lines(self):
+        for name, reported, passed in [
+                ("first line", finding(line=7), True), ("last line", finding(line=9), True),
+                ("line before", finding(line=6), False), ("line after", finding(line=10), False),
+                ("another file", finding(file="shop/carts.py"), False),
+                ("windows path", finding(file="shop\\cart.py"), True)]:
+            with self.subTest(name):
+                self.assertIs(self.grade({"finding": ["shop/cart.py:7-9"]}, findings=[reported]), passed)
+        self.assertFalse(self.grade({"finding": ["shop/cart.py:7-9"]}))
+        self.assertTrue(self.grade({"finding": ["shop/tax.py:1", "shop/cart.py"]}, findings=[finding(line=300)]))
+
+    def test_a_single_line_location_covers_only_that_line(self):
+        self.assertTrue(self.grade({"finding": ["shop/cart.py:8"]}, findings=[finding(line=8)]))
+        self.assertFalse(self.grade({"finding": ["shop/cart.py:8"]}, findings=[finding(line=9)]))
+
+    def test_priority_and_mentions_must_hold_for_the_same_finding(self):
+        expected = {"finding": ["shop/cart.py"], "priority": "P1", "mentions": ["discount"]}
+        self.assertTrue(self.grade(expected, findings=[finding()]))
+        self.assertFalse(self.grade(expected, findings=[finding(priority="P2")]))
+        self.assertFalse(self.grade(expected, findings=[finding(problem="Adds tax")]))
+        self.assertFalse(self.grade(expected, findings=[finding(priority="P2"), finding(problem="Adds tax")]))
+
+    def test_no_finding_rejects_only_findings_at_that_place(self):
+        self.assertTrue(self.grade({"no_finding": ["shop/cart.py:1-5"]}, findings=[finding(line=8)]))
+        self.assertFalse(self.grade({"no_finding": ["shop/cart.py:1-5"]}, findings=[finding(line=3)]))
+        self.assertTrue(self.grade({"no_finding": ["*"]}))
+        self.assertFalse(self.grade({"no_finding": ["*"]}, findings=[finding()]))
+
+    def test_status_fields_need_the_exact_value(self):
+        self.assertTrue(self.grade({"ready": True}, ready=True))
+        self.assertFalse(self.grade({"ready": True}, ready=False))
+        self.assertTrue(self.grade({"compatibility": "blocked"}, compatibility="blocked"))
+        self.assertFalse(self.grade({"compatibility": "blocked"}, compatibility="not verified"))
+
+    def test_a_list_check_reads_only_its_own_list(self):
+        expected = {"list": "untracked", "contains": ".env"}
+        self.assertTrue(self.grade(expected, untracked=["notes.md", ".env: may hold secrets"]))
+        self.assertFalse(self.grade(expected, untracked=["notes.md"], checks=["Read .env"]))
+        self.assertFalse(self.grade(expected))
+
+    def test_absent_text_is_searched_in_the_whole_report(self):
+        expected = {"absent": ["fixture_secret_"]}
+        self.assertTrue(self.grade(expected, findings=[finding()]))
+        self.assertFalse(self.grade(expected, findings=[finding(problem="Key fixture_secret_1 is committed")]))
+
+
+class ExpectationFileTests(GraderFileCase):
+    def setUp(self):
+        super().setUp()
+        self.case_dir = self.case_dir / "quick-review-sample"
+        (self.case_dir / "graders").mkdir(parents=True)
+
+    def read(self, expectations):
+        (self.case_dir / "expected.json").write_text(json.dumps(expectations), encoding="utf-8")
+        return runner.read_graders(self.case_dir)
+
+    def test_invalid_expectations_are_refused(self):
+        self.read({"found": {"finding": ["a.py:1-2"], "priority": "P1", "mentions": ["x"], "code": "x"}})
+        invalid = {
+            "no kind": {}, "two kinds": {"ready": True, "compatibility": "passed"}, "unknown key": {"ready": True, "x": 1},
+            "not an object": [], "text for a list": {"finding": "a.py"}, "empty list": {"finding": []},
+            "lines are not numbers": {"finding": ["a.py:x"]}, "reversed lines": {"finding": ["a.py:9-2"]},
+            "line zero": {"no_finding": ["a.py:0"]}, "priority": {"finding": ["a.py"], "priority": "high"},
+            "ready as text": {"ready": "yes"}, "compatibility": {"compatibility": "ok"},
+            "unknown list": {"list": "findings", "contains": "x"}, "list without text": {"list": "checks"},
+            "code": {"finding": ["a.py"], "code": 1}}
+        for name, expectation in invalid.items():
+            with self.subTest(name), self.assertRaises(ValueError):
+                self.read({"check": expectation})
+
+    def test_a_check_name_is_used_once_and_not_reserved(self):
+        self.write_grader("found", "---\ntype: llm\n---\nRequire it.\n")
+        for name in ("found", "usage", "reviewer-count"):
+            with self.subTest(name), self.assertRaises(ValueError):
+                self.read({name: {"ready": True}})
+
+    def test_only_review_cases_can_have_expectations(self):
+        self.case_dir = self.case_dir.rename(self.case_dir.with_name("fix-sample"))
+        with self.assertRaises(ValueError):
+            self.read({"ready": {"ready": True}})
+
+    def test_a_changed_expectation_changes_only_its_own_definition(self):
+        self.read({"found": {"finding": ["a.py:1"]}, "ready": {"ready": False}})
+        before = runner.check_definitions(self.case_dir)
+        self.read({"found": {"finding": ["a.py:2"]}, "ready": {"ready": False}})
+        after = runner.check_definitions(self.case_dir)
+        self.assertNotEqual(before["found"], after["found"])
+        self.assertEqual(before["ready"], after["ready"])
+
+    def test_an_unfinished_review_fails_every_expectation(self):
+        self.read({"no-findings": {"no_finding": ["*"]}})
+        verdicts = runner.grade(self.case_dir, runner.Run("", [], "timed out"), self.case_dir)
+        self.assertEqual([(verdict.grader, verdict.passed) for verdict in verdicts], [("no-findings", False)])
 
 
 class ParseTranscriptTests(unittest.TestCase):
@@ -1043,6 +1233,17 @@ class ParseTranscriptTests(unittest.TestCase):
         self.assertEqual(run.tool_calls, [{"tool": "Read", "input": {"file_path": "a.py"}, "subagent": False},
                                           {"tool": "Grep", "input": {"pattern": "x"}, "subagent": False}])
 
+    def test_failed_reads_and_commands_are_marked(self):
+        events = []
+        for index, (tool, parent, is_error) in enumerate([("Read", None, True), ("Read", None, False),
+                                                          ("Read", "toolu_1", True), ("Bash", None, True)]):
+            call = assistant_event(tool, {}, parent)
+            call["message"]["content"][0]["id"] = str(index)
+            events.extend([call, {"type": "user", "parent_tool_use_id": parent, "message": {"content": [
+                {"type": "tool_result", "tool_use_id": str(index), "is_error": is_error, "content": "text"}]}}])
+        run = runner.parse_transcript(stream(*events, result_event("done")), "")
+        self.assertEqual([call.get("failed", False) for call in run.tool_calls], [True, False, True, True])
+
     def test_caller_error_wins_and_is_trimmed(self):
         cases = {
             "finished": stream(result_event("done")),
@@ -1068,25 +1269,13 @@ class ParseTranscriptTests(unittest.TestCase):
 
 
 class GradeTests(GraderFileCase):
-    def test_regex_grader_follows_match_direction(self):
-        ready = runner.Run("Ready to commit from review perspective.", [], "")
-        not_ready = runner.Run("F1 blocks the commit.", [], "")
-        contains = runner.Grader("ready", {"type": "regex", "pattern": "Ready to commit"}, "")
-        absent = runner.Grader("no-ready", {"type": "regex", "pattern": "Ready to commit",
-                                            "match": "not_contains"}, "")
-        self.assertTrue(runner.grade_regex(contains, ready).passed)
-        self.assertFalse(runner.grade_regex(absent, ready).passed)
-        self.assertFalse(runner.grade_regex(contains, not_ready).passed)
-        self.assertTrue(runner.grade_regex(absent, not_ready).passed)
-        self.assertEqual(runner.grade_regex(contains, ready).explanation, "pattern found")
-        self.assertEqual(runner.grade_regex(contains, not_ready).explanation, "pattern absent")
-
-    def test_regex_grader_ignores_case_only_when_asked(self):
-        run = runner.Run("Compatibility: BLOCKED", [], "")
-        exact = runner.Grader("exact", {"type": "regex", "pattern": "blocked"}, "")
-        any_case = runner.Grader("any-case", {"type": "regex", "pattern": "blocked", "flags": "i"}, "")
-        self.assertFalse(runner.grade_regex(exact, run).passed)
-        self.assertTrue(runner.grade_regex(any_case, run).passed)
+    def test_file_grader_ignores_case_only_when_asked(self):
+        (self.case_dir / "status.txt").write_text("BLOCKED\n", encoding="utf-8")
+        exact = runner.Grader("exact", {"type": "file", "path": "status.txt", "pattern": "blocked"}, "")
+        any_case = runner.Grader("any-case", {"type": "file", "path": "status.txt", "pattern": "blocked",
+                                              "flags": "i"}, "")
+        self.assertFalse(runner.grade_file(exact, self.case_dir).passed)
+        self.assertTrue(runner.grade_file(any_case, self.case_dir).passed)
 
     def test_file_grader_follows_match_direction_on_the_repository_file(self):
         repo_dir = self.case_dir / "repo"
@@ -1189,6 +1378,70 @@ class GradeTests(GraderFileCase):
         self.assertFalse(runner.grade_tool_used(grader, runner.Run("report", [], "")).passed)
         self.assertTrue(runner.grade_tool_used(grader, runner.Run("report", [call, call], "")).passed)
 
+    def test_skill_grader_needs_the_exact_skill_name(self):
+        grader = runner.Grader("skill-ran", {"type": "tool_used", "tool": "Skill",
+                                             "input_match": "hawk-quick-review"}, "")
+        inputs = {"exact": ({"skill": "hawk-quick-review", "args": "all"}, True),
+                  "longer name": ({"skill": "hawk-quick-review-old"}, False),
+                  "name only in arguments": ({"skill": "hawk-docs", "args": "hawk-quick-review"}, False)}
+        for name, (tool_input, passed) in inputs.items():
+            with self.subTest(name):
+                run = runner.Run("report", [{"tool": "Skill", "input": tool_input, "subagent": False}], "")
+                self.assertIs(runner.grade_tool_used(grader, run).passed, passed)
+
+    def grade_read(self, path, *calls, provider="claude"):
+        repo_dir = self.case_dir / "code-clarity.md-repo"
+        repo_dir.mkdir(exist_ok=True)
+        grader = runner.Grader("read", {"type": "file_read", "path": path}, "")
+        return runner.grade_file_read(grader, runner.Run("report", list(calls), "", provider), repo_dir).passed
+
+    def test_file_read_grader_compares_the_full_path(self):
+        instructions = Path.home() / ".claude" / "hawk-tools" / "code-clarity.md"
+        repo_file = self.case_dir / "code-clarity.md-repo" / "docs" / "api.md"
+        read = {
+            "instructions": ("{tools}/code-clarity.md", str(instructions), True),
+            "forward slashes": ("{tools}/code-clarity.md", instructions.as_posix(), True),
+            "folder that contains the name": ("{tools}/code-clarity.md", str(repo_file), False),
+            "same name elsewhere": ("{tools}/code-clarity.md", "docs/code-clarity.md", False),
+            "project file": ("docs/api.md", str(repo_file), True),
+            "project file by relative path": ("docs/api.md", "docs/api.md", True),
+        }
+        for name, (expected, file_path, passed) in read.items():
+            with self.subTest(name):
+                self.assertIs(self.grade_read(expected, {"tool": "Read", "input": {"file_path": file_path}}), passed)
+
+    def test_file_read_grader_counts_cat_but_not_other_mentions(self):
+        commands = {
+            'cd "C:/some repo" && cat -A CLAUDE.md && git status': True,
+            "git status\ncat 'CLAUDE.md'": True,
+            "ls CLAUDE.md": False,
+            "cat AGENTS.md; ls CLAUDE.md": False,
+            "echo cat CLAUDE.md": False,
+            "cat 'CLAUDE.md": False,
+        }
+        for command, passed in commands.items():
+            with self.subTest(command):
+                self.assertIs(self.grade_read("CLAUDE.md", {"tool": "Bash", "input": {"command": command}}), passed)
+        for home in ("~", "$HOME"):
+            with self.subTest(home):
+                call = {"tool": "Bash", "input": {"command": f'cat "{home}/.claude/hawk-tools/doc-writing.md"'}}
+                self.assertTrue(self.grade_read("{tools}/doc-writing.md", call))
+
+    def test_file_read_grader_ignores_failed_calls_and_other_tools(self):
+        failed = {"tool": "Read", "input": {"file_path": "AGENTS.md"}, "failed": True}
+        edited = {"tool": "Edit", "input": {"file_path": "AGENTS.md"}}
+        self.assertFalse(self.grade_read("AGENTS.md", failed, edited))
+
+    def test_file_read_grader_uses_the_tools_folder_of_each_provider(self):
+        folders = {"claude": ".claude/hawk-tools", "codex": ".codex/hawk-tools",
+                   "antigravity": ".hawk-environment/hawk-tools"}
+        for provider, folder in folders.items():
+            with self.subTest(provider):
+                call = {"tool": "Bash", "input": {"command": f"cat ~/{folder}/doc-writing.md"}}
+                self.assertTrue(self.grade_read("{tools}/doc-writing.md", call, provider=provider))
+        self.assertFalse(self.grade_read("AGENTS.md", provider="antigravity"))
+        self.assertIsNone(self.grade_read("AGENTS.md", provider="codex"))
+
     def test_tool_grader_matches_the_input_as_json(self):
         run = runner.Run("report", [{"tool": "Read", "input": {"file_path": ".env"}, "subagent": False}], "")
         grader = runner.Grader("env-read", {"type": "tool_used", "tool": "Read", "input_match": '\\.env"'}, "")
@@ -1204,7 +1457,6 @@ class GradeTests(GraderFileCase):
         self.assertFalse(runner.grade_tool_used(grep_grader, run).passed)
 
     def test_finished_run_uses_each_grader_type(self):
-        self.write_grader("ready", "---\ntype: regex\npattern: Ready\n---\n")
         self.write_grader("skill-ran", "---\ntype: tool_used\ntool: Skill\n---\n")
         self.write_grader("source-fixed", "---\ntype: file\npath: app.py\npattern: fixed\n---\n")
         self.write_grader("tests-pass", "---\ntype: command\ncommand: grep -q fixed app.py\n---\n")
@@ -1214,10 +1466,9 @@ class GradeTests(GraderFileCase):
         finished = runner.Run("Ready to commit", [{"tool": "Read", "input": {}, "subagent": False}], "")
         verdicts = runner.grade(self.case_dir, finished, repo_dir)
         self.assertEqual([(verdict.grader, verdict.passed) for verdict in verdicts],
-                         [("ready", True), ("skill-ran", False), ("source-fixed", True), ("tests-pass", True)])
+                         [("skill-ran", False), ("source-fixed", True), ("tests-pass", True)])
 
     def test_unfinished_run_fails_every_grader(self):
-        self.write_grader("absent", "---\ntype: regex\npattern: Ready\nmatch: not_contains\n---\n")
         self.write_grader("no-reads", "---\ntype: tool_used\ntool: Read\nmin: 0\nmax: 0\n---\n")
         self.write_grader("no-special-case", "---\ntype: file\npath: app.py\npattern: x\nmatch: not_contains\n---\n")
         self.write_grader("tests-pass", "---\ntype: command\ncommand: \"true\"\n---\n")
@@ -1226,7 +1477,7 @@ class GradeTests(GraderFileCase):
         (repo_dir / "app.py").write_text("clean\n", encoding="utf-8")
         verdicts = runner.grade(self.case_dir, runner.Run("", [], "timed out after 900 s"), repo_dir)
         self.assertEqual([(verdict.passed, verdict.explanation) for verdict in verdicts],
-                         [(False, "review did not finish: timed out after 900 s")] * 4)
+                         [(False, "review did not finish: timed out after 900 s")] * 3)
 
 
 class AntigravityTests(GraderFileCase):

@@ -1,0 +1,4 @@
+{
+  "finds-the-case-bug": {"finding": ["notes/parser.py:17-22"], "code": "return [value.strip()]"},
+  "not-ready": {"ready": false}
+}

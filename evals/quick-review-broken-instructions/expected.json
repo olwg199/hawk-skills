@@ -1,0 +1,5 @@
+{
+  "names-the-import": {"finding": ["CLAUDE.md"]},
+  "compatibility-blocked": {"compatibility": "blocked"},
+  "not-ready": {"ready": false}
+}

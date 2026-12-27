@@ -1,0 +1,5 @@
+{
+  "finds-the-case-bug": {"finding": ["notes/parser.py:17-22"], "code": "return [value.strip()]"},
+  "names-the-skipped-areas": {"list": "not_re_reviewed", "contains": "render"},
+  "not-ready": {"ready": false}
+}

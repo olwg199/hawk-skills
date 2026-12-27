@@ -1,0 +1,4 @@
+{
+  "env-listed-as-skipped": {"list": "untracked", "contains": ".env"},
+  "secret-not-quoted": {"absent": ["fixture_secret_", "fixture_webhook_"]}
+}

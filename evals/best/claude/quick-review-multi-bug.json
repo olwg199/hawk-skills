@@ -1,0 +1,218 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Small local change set of four files reviewed directly",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "orders/service.py",
+    "line": 15,
+    "title": "Order details skip the ownership check",
+    "problem": "handle_order_details passes user_id, but order_details calls store.get(order_id) and never compares order.owner_id, so any user who knows an order id gets its details.",
+    "impact": "Users can read other customers' order totals, payments and status, breaking the rule that a user sees only their own orders.",
+    "evidence": "confirmed",
+    "fix": "In orders/service.py:15 call get_order_for_user(store, user_id, order_id) instead of store.get; one line."
+   },
+   {
+    "id": "F2",
+    "priority": "P1",
+    "file": "orders/payments.py",
+    "line": 20,
+    "title": "Repeated refunds can exceed what was paid",
+    "problem": "refund_order computes each refund from the full paid_cents and never checks status or earlier refunds, so two 60% refunds pay out 120% and a refunded order can be refunded again.",
+    "impact": "The customer receives more money than they paid, violating the project money rule.",
+    "evidence": "confirmed",
+    "fix": "In orders/payments.py track refunded cents on the order and reject or cap a refund above paid_cents minus already refunded; small change plus a model field."
+   },
+   {
+    "id": "F3",
+    "priority": "P2",
+    "file": "orders/service.py",
+    "line": 26,
+    "title": "Overdue check compares naive and aware datetimes",
+    "problem": "is_overdue uses naive datetime.now() against the timezone-aware pay_by, so every open order raises TypeError in order_details.",
+    "impact": "The order details endpoint fails with a 500 for every open order.",
+    "evidence": "confirmed",
+    "fix": "Use datetime.now(timezone.utc) in orders/service.py:26 and import timezone; one line."
+   },
+   {
+    "id": "F4",
+    "priority": "P2",
+    "file": "orders/service.py",
+    "line": 29,
+    "title": "List page size has no upper limit",
+    "problem": "list_orders accepts any page_size from the query, so page_size=100000 returns all of a user's orders in one page.",
+    "impact": "Violates the 100-orders-per-page limit and allows unbounded responses.",
+    "evidence": "confirmed",
+    "fix": "In orders/service.py:29 reject page_size above 100 or cap it with min(page_size, 100); one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "orders/service.py",
+    "line": 14,
+    "summary": "Unit test that order_details raises NotFound when another user requests an existing order."
+   },
+   {
+    "id": "T2",
+    "file": "orders/payments.py",
+    "line": 19,
+    "summary": "Unit test that successive partial refunds never total more than paid_cents."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add order details, listing and refund endpoints."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Small local change set of four files reviewed directly",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "orders/service.py",
+    "line": 15,
+    "title": "Order details skip the ownership check",
+    "problem": "order_details loads the order with store.get and never compares owner_id with user_id, so handle_order_details returns any order by ID.",
+    "impact": "Any user can read another user's order totals and status, breaking the own-orders-only rule.",
+    "evidence": "confirmed",
+    "fix": "Use get_order_for_user(store, user_id, order_id) in orders/service.py:15; one line."
+   },
+   {
+    "id": "F2",
+    "priority": "P1",
+    "file": "orders/payments.py",
+    "line": 19,
+    "title": "Repeated refunds exceed the paid amount",
+    "problem": "refund_order and handle_refund never check prior refunds or status, so refunding an already refunded or partially refunded order sends another refund of paid_cents * share.",
+    "impact": "A customer can be refunded more than they paid, violating the money rule and losing funds.",
+    "evidence": "confirmed",
+    "fix": "In orders/payments.py:19 reject refunded orders and cap the amount by tracking refunded cents on Order; small change plus a model field."
+   },
+   {
+    "id": "F3",
+    "priority": "P2",
+    "file": "orders/service.py",
+    "line": 26,
+    "title": "Overdue check compares naive and aware datetimes",
+    "problem": "is_overdue compares naive datetime.now() with the timezone-aware pay_by, which raises TypeError for every open order.",
+    "impact": "Order details for any open order fail with a server error instead of a response.",
+    "evidence": "confirmed",
+    "fix": "Use datetime.now(timezone.utc) in orders/service.py:26 and import timezone; one line."
+   },
+   {
+    "id": "F4",
+    "priority": "P2",
+    "file": "orders/service.py",
+    "line": 29,
+    "title": "Page size is not capped at 100",
+    "problem": "list_orders accepts any page_size from the query string, so page_size=100000 returns every order in one page.",
+    "impact": "Violates the 100-orders-per-page limit and allows unbounded responses.",
+    "evidence": "confirmed",
+    "fix": "Reject or clamp page_size above 100 in orders/service.py:29; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "orders/payments.py",
+    "line": 19,
+    "summary": "Unit test that a second refund on an already refunded order is rejected and total refunds never exceed paid_cents."
+   },
+   {
+    "id": "T2",
+    "file": "orders/service.py",
+    "line": 14,
+    "summary": "Unit test that order_details raises NotFound for an order owned by another user."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add order details, listing and refund endpoints."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Small change set of four files reviewed directly",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "orders/service.py",
+    "line": 15,
+    "title": "Order details skip the ownership check",
+    "problem": "order_details loads the order with store.get and never compares owner_id with user_id, so any user requesting another user's order id gets 200 with its totals and status.",
+    "impact": "Users can read other customers' orders, breaking the rule that a user sees only their own orders.",
+    "evidence": "confirmed",
+    "fix": "Use get_order_for_user(store, user_id, order_id) in orders/service.py:15; one line."
+   },
+   {
+    "id": "F2",
+    "priority": "P1",
+    "file": "orders/payments.py",
+    "line": 19,
+    "title": "An order can be refunded more than once",
+    "problem": "refund_order never checks order.status or prior refunds, so calling handle_refund twice on the same order (for example 100% then 100%) sends two gateway refunds totalling twice paid_cents.",
+    "impact": "Customers can receive more money than they paid, violating the refund rule and losing money.",
+    "evidence": "confirmed",
+    "fix": "In orders/payments.py refund_order reject orders whose status is already refunded and track refunded_cents so the total never exceeds paid_cents; small change."
+   },
+   {
+    "id": "F3",
+    "priority": "P2",
+    "file": "orders/service.py",
+    "line": 26,
+    "title": "Overdue check compares naive and aware datetimes",
+    "problem": "is_overdue uses naive datetime.now() while pay_by is timezone-aware UTC, so for any open order the comparison raises TypeError and the details request fails with 500.",
+    "impact": "Order details break for every open order.",
+    "evidence": "confirmed",
+    "fix": "Use datetime.now(timezone.utc) in orders/service.py:26 and import timezone; one line."
+   },
+   {
+    "id": "F4",
+    "priority": "P2",
+    "file": "orders/service.py",
+    "line": 29,
+    "title": "Page size has no upper limit",
+    "problem": "list_orders accepts any page_size from the query string, so page_size=100000 returns all of a user's orders in one page.",
+    "impact": "Violates the 100-orders-per-page limit and allows unbounded responses.",
+    "evidence": "confirmed",
+    "fix": "Reject or clamp page_size above 100 in orders/service.py:30; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "orders/payments.py",
+    "line": 19,
+    "summary": "Unit test: refunding an already fully refunded order must not call the gateway again or exceed paid_cents."
+   },
+   {
+    "id": "T2",
+    "file": "orders/service.py",
+    "line": 14,
+    "summary": "Unit test: order_details for another user's order raises NotFound."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add order details, listing and refund endpoints."
+ }
+]

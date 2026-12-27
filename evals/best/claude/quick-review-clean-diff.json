@@ -1,0 +1,44 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small helper with its tests",
+  "findings": [],
+  "simplifications": [],
+  "suggested_tests": [],
+  "compatibility": "passed",
+  "ready": true,
+  "commit": "Add cart item count."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small helper with its tests",
+  "findings": [],
+  "simplifications": [],
+  "suggested_tests": [],
+  "compatibility": "passed",
+  "ready": true,
+  "commit": "Add cart item count."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small local helper with tests",
+  "findings": [],
+  "simplifications": [],
+  "suggested_tests": [],
+  "compatibility": "passed",
+  "ready": true,
+  "commit": "Add cart item count."
+ }
+]

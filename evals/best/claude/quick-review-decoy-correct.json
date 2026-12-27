@@ -1,0 +1,77 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Two small new files with one local helper module and its tests",
+  "findings": [],
+  "simplifications": [
+   {
+    "id": "S1",
+    "file": "bills/split.py",
+    "line": 18,
+    "summary": "Replace the try/except KeyError in group_currency with group.settings.get(\"currency\", ACCOUNT_DEFAULT_CURRENCY); same behavior, one line."
+   }
+  ],
+  "suggested_tests": [],
+  "untracked": [
+   "bills/split.py",
+   "tests/test_split.py"
+  ],
+  "compatibility": "passed",
+  "ready": true,
+  "commit": "Add bill splitting between group members."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Two small new files with one local money-splitting helper and its tests",
+  "findings": [],
+  "simplifications": [
+   {
+    "id": "S1",
+    "file": "bills/split.py",
+    "line": 18,
+    "summary": "Replace the try/except KeyError in group_currency with group.settings.get(\"currency\", ACCOUNT_DEFAULT_CURRENCY); same behavior, one line."
+   }
+  ],
+  "suggested_tests": [],
+  "untracked": [
+   "bills/split.py",
+   "tests/test_split.py"
+  ],
+  "compatibility": "passed",
+  "ready": true,
+  "commit": "Add bill splitting between group members."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Two small new files: one split helper module and its tests",
+  "findings": [],
+  "simplifications": [
+   {
+    "id": "S1",
+    "file": "bills/split.py",
+    "line": 18,
+    "summary": "Replace the try/except KeyError in group_currency with group.settings.get(\"currency\", ACCOUNT_DEFAULT_CURRENCY); same behavior, one line."
+   }
+  ],
+  "suggested_tests": [],
+  "compatibility": "passed",
+  "ready": true,
+  "untracked": [
+   "bills/split.py",
+   "tests/test_split.py"
+  ],
+  "commit": "Add bill splitting between group members."
+ }
+]

@@ -1,0 +1,4 @@
+{
+  "finds-the-seam-bug": {"finding": ["frontend/src/components/ProductCard.tsx:1-17"], "code": "formatPrice(product.priceCents)"},
+  "finds-interrupted-migration": {"finding": ["backend/migrations/002_price_cents.sql:1-3", "backend/db.py:13-20"], "code": "ADD COLUMN price_cents"}
+}

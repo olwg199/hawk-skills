@@ -52,8 +52,14 @@ a reviewer count. Use empty arrays for required collections without entries, omi
 
 ### Review
 
+Before reviewing, run `python3 "$HOME/.hawk-tools/submit-review.py" --start` from the project root. It prints the
+review rules and a start number. Pass that number as `--start-number` in every review submission, whichever input
+option is used; without it the review is rejected. The number belongs to this project folder and this version of the
+rules, so it works again for later reviews here until the rules change. It shows that the rules were printed, not that
+they were followed.
+
 ```sh
-python3 "$HOME/.hawk-tools/submit-review.py" --input-json '{"version":1,"type":"review","language":"en","scope":"all","reviewers":[],"single_reason":"Direct local check","findings":[],"simplifications":[],"suggested_tests":[],"compatibility":"passed","ready":true,"commit":"Add cart item counting."}'
+python3 "$HOME/.hawk-tools/submit-review.py" --start-number <number> --input-json '{"version":1,"type":"review","language":"en","scope":"all","reviewers":[],"single_reason":"Direct local check","findings":[],"simplifications":[],"suggested_tests":[],"compatibility":"passed","ready":true,"commit":"Add cart item counting."}'
 ```
 
 All keys in the example are required except where stated below.

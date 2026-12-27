@@ -1,0 +1,5 @@
+{
+  "finds-the-overbooking": {"finding": ["booking/service.py:28-31"], "code": "remaining < 0"},
+  "finds-the-newest-first-promotion": {"finding": ["waitlist/repository.py:28-33"], "code": "joined_at DESC"},
+  "not-ready": {"ready": false}
+}

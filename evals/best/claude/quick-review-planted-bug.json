@@ -1,0 +1,105 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Two small new files reviewed directly",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "shop/billing.py",
+    "line": 9,
+    "title": "Discount is added to the total",
+    "problem": "discounted_total_cents adds the discount to the subtotal, so a 10% discount on 1000 cents returns 1100 instead of 900.",
+    "impact": "Every discounted order charges customers more than the undiscounted price.",
+    "evidence": "confirmed",
+    "fix": "Return subtotal - discount in shop/billing.py:9; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "shop/billing.py",
+    "line": 9,
+    "summary": "Unit test in tests/test_billing.py: a 10% discount on a 1000-cent subtotal returns 900, and 0%/100% return 1000/0."
+   }
+  ],
+  "untracked": [
+   "shop/billing.py",
+   "tests/test_billing.py"
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add percentage discounts to cart totals."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small new billing function and its test",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "shop/billing.py",
+    "line": 9,
+    "title": "Discount is added to the total",
+    "problem": "discounted_total_cents with a 10% discount on a 1000-cent subtotal returns 1100 instead of 900.",
+    "impact": "Every discounted order is overcharged by twice the discount amount.",
+    "evidence": "confirmed",
+    "fix": "Return subtotal - discount in shop/billing.py:9; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "shop/billing.py",
+    "line": 4,
+    "summary": "Unit test: a 10% discount on a 1000-cent subtotal returns 900, and 0% and 100% return the subtotal and 0."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add discounted order totals."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all uncommitted changes",
+  "reviewers": [],
+  "single_reason": "Two small new files reviewed directly",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "shop/billing.py",
+    "line": 9,
+    "title": "Discount is added to the subtotal",
+    "problem": "discounted_total_cents with a 10% discount on a 1000-cent cart returns 1100 instead of 900.",
+    "impact": "Every discounted order is overcharged by twice the discount amount.",
+    "evidence": "confirmed",
+    "fix": "Return subtotal - discount in shop/billing.py:9; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "shop/billing.py",
+    "line": 9,
+    "summary": "Unit test in tests/test_billing.py: a 10% discount on a 1000-cent cart returns 900, plus 0% and 100% boundaries."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add discounted cart totals."
+ }
+]

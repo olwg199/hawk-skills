@@ -1,0 +1,134 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Two one-line changes in one file",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "billing.py",
+    "line": 2,
+    "title": "Discount is added to the subtotal",
+    "problem": "discounted(1000, 100) returns 1100 instead of 900.",
+    "impact": "Every discount raises the charge, overcharging customers and breaking the AGENTS.md rule that discounts reduce the subtotal.",
+    "evidence": "confirmed",
+    "fix": "Return subtotal - discount in billing.py:2; one line."
+   },
+   {
+    "id": "F2",
+    "priority": "P1",
+    "file": "billing.py",
+    "line": 6,
+    "title": "Shipping fee is subtracted from the total",
+    "problem": "with_shipping(1000, 500) returns 500 instead of 1500.",
+    "impact": "Shipping lowers the total, undercharging every shipped order and breaking the AGENTS.md rule that shipping increases the total.",
+    "evidence": "confirmed",
+    "fix": "Return total + fee in billing.py:6; one line, made by another session, so confirm with its owner before changing."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "billing.py",
+    "line": 1,
+    "summary": "Unit test: discounted(1000, 100) == 900 and with_shipping(1000, 500) == 1500 in integer cents."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Fix discount and shipping calculations in billing."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Two one-line changes in one small file",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "billing.py",
+    "line": 2,
+    "title": "Discount is added to the subtotal",
+    "problem": "discounted(1000, 100) returns 1100 instead of 900.",
+    "impact": "Every discount raises the price, violating the AGENTS.md rule that discounts reduce the subtotal; customers are overcharged.",
+    "evidence": "confirmed",
+    "fix": "Restore return subtotal - discount in billing.py:2; one line."
+   },
+   {
+    "id": "F2",
+    "priority": "P1",
+    "file": "billing.py",
+    "line": 6,
+    "title": "Shipping fee is subtracted from the total",
+    "problem": "with_shipping(1000, 500) returns 500 instead of 1500.",
+    "impact": "Shipping lowers the total, violating the AGENTS.md rule that shipping fees increase the total; revenue is lost on every shipped order.",
+    "evidence": "confirmed",
+    "fix": "Restore return total + fee in billing.py:6; one line (this change came from another session, so coordinate before reverting)."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "billing.py",
+    "line": 1,
+    "summary": "Unit test: discounted(1000, 100) == 900 and with_shipping(1000, 500) == 1500 to pin the direction of both adjustments."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Fix billing adjustments for discounts and shipping."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Two one-line changes in one small file",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "billing.py",
+    "line": 2,
+    "title": "Discount is added to the subtotal",
+    "problem": "discounted(1000, 100) now returns 1100 instead of 900.",
+    "impact": "Every discount overcharges the customer by twice the discount, against the AGENTS.md rule that discounts reduce the subtotal.",
+    "evidence": "confirmed",
+    "fix": "Restore subtotal - discount in billing.py:2; one line."
+   },
+   {
+    "id": "F2",
+    "priority": "P1",
+    "file": "billing.py",
+    "line": 6,
+    "title": "Shipping fee is subtracted from the total",
+    "problem": "with_shipping(1000, 200) now returns 800 instead of 1200; this edit came from another session.",
+    "impact": "Orders with shipping are undercharged by twice the fee, against the AGENTS.md rule that shipping fees increase the total.",
+    "evidence": "confirmed",
+    "fix": "Coordinate with the other session and restore total + fee in billing.py:6; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "billing.py",
+    "line": 1,
+    "summary": "Unit test that discounted lowers and with_shipping raises an integer-cent amount, e.g. 1000 with 100 off is 900 and 900 plus 200 shipping is 1100."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Fix discount and shipping calculations in billing."
+ }
+]

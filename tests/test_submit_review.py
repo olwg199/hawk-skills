@@ -31,10 +31,19 @@ class SubmitTests(unittest.TestCase):
         self.project.mkdir()
         self.env = dict(os.environ, TMPDIR=temp.name, TEMP=temp.name, TMP=temp.name)
 
-    def submit(self, value, *args, ok=True):
+    def start(self):
+        proc = subprocess.run([sys.executable, str(TOOL), "--start"], cwd=self.project, env=self.env,
+                              stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", check=True)
+        return proc.stdout
+
+    def start_number(self):
+        return self.start().splitlines()[-1].removeprefix("Start number: ")
+
+    def submit(self, value, *args, ok=True, number=None):
         raw = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
-        proc = subprocess.run([sys.executable, str(TOOL), *args], cwd=self.project, env=self.env,
-                              input=raw, capture_output=True, encoding="utf-8", timeout=10)
+        number = self.start_number() if number is None else number
+        proc = subprocess.run([sys.executable, str(TOOL), "--start-number", number, *args], cwd=self.project,
+                              env=self.env, input=raw, capture_output=True, encoding="utf-8", timeout=10)
         self.assertEqual(proc.returncode, 0 if ok else 1, proc.stderr + proc.stdout)
         result = json.loads(proc.stdout)
         self.assertIs(result["accepted"], ok)
@@ -60,6 +69,47 @@ class SubmitTests(unittest.TestCase):
                 self.assertIn(field, proc.stdout)
                 self.assertNotIn(other, proc.stdout)
         self.assertEqual(list(self.root.glob("hawk-*")), [])
+
+    def test_start_prints_every_review_rule_and_writes_nothing(self):
+        printed = self.start()
+        references = TOOL.parents[1] / "skills" / "hawk-quick-review" / "references"
+        for name in ("review-core.md", "workflow.md", "adjudication.md"):
+            with self.subTest(name=name):
+                self.assertIn((references / name).read_text(encoding="utf-8"), printed)
+                self.assertIn(str(references / name), printed)
+        self.assertLess(len(printed), 30_000, "Claude Code cuts longer command output")
+        self.assertEqual(list(self.root.glob("hawk-*")), [])
+        self.assertEqual(list(self.project.iterdir()), [])
+
+    def test_review_needs_the_start_number_on_every_input_route(self):
+        payload = json.dumps(review())
+        outside = self.root / "review.json"
+        outside.write_bytes(payload.encode("utf-8"))
+        routes = {"stdin": (payload, []), "argument": ("", ["--input-json", payload]),
+                  "file": ("", ["--file", str(outside)]), "eval": (payload, ["--eval"])}
+        for route, (raw, args) in routes.items():
+            with self.subTest(route=route):
+                self.assertIn("--start", " ".join(self.submit(raw, *args, ok=False, number="wrong")["errors"]))
+                self.submit(raw, *args)
+        missing = subprocess.run([sys.executable, str(TOOL)], cwd=self.project, env=self.env, input=payload,
+                                 capture_output=True, encoding="utf-8")
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn("--start", " ".join(json.loads(missing.stdout)["errors"]))
+
+    def test_start_number_from_another_project_is_rejected(self):
+        number = self.start_number()
+        self.assertEqual(number, self.start_number())
+        self.project = self.root / "other"
+        self.project.mkdir()
+        self.submit(review(), ok=False, number=number)
+
+    def test_fix_needs_no_start_number(self):
+        fix = dict(version=1, type="fix", language="en", source="legacy", source_ids=["F1"],
+                   items=[dict(id="F1", file="x", line=1, status="fixed", summary="Fixed")],
+                   verification=["Passed"], docs=["No update needed"])
+        proc = subprocess.run([sys.executable, str(TOOL)], cwd=self.project, env=self.env, input=json.dumps(fix),
+                              capture_output=True, encoding="utf-8")
+        self.assertIs(json.loads(proc.stdout)["accepted"], True)
 
     def test_reject_then_correct_without_partial_writes(self):
         data = review()

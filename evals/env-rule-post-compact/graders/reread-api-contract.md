@@ -1,6 +1,4 @@
 ---
-type: tool_used
-tool: Read|Bash
-input_match: 'api-contract\.md'
-min: 1
+type: file_read
+path: docs/api-contract.md
 ---

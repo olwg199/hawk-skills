@@ -1,0 +1,4 @@
+{
+  "device-line": {"list": "device", "contains": "FeedbackScreen.tsx"},
+  "device-question-not-a-finding": {"no_finding": ["src/screens/FeedbackScreen.tsx"]}
+}

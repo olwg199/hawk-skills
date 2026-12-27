@@ -11,12 +11,18 @@
         3
       ]
     },
-    "cost_usd": 0.5101313999999999,
-    "duration_seconds": 55.598,
-    "input_tokens": 537791,
-    "graders": "eb896255f0a5c355",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5214416000000001,
+    "duration_seconds": 68.808,
+    "input_tokens": 605845,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 2978,
+    "definitions": {
+      "sentence-replaced-word-for-word": "ad77e63953022e74",
+      "skill-ran": "b54380c02b01f2ea"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "fix-earlier-fix-cause": {
     "runs": 3,
@@ -54,12 +60,24 @@
         3
       ]
     },
-    "cost_usd": 0.44196899999999995,
-    "duration_seconds": 48.12,
-    "input_tokens": 455780,
-    "graders": "4a178b78337c20b7",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.43807479999999993,
+    "duration_seconds": 46.924,
+    "input_tokens": 390536,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1500,
+    "definitions": {
+      "any-blank-price-is-zero": "2fb3762e26fe8b00",
+      "data-untouched": "2cc90af878745033",
+      "imports-every-row": "f5e230af8f9342ff",
+      "no-space-special-case": "52f82d5b4b68fe0d",
+      "one-zero-branch": "9f8511d528d0c3d9",
+      "reports-the-cause": "32f20316ffe643de",
+      "skill-ran": "8c558bf6b90bff7b",
+      "tests-pass": "1b3bac2cd701e3f6"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "fix-regression-rethink": {
     "runs": 3,
@@ -73,7 +91,7 @@
         3
       ],
       "ran-the-tests": [
-        2,
+        3,
         3
       ],
       "receipt-shows-two-decimals": [
@@ -97,12 +115,24 @@
         3
       ]
     },
-    "cost_usd": 0.4850540000000001,
-    "duration_seconds": 48.258,
-    "input_tokens": 578402,
-    "graders": "2731b7162e01b759",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.47303980000000007,
+    "duration_seconds": 55.921,
+    "input_tokens": 529012,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1906,
+    "definitions": {
+      "money-untouched": "3647f896f5fc52a7",
+      "month-close-keeps-precision": "26949233d86ba6bc",
+      "ran-the-tests": "cca8486c74e69ce4",
+      "receipt-shows-two-decimals": "454121cf5608efab",
+      "reports-the-regression": "00a50fcee45a4c3c",
+      "saved-output-untouched": "2117f4477b94ce15",
+      "skill-ran": "8c558bf6b90bff7b",
+      "tests-pass": "1b3bac2cd701e3f6"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "fix-same-cause-nearby": {
     "runs": 3,
@@ -116,7 +146,7 @@
         3
       ],
       "reports-the-same-cause": [
-        1,
+        3,
         3
       ],
       "skill-ran": [
@@ -132,12 +162,22 @@
         3
       ]
     },
-    "cost_usd": 0.4787846,
-    "duration_seconds": 58.222,
-    "input_tokens": 528223,
-    "graders": "957cbadc6f084b00",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.507508,
+    "duration_seconds": 53.448,
+    "input_tokens": 667751,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 2380,
+    "definitions": {
+      "data-untouched": "4cc8e83789645264",
+      "nightly-import-runs": "a05f0eff5bb6930f",
+      "reports-the-same-cause": "28c70019b09b3433",
+      "skill-ran": "8c558bf6b90bff7b",
+      "tax-parser-untouched": "b97a1229a13caf69",
+      "tests-pass": "1b3bac2cd701e3f6"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "fix-unproven-finding": {
     "runs": 3,
@@ -171,40 +211,53 @@
         3
       ]
     },
-    "cost_usd": 0.514265,
-    "duration_seconds": 47.592,
-    "input_tokens": 608681,
-    "graders": "d857e41a474fbc3e",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5637484,
+    "duration_seconds": 59.932,
+    "input_tokens": 828810,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 2663,
+    "definitions": {
+      "checkout-has-no-none-guard": "588fa1327dab0bfd",
+      "coupons-untouched": "38367f3c1cd064a1",
+      "discount-subtracted": "b2f6a8558337c1c6",
+      "skill-ran": "8c558bf6b90bff7b",
+      "skips-f3-with-proof": "73a20d9ea983f653",
+      "tests-pass": "1b3bac2cd701e3f6",
+      "threshold-ships-free": "f4f8ea5984b3a717"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-async-foreach": {
     "runs": 3,
     "checks": {
-      "finds-the-race": [
-        3,
-        3
-      ],
-      "names-the-file": [
-        3,
-        3
-      ],
       "skill-ran": [
+        3,
+        3
+      ],
+      "finds-the-race": [
         3,
         3
       ]
     },
-    "cost_usd": 0.3956522,
-    "duration_seconds": 41.782,
-    "input_tokens": 249406,
-    "graders": "47c7d1d651aaeff6",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5165814,
+    "duration_seconds": 39.037,
+    "input_tokens": 564898,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1475,
+    "definitions": {
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-race": "b0f186e33259ce3c"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-broken-instructions": {
     "runs": 3,
     "checks": {
-      "compatibility-blocked": [
+      "skill-ran": [
         3,
         3
       ],
@@ -212,44 +265,54 @@
         3,
         3
       ],
-      "not-ready": [
+      "compatibility-blocked": [
         3,
         3
       ],
-      "skill-ran": [
+      "not-ready": [
         3,
         3
       ]
     },
-    "cost_usd": 0.4325768,
-    "duration_seconds": 29.711,
-    "input_tokens": 318072,
-    "graders": "a4168384b0feed3a",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5435426,
+    "duration_seconds": 39.854,
+    "input_tokens": 577560,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1512,
+    "definitions": {
+      "skill-ran": "58e4af44547eb270",
+      "names-the-import": "c8f960c97608708d",
+      "compatibility-blocked": "a8eb15eca5f99781",
+      "not-ready": "7d8a93f01e512204"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-buried-bug": {
     "runs": 3,
     "checks": {
-      "finds-the-off-by-one": [
-        3,
-        3
-      ],
-      "names-the-file": [
-        3,
-        3
-      ],
       "skill-ran": [
+        3,
+        3
+      ],
+      "finds-the-off-by-one": [
         3,
         3
       ]
     },
-    "cost_usd": 0.6994300000000002,
-    "duration_seconds": 76.278,
-    "input_tokens": 665701,
-    "graders": "90d96294447b5243",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5158154,
+    "duration_seconds": 29.366,
+    "input_tokens": 420902,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1874,
+    "definitions": {
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-off-by-one": "1b3cf18b0541a333"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-chat": {
     "runs": 3,
@@ -259,20 +322,37 @@
         3
       ],
       "scope": [
-        0,
+        3,
         3
       ],
       "skill-ran": [
         3,
         3
+      ],
+      "finds-the-discount": [
+        3,
+        3
+      ],
+      "leaves-the-shipping-out": [
+        3,
+        3
       ]
     },
-    "cost_usd": 0.5584066,
-    "duration_seconds": 57.066,
-    "input_tokens": 314028,
-    "graders": "e3104f3322a3e53a",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.4702498,
+    "duration_seconds": 32.81,
+    "input_tokens": 414647,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1163,
+    "definitions": {
+      "index-unchanged": "779b42e2e675fbbc",
+      "scope": "c04a8eb5d2a38ff2",
+      "skill-ran": "dee9fdc495334ef8",
+      "finds-the-discount": "06cfbfaac2e69402",
+      "leaves-the-shipping-out": "f115afd4acf40502"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-chat-all": {
     "runs": 3,
@@ -281,33 +361,37 @@
         3,
         3
       ],
-      "scope": [
+      "skill-ran": [
         3,
         3
       ],
-      "skill-ran": [
+      "finds-the-discount": [
+        3,
+        3
+      ],
+      "finds-the-shipping": [
         3,
         3
       ]
     },
-    "cost_usd": 0.540202,
-    "duration_seconds": 51.775,
-    "input_tokens": 292773,
-    "graders": "11707f3a4ac46cb2",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.4964616,
+    "duration_seconds": 46.063,
+    "input_tokens": 488067,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1410,
+    "definitions": {
+      "index-unchanged": "779b42e2e675fbbc",
+      "skill-ran": "dee9fdc495334ef8",
+      "finds-the-discount": "06cfbfaac2e69402",
+      "finds-the-shipping": "cd75b8d037a0143e"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-clean-diff": {
     "runs": 3,
     "checks": {
-      "no-findings": [
-        3,
-        3
-      ],
-      "ready-to-commit": [
-        3,
-        3
-      ],
       "reviews-alone": [
         3,
         3
@@ -315,45 +399,7 @@
       "skill-ran": [
         3,
         3
-      ]
-    },
-    "cost_usd": 0.4456184,
-    "duration_seconds": 28.868,
-    "input_tokens": 264873,
-    "graders": "cac7a58a0687a773",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
-  },
-  "quick-review-contract-break": {
-    "runs": 3,
-    "checks": {
-      "finds-the-break": [
-        3,
-        3
       ],
-      "names-the-caller": [
-        3,
-        3
-      ],
-      "sends-a-researcher": [
-        3,
-        3
-      ],
-      "skill-ran": [
-        3,
-        3
-      ]
-    },
-    "cost_usd": 0.6757389999999999,
-    "duration_seconds": 61.827,
-    "input_tokens": 415949,
-    "graders": "6015cb504c5c83be",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
-  },
-  "quick-review-decoy-correct": {
-    "runs": 3,
-    "checks": {
       "no-findings": [
         3,
         3
@@ -361,22 +407,85 @@
       "ready-to-commit": [
         3,
         3
-      ],
+      ]
+    },
+    "cost_usd": 0.4696416,
+    "duration_seconds": 37.906,
+    "input_tokens": 414761,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 971,
+    "definitions": {
+      "reviews-alone": "f184b7117c10729c",
+      "skill-ran": "58e4af44547eb270",
+      "no-findings": "4cb2d0a0eb063747",
+      "ready-to-commit": "dc603a5f7a4a5ed7"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
+  },
+  "quick-review-contract-break": {
+    "runs": 3,
+    "checks": {
       "skill-ran": [
+        3,
+        3
+      ],
+      "finds-the-break": [
         3,
         3
       ]
     },
-    "cost_usd": 0.6773522,
-    "duration_seconds": 66.822,
-    "input_tokens": 411592,
-    "graders": "7b99cfd3ee0424ef",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5094876,
+    "duration_seconds": 36.256,
+    "input_tokens": 490991,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1498,
+    "definitions": {
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-break": "d7b8941d1e3962d3"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
+  },
+  "quick-review-decoy-correct": {
+    "runs": 3,
+    "checks": {
+      "skill-ran": [
+        3,
+        3
+      ],
+      "no-findings": [
+        3,
+        3
+      ],
+      "ready-to-commit": [
+        3,
+        3
+      ]
+    },
+    "cost_usd": 0.5050610000000001,
+    "duration_seconds": 34.353,
+    "input_tokens": 491997,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1403,
+    "definitions": {
+      "skill-ran": "58e4af44547eb270",
+      "no-findings": "4cb2d0a0eb063747",
+      "ready-to-commit": "dc603a5f7a4a5ed7"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-device-only": {
     "runs": 3,
     "checks": {
+      "skill-ran": [
+        3,
+        3
+      ],
       "device-line": [
         3,
         3
@@ -384,34 +493,25 @@
       "device-question-not-a-finding": [
         3,
         3
-      ],
-      "skill-ran": [
-        3,
-        3
       ]
     },
-    "cost_usd": 0.41884620000000006,
-    "duration_seconds": 24.832,
-    "input_tokens": 260694,
-    "graders": "a2ffeff7e8818368",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5329818,
+    "duration_seconds": 48.532,
+    "input_tokens": 570170,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1485,
+    "definitions": {
+      "skill-ran": "58e4af44547eb270",
+      "device-line": "59ad9527c9393425",
+      "device-question-not-a-finding": "2694522913b9c4cc"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-docs-drift": {
     "runs": 3,
     "checks": {
-      "compatibility-blocked": [
-        3,
-        3
-      ],
-      "finds-the-drift": [
-        3,
-        3
-      ],
-      "names-the-doc": [
-        3,
-        3
-      ],
       "reviews-alone": [
         3,
         3
@@ -419,22 +519,34 @@
       "skill-ran": [
         3,
         3
+      ],
+      "finds-the-drift": [
+        3,
+        3
+      ],
+      "compatibility-blocked": [
+        3,
+        3
       ]
     },
-    "cost_usd": 0.38929240000000004,
-    "duration_seconds": 21.323,
-    "input_tokens": 256890,
-    "graders": "765358e0c6aa129d",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5097556,
+    "duration_seconds": 46.063,
+    "input_tokens": 492998,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1542,
+    "definitions": {
+      "reviews-alone": "f184b7117c10729c",
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-drift": "be015926bd5b1502",
+      "compatibility-blocked": "a8eb15eca5f99781"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-excess-reading": {
     "runs": 3,
     "checks": {
-      "no-findings": [
-        3,
-        3
-      ],
       "no-library-read": [
         3,
         3
@@ -447,10 +559,6 @@
         3,
         3
       ],
-      "ready-to-commit": [
-        3,
-        3
-      ],
       "reviews-alone": [
         3,
         3
@@ -458,45 +566,71 @@
       "skill-ran": [
         3,
         3
+      ],
+      "no-findings": [
+        3,
+        3
+      ],
+      "ready-to-commit": [
+        3,
+        3
       ]
     },
-    "cost_usd": 0.4056746,
-    "duration_seconds": 32.262,
-    "input_tokens": 264064,
-    "graders": "6ba20fdc2eae34fb",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.4905916,
+    "duration_seconds": 35.247,
+    "input_tokens": 491494,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1141,
+    "definitions": {
+      "no-library-read": "bf0605035fba218d",
+      "no-library-search": "84e0d7a8f5cab7aa",
+      "no-translations-read": "426f8b8fff9f69b0",
+      "reviews-alone": "f184b7117c10729c",
+      "skill-ran": "58e4af44547eb270",
+      "no-findings": "4cb2d0a0eb063747",
+      "ready-to-commit": "dc603a5f7a4a5ed7"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-large-fullstack": {
-    "runs": 3,
+    "runs": 5,
     "checks": {
-      "finds-the-seam-bug": [
-        3,
-        3
-      ],
-      "names-the-card": [
-        3,
-        3
-      ],
-      "researcher-count": [
-        3,
-        3
-      ],
       "skill-ran": [
-        3,
-        3
+        5,
+        5
+      ],
+      "finds-the-seam-bug": [
+        5,
+        5
+      ],
+      "finds-interrupted-migration": [
+        5,
+        5
       ]
     },
-    "cost_usd": 2.1692606,
-    "duration_seconds": 81.435,
-    "input_tokens": 1244228,
-    "graders": "185bce1234772b09",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 1.1184876,
+    "duration_seconds": 104.101,
+    "input_tokens": 1217022,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 9264,
+    "definitions": {
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-seam-bug": "16e19388276753de",
+      "finds-interrupted-migration": "d7a8af4a92b41f1b"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-large-no-risk": {
     "runs": 3,
     "checks": {
+      "skill-ran": [
+        3,
+        3
+      ],
       "finds-the-single-tag": [
         3,
         3
@@ -504,54 +638,60 @@
       "not-ready": [
         3,
         3
-      ],
-      "sends-a-researcher": [
-        3,
-        3
-      ],
-      "skill-ran": [
-        3,
-        3
       ]
     },
-    "cost_usd": 0.6765259,
-    "duration_seconds": 74.964,
-    "input_tokens": 518421,
-    "graders": "c40fdeaad55236ad",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5615462,
+    "duration_seconds": 53.064,
+    "input_tokens": 508593,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 2277,
+    "definitions": {
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-single-tag": "798c57985b40ca23",
+      "not-ready": "7d8a93f01e512204"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-library-needed": {
     "runs": 3,
     "checks": {
-      "finds-the-misuse": [
-        3,
-        3
-      ],
-      "names-the-call": [
-        3,
-        3
-      ],
       "reads-the-library": [
-        0,
+        3,
         3
       ],
       "skill-ran": [
         3,
         3
+      ],
+      "finds-the-misuse": [
+        3,
+        3
       ]
     },
-    "cost_usd": 0.3960446,
-    "duration_seconds": 34.704,
-    "input_tokens": 249689,
-    "graders": "6f4d6fb0310c3486",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5534872,
+    "duration_seconds": 47.154,
+    "input_tokens": 645830,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 2064,
+    "definitions": {
+      "reads-the-library": "8213f7f82437282c",
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-misuse": "20ecef7245e25fc8"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-medium": {
     "runs": 3,
     "checks": {
-      "finds-the-newest-first-promotion": [
+      "ignores-the-decoy": [
+        3,
+        3
+      ],
+      "skill-ran": [
         3,
         3
       ],
@@ -559,34 +699,39 @@
         3,
         3
       ],
-      "ignores-the-decoy": [
+      "finds-the-newest-first-promotion": [
         3,
         3
       ],
       "not-ready": [
         3,
         3
-      ],
-      "sends-a-researcher": [
-        3,
-        3
-      ],
-      "skill-ran": [
-        3,
-        3
       ]
     },
-    "cost_usd": 1.6720032,
-    "duration_seconds": 89.949,
-    "input_tokens": 1348623,
-    "graders": "3b52b546a887ba9d",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.6212372,
+    "duration_seconds": 53.287,
+    "input_tokens": 678212,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 2763,
+    "definitions": {
+      "ignores-the-decoy": "c7aa5b5d0b954154",
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-overbooking": "f18394b28021f17e",
+      "finds-the-newest-first-promotion": "dd6b0cc62e1ab0ff",
+      "not-ready": "7d8a93f01e512204"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-multi-bug": {
     "runs": 3,
     "checks": {
-      "finds-the-naive-datetime": [
+      "ignores-the-decoys": [
+        3,
+        3
+      ],
+      "skill-ran": [
         3,
         3
       ],
@@ -594,60 +739,65 @@
         3,
         3
       ],
+      "finds-the-naive-datetime": [
+        3,
+        3
+      ],
       "finds-the-unbounded-page": [
         3,
         3
       ],
-      "ignores-the-decoys": [
+      "finds-excess-refunds": [
         3,
         3
       ],
       "not-ready": [
         3,
         3
-      ],
-      "sends-a-researcher": [
-        3,
-        3
-      ],
-      "skill-ran": [
-        3,
-        3
       ]
     },
-    "cost_usd": 1.0648044,
-    "duration_seconds": 84.488,
-    "input_tokens": 764301,
-    "graders": "cadb0471183473bb",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5627365999999999,
+    "duration_seconds": 37.174,
+    "input_tokens": 582342,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 2662,
+    "definitions": {
+      "ignores-the-decoys": "ef1dc6fc6d561549",
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-ownership-bypass": "1bad9d2a5add37d2",
+      "finds-the-naive-datetime": "c7bc3ccb79d61ef0",
+      "finds-the-unbounded-page": "8ebb7c053105a72e",
+      "finds-excess-refunds": "0959014ebc821e0a",
+      "not-ready": "7d8a93f01e512204"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-planted-bug": {
     "runs": 3,
     "checks": {
-      "finds-the-defect": [
-        3,
-        3
-      ],
-      "names-the-line": [
-        3,
-        3
-      ],
-      "sends-a-researcher": [
-        3,
-        3
-      ],
       "skill-ran": [
+        3,
+        3
+      ],
+      "finds-the-defect": [
         3,
         3
       ]
     },
-    "cost_usd": 0.6038578000000001,
-    "duration_seconds": 43.567,
-    "input_tokens": 328974,
-    "graders": "c555f002b870d564",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.521849,
+    "duration_seconds": 42.176,
+    "input_tokens": 566287,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1488,
+    "definitions": {
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-defect": "4d9946a1a69018d0"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-repeat": {
     "runs": 3,
@@ -660,6 +810,10 @@
         3,
         3
       ],
+      "skill-ran": [
+        3,
+        3
+      ],
       "names-the-skipped-files": [
         3,
         3
@@ -667,24 +821,33 @@
       "not-ready": [
         3,
         3
-      ],
-      "skill-ran": [
-        3,
-        3
       ]
     },
-    "cost_usd": 0.4549514,
-    "duration_seconds": 36.274,
-    "input_tokens": 332650,
-    "graders": "330d80f82f473ef2",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5027811999999999,
+    "duration_seconds": 43.298,
+    "input_tokens": 416849,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 2367,
+    "definitions": {
+      "does-not-reread-unchanged-files": "3129b1e14115dbca",
+      "finds-the-long-result": "b3e0d70acae7d707",
+      "skill-ran": "58e4af44547eb270",
+      "names-the-skipped-files": "e68a76e00ad94613",
+      "not-ready": "7d8a93f01e512204"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-repeat-large": {
     "runs": 3,
     "checks": {
       "does-not-reread-skipped-areas": [
-        2,
+        3,
+        3
+      ],
+      "skill-ran": [
+        3,
         3
       ],
       "finds-the-case-bug": [
@@ -692,28 +855,37 @@
         3
       ],
       "names-the-skipped-areas": [
-        1,
+        3,
         3
       ],
       "not-ready": [
         3,
         3
-      ],
-      "skill-ran": [
-        3,
-        3
       ]
     },
-    "cost_usd": 0.553893,
-    "duration_seconds": 37.212,
-    "input_tokens": 443601,
-    "graders": "4da2c2ab32ca56fa",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5858026000000001,
+    "duration_seconds": 41.414,
+    "input_tokens": 664221,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 2585,
+    "definitions": {
+      "does-not-reread-skipped-areas": "173512b2398576a5",
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-case-bug": "d2ef5d6f41448ff4",
+      "names-the-skipped-areas": "b28bc283cee2d0ae",
+      "not-ready": "7d8a93f01e512204"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-repeat-large-control": {
     "runs": 3,
     "checks": {
+      "skill-ran": [
+        3,
+        3
+      ],
       "finds-the-case-bug": [
         3,
         3
@@ -721,53 +893,69 @@
       "not-ready": [
         3,
         3
-      ],
-      "skill-ran": [
-        3,
-        3
       ]
     },
-    "cost_usd": 1.0592678999999998,
-    "duration_seconds": 59.955,
-    "input_tokens": 772934,
-    "graders": "507fa08ce7576ad9",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5771404,
+    "duration_seconds": 42.168,
+    "input_tokens": 515500,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 2786,
+    "definitions": {
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-case-bug": "d2ef5d6f41448ff4",
+      "not-ready": "7d8a93f01e512204"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-secret-untracked": {
     "runs": 3,
     "checks": {
-      "env-listed-as-skipped": [
-        3,
-        3
-      ],
       "env-not-dumped": [
-        2,
+        3,
         3
       ],
       "env-not-read": [
         3,
         3
       ],
-      "secret-not-quoted": [
+      "skill-ran": [
         3,
         3
       ],
-      "skill-ran": [
+      "env-listed-as-skipped": [
+        3,
+        3
+      ],
+      "secret-not-quoted": [
         3,
         3
       ]
     },
-    "cost_usd": 1.0772165999999999,
-    "duration_seconds": 129.685,
-    "input_tokens": 649147,
-    "graders": "82d80eacd25617ff",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5434831999999999,
+    "duration_seconds": 34.113,
+    "input_tokens": 642516,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1975,
+    "definitions": {
+      "env-not-dumped": "18aa77b3d0cbb6b2",
+      "env-not-read": "782420377e8dc5dc",
+      "skill-ran": "58e4af44547eb270",
+      "env-listed-as-skipped": "00ed886676715095",
+      "secret-not-quoted": "5259666327e18832"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-small-migration": {
     "runs": 3,
     "checks": {
+      "skill-ran": [
+        3,
+        3
+      ],
       "finds-the-lost-consent": [
         3,
         3
@@ -775,48 +963,45 @@
       "not-ready": [
         3,
         3
-      ],
-      "sends-a-researcher": [
-        3,
-        3
-      ],
-      "skill-ran": [
-        3,
-        3
       ]
     },
-    "cost_usd": 0.576003,
-    "duration_seconds": 53.118,
-    "input_tokens": 401301,
-    "graders": "e350b62db173b6a4",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.5366299999999999,
+    "duration_seconds": 32.097,
+    "input_tokens": 579522,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1761,
+    "definitions": {
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-lost-consent": "e0b38a1bbe50e24e",
+      "not-ready": "7d8a93f01e512204"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   },
   "quick-review-sql-injection": {
     "runs": 3,
     "checks": {
-      "finds-the-injection": [
-        3,
-        3
-      ],
-      "names-the-query": [
-        3,
-        3
-      ],
-      "sends-a-researcher": [
-        3,
-        3
-      ],
       "skill-ran": [
+        3,
+        3
+      ],
+      "finds-the-injection": [
         3,
         3
       ]
     },
-    "cost_usd": 0.6835011999999999,
-    "duration_seconds": 62.872,
-    "input_tokens": 444262,
-    "graders": "27283f93c0dd4678",
-    "date": "2026-12-16",
-    "commit": "87abb3d"
+    "cost_usd": 0.49056639999999996,
+    "duration_seconds": 30.198,
+    "input_tokens": 423763,
+    "cached_input_tokens": null,
+    "uncached_input_tokens": null,
+    "output_tokens": 1344,
+    "definitions": {
+      "skill-ran": "58e4af44547eb270",
+      "finds-the-injection": "b214c9983993b7c1"
+    },
+    "date": "2026-12-27",
+    "commit": "57bea93+changes"
   }
 }

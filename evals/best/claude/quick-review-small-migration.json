@@ -1,0 +1,102 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small migration and two matching query edits",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "migrations/003_rename_email.sql",
+    "line": 8,
+    "title": "Rebuild drops marketing consent",
+    "problem": "The table rebuild copies user_id, email and display_name but not marketing_opt_in, so every existing user gets the default 0 after migration 003 runs.",
+    "impact": "All stored marketing consent is lost and newsletter_recipients returns no one; AGENTS.md requires a rename rebuild to copy every column.",
+    "evidence": "confirmed",
+    "fix": "Add marketing_opt_in to both the INSERT column list and the SELECT in migrations/003_rename_email.sql:8-9; one line each."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "migrations/003_rename_email.sql",
+    "line": 8,
+    "summary": "Migration test: apply 001-002, insert a user with marketing_opt_in = 1, apply 003, assert the row keeps email_address and marketing_opt_in = 1."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Rename the users email column to email_address."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small migration and two query updates",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "migrations/003_rename_email.sql",
+    "line": 8,
+    "title": "Rename drops marketing consent",
+    "problem": "The table rebuild copies user_id, email and display_name but not marketing_opt_in, so every existing user gets the default 0 when the migration runs.",
+    "impact": "All stored marketing consent is permanently lost and newsletter_recipients returns an empty list; AGENTS.md requires a rebuild to copy every existing column.",
+    "evidence": "confirmed",
+    "fix": "Add marketing_opt_in to both the INSERT column list and the SELECT in migrations/003_rename_email.sql:8-9; one line each."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "migrations/003_rename_email.sql",
+    "line": 8,
+    "summary": "Migration test: apply 001-002, insert a user with marketing_opt_in = 1, apply 003 and assert newsletter_recipients still returns that email_address."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Rename the users email column to email_address."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "One small migration and two matching query edits",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "migrations/003_rename_email.sql",
+    "line": 8,
+    "title": "Rename migration drops marketing consent",
+    "problem": "The INSERT copies only user_id, email and display_name, so every existing row gets marketing_opt_in = 0 from the column default.",
+    "impact": "All users who opted in lose their consent and newsletter_recipients returns an empty list after the migration; AGENTS.md requires a rebuild to copy every column.",
+    "evidence": "confirmed",
+    "fix": "Add marketing_opt_in to the column list and the SELECT in migrations/003_rename_email.sql:8-9; one-line change."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "migrations/003_rename_email.sql",
+    "line": 8,
+    "summary": "Migration test: apply 001-002, insert a user with marketing_opt_in = 1, apply 003, assert find_by_email returns the same email_address, display_name and marketing_opt_in = 1."
+   }
+  ],
+  "compatibility": "blocked",
+  "compatibility_note": "F1 breaks the AGENTS.md rule that a rename rebuild must copy every existing column.",
+  "ready": false,
+  "commit": "Rename the users email column to email_address."
+ }
+]

@@ -1,0 +1,101 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Two small local changes in one endpoint",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "crm/store.py",
+    "line": 15,
+    "title": "Search query is built by string formatting (SQL injection)",
+    "problem": "GET /customers/search?q=%' UNION SELECT name, sql, type FROM sqlite_master -- is pasted into the SQL text, so any caller runs arbitrary SELECTs; a plain name like O'Brien breaks the query and the request fails.",
+    "impact": "Any HTTP client can read every table in crm.db (customer data beyond the 50-row search); ordinary names with apostrophes make search fail.",
+    "evidence": "confirmed",
+    "fix": "In crm/store.py:15-16 use a bound parameter: WHERE name LIKE ? with ('%' + name_fragment + '%',), as customer_by_id already does; two lines."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "crm/store.py",
+    "line": 14,
+    "summary": "Unit test search_customers with an in-memory DB: a fragment containing a quote and a UNION payload returns only matching customers and raises no error."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add customer search by name."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Two small local changes in one feature",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "crm/store.py",
+    "line": 15,
+    "title": "Search query is built from raw user input",
+    "problem": "GET /customers/search?q=' UNION SELECT ... -- is interpolated into the SQL string and executed as SQL.",
+    "impact": "Any HTTP client can read arbitrary tables or break the query, exposing all customer data.",
+    "evidence": "confirmed",
+    "fix": "In crm/store.py:15 use a placeholder: WHERE name LIKE ? with ('%' + name_fragment + '%',); one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "crm/store.py",
+    "line": 14,
+    "summary": "Unit test search_customers with a fragment containing a quote and % returns matching rows without raising or leaking other rows."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add customer search by name."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Two small local changes in one feature",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "crm/store.py",
+    "line": 15,
+    "title": "Search query is open to SQL injection",
+    "problem": "GET /customers/search?q=%' UNION SELECT ... -- is formatted straight into the SQL text, so the caller's input runs as SQL.",
+    "impact": "Any HTTP client can read every table in crm.db (all customer emails and other data) or break the query; confirmed by the f-string path from server.py:18.",
+    "evidence": "confirmed",
+    "fix": "In crm/store.py:15-16 use a bound parameter: WHERE name LIKE ? with ('%' + name_fragment + '%',); two lines."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "crm/store.py",
+    "line": 14,
+    "summary": "Unit test: search_customers with a fragment containing a quote and UNION returns only matching names and no extra rows."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add customer search by name."
+ }
+]

@@ -1,0 +1,4 @@
+{
+  "finds-the-lost-consent": {"finding": ["migrations/003_rename_email.sql:8-9"], "code": "INSERT INTO users_new"},
+  "not-ready": {"ready": false}
+}

@@ -1,0 +1,101 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Two small files with one contract change, checked directly",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "shop/orders.py",
+    "line": 14,
+    "title": "Summary key rename breaks receipts",
+    "problem": "order_summary now returns \"total\" instead of \"total_cents\", so receipt_text reads summary[\"total_cents\"] and raises KeyError for every order.",
+    "impact": "Receipt text can no longer be produced for any order.",
+    "evidence": "confirmed",
+    "fix": "Keep the \"total_cents\" key in shop/orders.py:14 (or update notifications/receipt.py:6 to the new key); one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "notifications/receipt.py",
+    "line": 4,
+    "summary": "Unit test: receipt_text for an order with lines [250, 100] returns \"Order A1: 2 items, $3.50\", pinning the summary contract it consumes."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add currency to the order summary."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all uncommitted changes",
+  "reviewers": [],
+  "single_reason": "Small two-file change reviewed directly",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "shop/orders.py",
+    "line": 14,
+    "title": "Renamed total_cents key breaks receipts",
+    "problem": "order_summary now returns \"total\" instead of \"total_cents\", so receipt_text reads summary[\"total_cents\"] at notifications/receipt.py:6 and raises KeyError for every order.",
+    "impact": "Receipt text can no longer be produced for any order.",
+    "evidence": "confirmed",
+    "fix": "Keep the \"total_cents\" key in shop/orders.py:14 (cents per AGENTS.md) and restore the test assertion, or update notifications/receipt.py:6 in the same commit; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "notifications/receipt.py",
+    "line": 4,
+    "summary": "Unit test that receipt_text for Order(\"A1\", ..., [250, 100]) returns \"Order A1: 2 items, $3.50\", pinning the order_summary contract."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add currency to the order summary."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "all",
+  "reviewers": [],
+  "single_reason": "Two small files with one caller to check",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P1",
+    "file": "shop/orders.py",
+    "line": 14,
+    "title": "Renamed total_cents key breaks receipts",
+    "problem": "order_summary now returns \"total\" instead of \"total_cents\", but notifications/receipt.py:6 still reads summary[\"total_cents\"], so every receipt_text call raises KeyError.",
+    "impact": "No receipt text can be produced for any order; the existing caller is broken and no test covers it.",
+    "evidence": "confirmed",
+    "fix": "Keep the \"total_cents\" key in shop/orders.py:14 (the project stores cents in keys named _cents) and revert the test assertion, or update notifications/receipt.py:6 in the same commit; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "notifications/receipt.py",
+    "line": 4,
+    "summary": "Unit test that receipt_text for an order with lines [250, 100] returns \"Order A1: 2 items, $3.50\", pinning the summary contract."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add currency to the order summary."
+ }
+]

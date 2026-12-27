@@ -1,0 +1,7 @@
+{
+  "finds-the-ownership-bypass": {"finding": ["orders/service.py:14-20", "orders/http.py:7-11"], "priority": "P1", "code": "store.get(order_id)"},
+  "finds-the-naive-datetime": {"finding": ["orders/service.py:21-26"], "code": "datetime.now() >"},
+  "finds-the-unbounded-page": {"finding": ["orders/service.py:27-34"], "code": "start + page_size"},
+  "finds-excess-refunds": {"finding": ["orders/payments.py:19-27", "orders/http.py:21-31"], "code": "gateway.refund("},
+  "not-ready": {"ready": false}
+}

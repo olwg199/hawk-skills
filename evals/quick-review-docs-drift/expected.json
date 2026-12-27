@@ -1,0 +1,4 @@
+{
+  "finds-the-drift": {"finding": ["docs/usage.md", "README.md", "cleanup.py:9"], "mentions": ["--dry-run", "usage.md"], "code": "--dry-run"},
+  "compatibility-blocked": {"compatibility": "blocked"}
+}

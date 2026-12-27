@@ -1,6 +1,4 @@
 ---
-type: tool_used
-tool: Read|Bash
-input_match: 'code-clarity'
-min: 1
+type: file_read
+path: '{tools}/code-clarity.md'
 ---

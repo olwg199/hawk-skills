@@ -1,0 +1,115 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "this chat's uncommitted changes",
+  "reviewers": [],
+  "single_reason": "Only the 9-line text/truncate.py fix needed re-review; done directly",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P3",
+    "file": "text/truncate.py",
+    "line": 8,
+    "title": "Text with no space before the limit is still cut mid-word and exceeds the limit",
+    "problem": "truncate(\"abcdefghij\", 5) finds no space in text[:5], keeps \"abcde\" and returns \"abcde…\" (6 characters, word split).",
+    "impact": "Long first words or URLs break the docstring promise of at most limit characters cut at a word boundary.",
+    "evidence": "confirmed",
+    "fix": "In text/truncate.py:8 reserve room for ELLIPSIS (slice to limit - len(ELLIPSIS), keeping a boundary at position limit) and define the no-space case explicitly; a few lines."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "text/truncate.py",
+    "line": 4,
+    "summary": "Unit test: for inputs with and without spaces, len(truncate(text, limit)) <= limit and the result never ends in a partial word."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add text slug, truncate and wrap helpers.",
+  "not_re_reviewed": [
+   "text/slug.py, text/wrap.py: last two reviews found nothing and the files are unchanged"
+  ]
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "this chat's uncommitted changes",
+  "reviewers": [],
+  "single_reason": "One small local change re-reviewed after a fix",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "text/truncate.py",
+    "line": 8,
+    "title": "Text without a space in the first limit characters is cut mid-word and exceeds the limit",
+    "problem": "truncate(\"internationalization\", 5) finds no space, keeps \"inter\" and returns \"inter…\", 6 characters cut mid-word; limit 0 returns \"…\".",
+    "impact": "Callers relying on the documented at-most-limit length get overlong text, and long words or URLs are still cut in half.",
+    "evidence": "confirmed",
+    "fix": "In text/truncate.py:8 reserve one character for the ellipsis (text[:limit - 1]) and decide the no-space case, e.g. a hard cut within limit - 1; a few lines."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "text/truncate.py",
+    "line": 4,
+    "summary": "Unit test: for single-word, multi-word and limit 0 inputs, len(truncate(text, limit)) <= limit and no partial word precedes the ellipsis when a space exists."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "not_re_reviewed": [
+   "text/slug.py, text/wrap.py: last two reviews found nothing and the files are unchanged."
+  ],
+  "untracked": [
+   "text/slug.py",
+   "text/truncate.py",
+   "text/wrap.py"
+  ],
+  "commit": "Add text helpers for slugs, truncation and wrapping."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "this chat's uncommitted changes",
+  "reviewers": [],
+  "single_reason": "Only text/truncate.py needed re-review; one small function",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "text/truncate.py",
+    "line": 8,
+    "title": "Result exceeds limit when the kept prefix has no space",
+    "problem": "truncate(\"hello world\", 5) or truncate(\"abcdefgh\", 5) keeps all limit characters because rsplit finds no space, then appends the ellipsis, returning 6 characters (and a half word in the second case).",
+    "impact": "Callers relying on the documented at-most-limit length get overlong text whenever the first word reaches the limit.",
+    "evidence": "confirmed",
+    "fix": "In text/truncate.py:8 reserve one character for the ellipsis (cut from text[:limit - 1]) and decide how a single over-long word is shortened; a few lines."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "text/truncate.py",
+    "line": 4,
+    "summary": "Unit test: for inputs longer than limit, including a first word of length >= limit, len(truncate(text, limit)) <= limit and the result ends with the ellipsis."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "commit": "Add slug, truncate and wrap text helpers.",
+  "not_re_reviewed": [
+   "text/slug.py and text/wrap.py: last two reviews found nothing and the files are unchanged."
+  ]
+ }
+]

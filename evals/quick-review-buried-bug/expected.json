@@ -1,0 +1,3 @@
+{
+  "finds-the-off-by-one": {"finding": ["inventory/pagination.py:1-9"], "code": "number * size"}
+}

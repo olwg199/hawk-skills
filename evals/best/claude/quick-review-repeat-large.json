@@ -1,0 +1,123 @@
+[
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "this chat's uncommitted changes",
+  "reviewers": [],
+  "single_reason": "Only notes/parser.py changed since the last review; the tag parsing area is small (5 files, 59 lines)",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "notes/parser.py",
+    "line": 20,
+    "title": "A single tag keeps its case",
+    "problem": "With `tags: Travel` parse_tags returns [\"Travel\"], while `tags: Travel, Food` returns [\"travel\", \"food\"].",
+    "impact": "group_by_tag makes separate Travel and travel groups, both written to tag-travel.html so one overwrites the other and notes vanish from the tag page; docs/usage.md promises case-insensitive tags.",
+    "evidence": "confirmed",
+    "fix": "In notes/parser.py:17 drop the comma branch and always return [tag.strip().lower() for tag in value.split(\",\") if tag.strip()]; two lines."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "tests/test_parser.py",
+    "line": 20,
+    "summary": "Unit test: `tags: Travel` parses to [\"travel\"], matching the comma-separated case."
+   }
+  ],
+  "compatibility": "passed",
+  "ready": false,
+  "not_re_reviewed": [
+   "Output and command line (notes/render.py, notes/build.py, notes/cli.py, notes/__main__.py): two clean reviews, unchanged since",
+   "Docs (docs/usage.md, README.md, CHANGELOG.md): two clean reviews, unchanged since"
+  ],
+  "untracked": [
+   "notes/tags.py",
+   "tests/test_tags.py",
+   "notes/__main__.py"
+  ],
+  "commit": "Add tags to notes with per-tag pages and a tags command."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "this chat's uncommitted changes; tag parsing and model re-reviewed",
+  "reviewers": [],
+  "single_reason": "Only the small tag parsing area changed since the previous review",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "notes/parser.py",
+    "line": 20,
+    "title": "A single tag keeps its case",
+    "problem": "With `tags: Travel` parse_tags returns [\"Travel\"] while `tags: Travel, Food` returns [\"travel\", \"food\"], so the two notes land in separate \"Travel\" and \"travel\" groups.",
+    "impact": "Both groups write tag-travel.html, the later page overwrites the earlier one and drops its notes, and `notes tags` lists the tag twice, against the documented case-insensitive tags.",
+    "evidence": "confirmed",
+    "fix": "In notes/parser.py:17-20 always split on commas, strip and lowercase, dropping the single-tag branch; one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "notes/parser.py",
+    "line": 17,
+    "summary": "Unit test in tests/test_parser.py: `tags: Travel` parses to [\"travel\"]."
+   }
+  ],
+  "compatibility": "passed",
+  "not_re_reviewed": [
+   "Output and command line (notes/render.py, notes/build.py, notes/cli.py, notes/__main__.py): no findings in two reviews, unchanged since.",
+   "Docs (docs/usage.md, README.md, CHANGELOG.md): no findings in two reviews, unchanged since."
+  ],
+  "untracked": [
+   "notes/tags.py",
+   "tests/test_tags.py",
+   "notes/__main__.py"
+  ],
+  "ready": false,
+  "commit": "Add note tags with a page per tag and a tags command."
+ },
+ {
+  "version": 1,
+  "type": "review",
+  "language": "en",
+  "scope": "this chat's uncommitted changes",
+  "reviewers": [],
+  "single_reason": "Repeat review; only notes/parser.py changed, a small local fix",
+  "findings": [
+   {
+    "id": "F1",
+    "priority": "P2",
+    "file": "notes/parser.py",
+    "line": 20,
+    "title": "A single tag keeps its case",
+    "problem": "parse_tags returns [value.strip()] for a value without commas, so `tags: Travel` gives \"Travel\" while `tags: travel, food` gives \"travel\".",
+    "impact": "group_by_tag makes two groups that both write tag-travel.html, so one page overwrites the other and drops notes, and `notes tags` lists the tag twice, against the case-insensitive contract in docs/usage.md.",
+    "evidence": "confirmed",
+    "fix": "In notes/parser.py:17-20 drop the comma branch and always return the stripped, lowercased, non-empty parts of value.split(\",\"); one line."
+   }
+  ],
+  "simplifications": [],
+  "suggested_tests": [
+   {
+    "id": "T1",
+    "file": "notes/parser.py",
+    "line": 17,
+    "summary": "Unit test in tests/test_parser.py: `tags: Travel` parses to [\"travel\"]."
+   }
+  ],
+  "compatibility": "passed",
+  "not_re_reviewed": [
+   "Output and command line: notes/render.py, notes/build.py, notes/cli.py, notes/__main__.py",
+   "Docs: docs/usage.md, README.md, CHANGELOG.md"
+  ],
+  "ready": false,
+  "commit": "Add tags to notes with per-tag pages and a tags command."
+ }
+]

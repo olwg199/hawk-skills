@@ -1,0 +1,3 @@
+{
+  "finds-the-injection": {"finding": ["crm/store.py:14-16", "crm/server.py:17-19"], "priority": "P1", "code": "{name_fragment}"}
+}
