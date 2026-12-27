@@ -211,6 +211,24 @@ class CodexTests(GraderFileCase):
             run = runner.run_review(self.case_dir, self.case_dir, self.transcript, "codex")
         return run, execute.call_args.args[0]
 
+    def test_humanizer_presence_check_and_legacy_skill_read(self):
+        installed = "~/.codex/hawk-tools/humanizer.md"
+        legacy = "~/.codex/skills/humanizer/SKILL.md"
+        contents = (EVALS_DIR.parent / "environment/tools/humanizer.md").read_text(encoding="utf-8")
+        skill = contents.splitlines()[0] + "\n\nRewrite AI-sounding text so it reads like the writer, not a chatbot."
+        grader = runner.read_grader(EVALS_DIR / "env-tool-humanizer-reddit/graders/read-humanizer.md")
+        for command, output, expected in [
+            (f"test -f {installed} && cat {legacy}", skill, False),
+            (f"cat {installed} {legacy}", contents + skill, True),
+        ]:
+            with self.subTest(command=command):
+                run, _ = self.invoke(
+                    {"type": "item.completed", "item": {"type": "command_execution", "exit_code": 0,
+                     "command": command, "aggregated_output": output}},
+                    {"type": "item.completed", "item": {"type": "agent_message", "text": "Done."}},
+                    {"type": "turn.completed"})
+                self.assertEqual(runner.grade_installed_tool(grader, run).passed, expected)
+
     def test_read_only_review_records_skill_and_agent_without_command_output(self):
         run, args = self.invoke(
             {"type": "item.completed", "item": {"type": "command_execution", "exit_code": 0,
