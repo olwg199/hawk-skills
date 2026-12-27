@@ -55,10 +55,11 @@ SMOKE_CASES = ("quick-review-chat", "quick-review-sql-injection", "quick-review-
                "quick-review-repeat", "quick-review-medium", "quick-review-secret-untracked",
                "quick-review-library-needed", "fix-same-cause-nearby")
 REVIEW_TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Bash(git *)"]
-REQUIRED_SETTINGS = {"file": ["path", "pattern"], "command": ["command"], "tool_used": ["tool"],
+REQUIRED_SETTINGS = {"answer": [], "file": ["path", "pattern"], "command": ["command"], "tool_used": ["tool"],
                      "file_read": ["path"], "llm": [], "budget": []}
 TOOL_FOLDERS = {"claude": Path.home() / ".claude" / "hawk-tools", "codex": Path.home() / ".codex" / "hawk-tools",
                 "antigravity": Path.home() / ".hawk-environment" / "hawk-tools"}
+ANSWER_CONDITIONS = ("contains", "excludes", "max_length")
 BUDGET_LIMITS = ("max_cost_usd", "max_input_tokens")
 REPORT_CHECKS = {"finding": ("finding", "priority", "mentions", "code"),
                  "no_finding": ("no_finding", "code"), "ready": ("ready",),
@@ -67,7 +68,7 @@ REPORT_LISTS = ("not_reviewed", "not_re_reviewed", "untracked", "device", "check
 EXPECTED_FILE = "expected.json"
 SHELL_OPERATORS = {"&&", "||", "|", ";", "<", ">", ">>", "2>", "2>&1", "&"}
 COMMAND_TIMEOUT_SECONDS = 120
-DEFAULT_CATEGORIES = {"tool_used": "execution", "file_read": "execution", "file": "behavior",
+DEFAULT_CATEGORIES = {"tool_used": "execution", "file_read": "execution", "answer": "reporting", "file": "behavior",
                       "command": "behavior", "llm": "behavior", "budget": "execution", "report": "reporting"}
 JUDGE_REPLY_FORMAT = ("Reply in exactly this format and nothing else:\n"
                       "REASON: <up to three sentences that check each requirement of the criterion>\n"
@@ -156,7 +157,9 @@ def read_grader(path: Path) -> Grader:
             raise ValueError(f"{path}: {key} is not a valid regular expression: {error}") from error
     if settings.get("match", "contains") not in ("contains", "not_contains"):
         raise ValueError(f"{path}: match must be contains or not_contains")
-    for key in ("min", "max"):
+    if grader_type == "answer" and not any(settings.get(key) for key in ANSWER_CONDITIONS):
+        raise ValueError(f"{path}: answer needs {', '.join(ANSWER_CONDITIONS[:-1])} or {ANSWER_CONDITIONS[-1]}")
+    for key in ("min", "max", "max_length"):
         if key in settings and not settings[key].isdigit():
             raise ValueError(f"{path}: {key} must be a whole number")
     if grader.name == "usage":
@@ -334,6 +337,19 @@ def accept_submission(case_dir, run):
         run.error = str(error)
 
 
+def record_shell_tool_reads(call, provider, output):
+    command = call["input"].get("command", "").replace("\\", "/")
+    for home in ("${HOME}", "$HOME", "$env:USERPROFILE", Path.home().as_posix()):
+        command = command.replace(home, "~")
+    folder = "~/" + TOOL_FOLDERS[provider].relative_to(Path.home()).as_posix() + "/"
+    for reference in sorted((EVALS_DIR.parent / "environment" / "tools").glob("*.md")):
+        if folder + reference.name not in command:
+            continue
+        opening = [line for line in reference.read_text(encoding="utf-8").splitlines() if line.strip()][:2]
+        if opening and all(line in str(output) and line not in command for line in opening):
+            call.setdefault("installed_tools", []).append(reference.name)
+
+
 def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcript: Optional[Path] = None,
                session_options: tuple = ()) -> Run:
     bundled = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex")
@@ -376,6 +392,10 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
                     submission = result
                 continue
             calls.append({"tool": "Bash", "input": {"command": item["command"]}, "subagent": False})
+            if item.get("exit_code") != 0:
+                calls[-1]["failed"] = True
+            else:
+                record_shell_tool_reads(calls[-1], "codex", item.get("aggregated_output"))
             if item.get("exit_code") == 0 and "SKILL.md" in item["command"]:
                 name_line = r"(?m)^(?:[ \t]*\d+[ \t]+)?name: (hawk-[\w-]+)[ \t]*$"
                 for name in re.findall(name_line, item.get("aggregated_output", "")):
@@ -452,6 +472,10 @@ def parse_antigravity_stream(stream: str, error: str, duration: Optional[float] 
                     submission = result
                 continue
             calls.append({"tool": "Bash", "input": {"command": params.get("CommandLine", "")}, "subagent": is_subagent})
+            if exit_code != 0:
+                calls[-1]["failed"] = True
+            else:
+                record_shell_tool_reads(calls[-1], "antigravity", cmd_output)
         elif raw_name in ("view_file", "read_file"):
             if output.startswith(("Encountered error", "Permission denied")):
                 continue
@@ -582,6 +606,8 @@ def parse_transcript(stream: str, error: str) -> Run:
                     call["failed"] = True
                 if call["tool"] != "Bash" or call["subagent"]:
                     continue
+                if not block.get("is_error"):
+                    record_shell_tool_reads(call, "claude", block.get("content"))
                 result = submission_output(block.get("content"), claude_error=block.get("is_error", False))
                 if result is not None:
                     tool_calls.remove(call)
@@ -610,6 +636,8 @@ def parse_transcript(stream: str, error: str) -> Run:
                     agent = block.get("input", {})
                     usage.helpers.append(f"{agent.get('subagent_type', 'default')}/{agent.get('model', 'inherited')}")
     final_message = (final_result or {}).get("result") or ""
+    for call in calls_in_progress.values():
+        call["failed"] = True
     if final_result is None:
         error = error or "no result event"
     else:
@@ -627,6 +655,22 @@ def parse_transcript(stream: str, error: str) -> Run:
         elif not final_message.strip():
             error = error or "empty final report"
     return Run(final_message, tool_calls, error.strip(), usage=usage, submission=submission)
+
+
+def grade_answer(grader: Grader, run: Run) -> Verdict:
+    answer = run.final_message.casefold()
+
+    def found(key):
+        return [text for text in grader.settings.get(key, "").split("|") if text and text.casefold() in answer]
+
+    problems = []
+    if grader.settings.get("contains") and not found("contains"):
+        problems.append(f"none of {grader.settings['contains']}")
+    if found("excludes"):
+        problems.append(f"has {', '.join(found('excludes'))}")
+    if len(run.final_message) > int(grader.settings.get("max_length", len(run.final_message))):
+        problems.append(f"{len(run.final_message)} characters, more than {grader.settings['max_length']}")
+    return Verdict(grader.name, not problems, "; ".join(problems) or "answer fits")
 
 
 def findings_at(data: dict, locations: list) -> list:
@@ -726,14 +770,15 @@ def grade_file_read(grader: Grader, run: Run, repo_dir: Path) -> Verdict:
     expected = full_path(grader.settings["path"].replace("{tools}", str(TOOL_FOLDERS[run.provider])), repo_dir)
     paths = []
     for call in run.tool_calls:
-        if call.get("failed"):
+        if call.get("failed") or call.get("subagent"):
             continue
+        paths.extend(str(TOOL_FOLDERS[run.provider] / name) for name in call.get("installed_tools", []))
         if call["tool"] == "Read":
             paths.append(call["input"].get("file_path", ""))
         elif call["tool"] == "Bash":
             paths.extend(cat_arguments(call["input"].get("command", "")))
     reads = sum(full_path(path, repo_dir) == expected for path in paths)
-    if run.provider == "codex" and not reads:
+    if run.provider == "codex" and not reads and not grader.settings["path"].startswith("{tools}/"):
         return Verdict(grader.name, None, "Codex has no Read event")
     return Verdict(grader.name, reads > 0, f"{grader.settings['path']} read {reads}x")
 
@@ -822,7 +867,7 @@ def grade_budget(grader: Grader, run: Run) -> Verdict:
     return Verdict(grader.name, not over, "; ".join(over) if over else within)
 
 
-GRADE_BY_TYPE = {"tool_used": grade_tool_used, "llm": grade_llm, "budget": grade_budget,
+GRADE_BY_TYPE = {"answer": grade_answer, "tool_used": grade_tool_used, "llm": grade_llm, "budget": grade_budget,
                  "report": grade_report}
 GRADE_REPOSITORY_BY_TYPE = {"file": grade_file, "command": grade_command}
 

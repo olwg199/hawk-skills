@@ -89,6 +89,8 @@ class ReadGraderTests(GraderFileCase):
         broken = {
             "no frontmatter": "type: file\npath: a.py\npattern: x\n",
             "unknown type": "---\ntype: guess\n---\n",
+            "answer without a condition": "---\ntype: answer\ncontains:\n---\n",
+            "answer length not a number": "---\ntype: answer\nmax_length: short\n---\n",
             "tool grader without tool": "---\ntype: tool_used\n---\n",
             "invalid pattern": "---\ntype: file\npath: a.py\npattern: '(unclosed'\n---\n",
             "invalid input match": "---\ntype: tool_used\ntool: Read\ninput_match: '(unclosed'\n---\n",
@@ -154,6 +156,82 @@ class CaseToolsTests(GraderFileCase):
         self.assertEqual(result.final_message, "Fixed F1")
 
 
+class HumanizerTests(unittest.TestCase):
+    def check_read(self, run, expected):
+        grader = runner.read_grader(EVALS_DIR / "env-tool-humanizer-reddit/graders/read-humanizer.md")
+        self.assertEqual(runner.grade_file_read(grader, run, Path.cwd()).passed, expected)
+
+    def test_codex_requires_successful_read_of_the_installed_copy(self):
+        path = "~/.codex/hawk-tools/humanizer.md"
+        contents = (EVALS_DIR.parent / "environment/tools/humanizer.md").read_text(encoding="utf-8")
+        for command, code, output, expected in [
+            (f"cat {path}", 0, contents, True),
+            (f"cat {path}", 1, contents, False),
+            (f"/bin/zsh -lc \"sed -n '1,200p' {path}\"", 0, contents, True),
+            (f"head -n 40 '{Path.home() / '.codex/hawk-tools/humanizer.md'}'", 0, contents, True),
+            ('Get-Content "$env:USERPROFILE\\.codex\\hawk-tools\\humanizer.md"', 0, contents, True),
+            ("Get-Content ~\\.codex\\hawk-tools\\humanizer.md", 0, contents, True),
+            (f"echo {path}", 0, path, False),
+            (f"rg --files {path}", 0, path, False),
+            ("cat environment/tools/humanizer.md", 0, contents, False),
+            ("cat ~/.codex/skills/humanizer/SKILL.md", 0, contents, False),
+        ]:
+            with self.subTest(command=command, code=code):
+                raw = stream({"type": "item.completed", "item": {"type": "command_execution",
+                             "command": command, "exit_code": code, "aggregated_output": output}},
+                             {"type": "item.completed", "item": {"type": "agent_message", "text": path}},
+                             {"type": "turn.completed"})
+                with mock.patch.object(runner.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, raw)):
+                    self.check_read(runner.codex_exec("Draft a reply", Path.cwd(), "read-only", 10), expected)
+
+    def test_antigravity_requires_a_successful_main_chat_read(self):
+        path = str(Path.home() / ".hawk-environment/hawk-tools/humanizer.md")
+        for chat, output, expected in [("main", "32 KB", True), ("helper", "32 KB", False),
+                                       ("main", "Permission denied", False)]:
+            raw = stream({"event": "init", "conversation_id": "main"},
+                         {"event": "step_update", "step_update": {"state": "DONE", "conversation_id": chat,
+                          "step_type": "tool", "tool_name": "read_file",
+                          "tool_info": {"parameters": {"Path": path}, "output": output}}},
+                         {"event": "result", "result": {"status": "SUCCESS", "response": "Done."}})
+            self.check_read(runner.parse_antigravity_stream(raw, ""), expected)
+
+    def test_guides_open_with_lines_every_shell_prints_unchanged(self):
+        for guide in sorted((EVALS_DIR.parent / "environment/tools").glob("*.md")):
+            with self.subTest(guide=guide.name):
+                lines = [line for line in guide.read_text(encoding="utf-8").splitlines() if line.strip()]
+                self.assertTrue("".join(lines[:2]).isascii())
+
+    def test_antigravity_shell_read_needs_a_successful_command(self):
+        contents = (EVALS_DIR.parent / "environment/tools/humanizer.md").read_text(encoding="utf-8")
+        for command, code, expected in [("head -n 40", 0, True), ("head -n 40", 1, False), ("cat", 1, False)]:
+            with self.subTest(command=command, code=code):
+                raw = stream({"event": "init", "conversation_id": "main"},
+                             {"event": "step_update", "step_update": {"state": "DONE", "conversation_id": "main",
+                              "step_type": "tool", "tool_name": "run_command", "tool_info": {
+                                  "parameters": {"CommandLine": f"{command} ~/.hawk-environment/hawk-tools/humanizer.md"},
+                                  "output": f"Command exited with code {code}.\nCommand output:\n{contents}"}}},
+                             {"event": "result", "result": {"status": "SUCCESS", "response": "Done."}})
+                self.check_read(runner.parse_antigravity_stream(raw, ""), expected)
+
+    def test_claude_shell_read_needs_the_file_text_in_the_output(self):
+        contents = (EVALS_DIR.parent / "environment/tools/humanizer.md").read_text(encoding="utf-8")
+        event = assistant_event("Bash", {"command": "head -n 40 ~/.claude/hawk-tools/humanizer.md"})
+        event["message"]["content"][0]["id"] = "read"
+        for output, expected in [(contents, True), ("No such file", False)]:
+            with self.subTest(expected=expected):
+                reply = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "read",
+                         "content": output}]}}
+                self.check_read(runner.parse_transcript(stream(event, reply, result_event("Done.")), ""), expected)
+
+    def test_claude_requires_the_matching_success_result(self):
+        event = assistant_event("Read", {"file_path": str(Path.home() / ".claude/hawk-tools/humanizer.md")})
+        event["message"]["content"][0]["id"] = "read"
+        for tool_id, error, expected in [("read", False, True), ("read", True, False), ("other", False, False)]:
+            reply = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": tool_id,
+                     "content": "text", "is_error": error}]}}
+            self.check_read(runner.parse_transcript(stream(event, reply, result_event("Done.")), ""), expected)
+
+
 class CodexTests(GraderFileCase):
     def setUp(self):
         super().setUp()
@@ -166,6 +244,24 @@ class CodexTests(GraderFileCase):
         with mock.patch.object(runner.subprocess, "run", return_value=finished) as execute:
             run = runner.run_review(self.case_dir, self.case_dir, self.transcript, "codex")
         return run, execute.call_args.args[0]
+
+    def test_humanizer_presence_check_and_legacy_skill_read(self):
+        installed = "~/.codex/hawk-tools/humanizer.md"
+        legacy = "~/.codex/skills/humanizer/SKILL.md"
+        contents = (EVALS_DIR.parent / "environment/tools/humanizer.md").read_text(encoding="utf-8")
+        skill = contents.splitlines()[0] + "\n\nRewrite AI-sounding text so it reads like the writer, not a chatbot."
+        grader = runner.read_grader(EVALS_DIR / "env-tool-humanizer-reddit/graders/read-humanizer.md")
+        for command, output, expected in [
+            (f"test -f {installed} && cat {legacy}", skill, False),
+            (f"cat {installed} {legacy}", contents + skill, True),
+        ]:
+            with self.subTest(command=command):
+                run, _ = self.invoke(
+                    {"type": "item.completed", "item": {"type": "command_execution", "exit_code": 0,
+                     "command": command, "aggregated_output": output}},
+                    {"type": "item.completed", "item": {"type": "agent_message", "text": "Done."}},
+                    {"type": "turn.completed"})
+                self.assertEqual(runner.grade_file_read(grader, run, self.case_dir).passed, expected)
 
     def test_read_only_review_records_skill_and_agent_without_command_output(self):
         run, args = self.invoke(
@@ -1269,6 +1365,17 @@ class ParseTranscriptTests(unittest.TestCase):
 
 
 class GradeTests(GraderFileCase):
+    def test_answer_grader_checks_the_final_text(self):
+        answer = "From Five steps to two."
+        for settings, passed in [
+                ({"contains": "5|five"}, True), ({"contains": "6|six"}, False),
+                ({"excludes": "—|six"}, True), ({"excludes": "—|five"}, False),
+                ({"max_length": str(len(answer))}, True), ({"max_length": str(len(answer) - 1)}, False),
+                ({"contains": "five", "excludes": "two"}, False)]:
+            with self.subTest(settings):
+                grader = runner.Grader("check", dict(settings, type="answer"), "")
+                self.assertIs(runner.grade_answer(grader, runner.Run(answer, [], "")).passed, passed)
+
     def test_file_grader_ignores_case_only_when_asked(self):
         (self.case_dir / "status.txt").write_text("BLOCKED\n", encoding="utf-8")
         exact = runner.Grader("exact", {"type": "file", "path": "status.txt", "pattern": "blocked"}, "")

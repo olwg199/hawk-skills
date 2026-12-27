@@ -10,14 +10,17 @@ needed; on Windows, call `python` instead of `python3`.
 
 ```sh
 python3 evals/run.py --provider codex quick-review-chat quick-review-chat-all
+python3 evals/run.py --provider codex env-tool-humanizer-reddit env-tool-humanizer-x env-tool-humanizer-article
 python3 evals/run.py --provider claude quick-review-clean-diff
 python3 evals/run.py --provider antigravity --model gemini-4-neon-medium quick-review-clean-diff
 python3 evals/run.py --provider antigravity --model gemini-4-neon-medium env-tool-doc-writing env-tool-code-clarity env-tool-project-setup env-rule-discussion-no-edit env-rule-post-compact
 python3 evals/run.py --runs 3 --accept quick-review-clean-diff quick-review-medium
 ```
 
-The `env-*` cases test installed global rules and `{tools}/*.md` loading in fresh chats (doc/code/project-setup tool
-triggers, discussion no-edit + structured questions, and post-compaction re-reading). They do not use `submit-review.py`.
+The `env-*` cases test installed global rules and `{tools}/*.md` loading in fresh chats. They do not use `submit-review.py`.
+The Humanizer cases ask for a Reddit reply, an X post and a blog edit without naming the tool.
+They check that the guide was read, the facts from the prompt stayed and listed AI phrases, invented details
+and, in the English cases, dashes are absent. They do not judge style or catch an invention worded differently, so read the answers too.
 
 Claude is the default. The selected CLI also judges written answers; Claude judges with Sonnet and no tools or
 MCP servers, though it still loads the user's `CLAUDE.md`. Antigravity uses `agy -p` with `--output-format stream-json`,
@@ -133,15 +136,22 @@ Each case builds its repository in `scaffold.py`: a `build(repo)` function that 
 `claude plugin eval`, which runs scaffolds as Bash, builds the same repository.
 
 The `runs` and `timeout_seconds` settings in `case.yaml` control repetition and task timeout. Graders use
-`command`, `file` or `llm` for behavior and `tool_used`, `file_read` and `budget` for execution by default.
+`command`, `file` or `llm` for behavior, `answer` for reporting and `tool_used`, `file_read` and `budget` for
+execution by default.
 Set `category` in a grader when its purpose differs. Categories do not affect pass criteria.
 A `tool_used` grader's `tool` may name several tools, as in `Read|Bash`, when either one counts. Its `input_match`
 is the exact skill name for `Skill` and a pattern searched in the call's input for other tools.
 
 To check that an agent opened a file, use `file_read`, never `tool_used`: it compares the full path of every
-successful `Read` call and `cat` argument with `path`, which is relative to the case repository or starts with
-`{tools}/` for the provider's folder of tool instructions. On Codex it is unsupported when no `cat` argument matches.
+successful `Read` call and `cat` argument of the main chat with `path`, which is relative to the case repository or
+starts with `{tools}/` for the provider's folder of tool instructions. For a `{tools}/` file any shell command counts
+when it names the installed path and prints the first two nonempty lines of the shared file,
+which stay ASCII because Windows PowerShell garbles other characters. For a repository file
+Codex is unsupported when no `cat` argument matches. The check cannot show how much of the file the model used.
 Quick Review needs no such check, because the [start number](submit-review.md#review) already requires its rules.
+
+An `answer` grader checks the final text without a pattern or a model, ignoring case: `contains` needs one of the
+texts separated by `|`, `excludes` allows none of them and `max_length` limits the characters. Check one fact per grader.
 
 A `command` grader runs one program without a shell, so `&&`, pipes and redirects are rejected; `python3` runs
 the runner's own Python. A `budget` grader sets `max_cost_usd`, `max_input_tokens` or both, and fails a run that

@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: env-tool-humanizer-reddit
+description: Check that a fresh chat reads the installed Humanizer when asked to draft or edit an English Reddit reply.
+tags: [environment]
+runs: 1
+plugins: ["../.."]
+execution:
+  max_turns: 10
+  timeout_seconds: 180
+  allowed_tools: [Read]
+context:
+  scaffold_script: scaffold.sh
