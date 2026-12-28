@@ -62,7 +62,9 @@ def start_number(rules):
 def start():
     rules = review_rules()
     return (f"{rules}\n===== End of the review rules =====\n\n"
-            "If any file above is cut, read the rest of it from its path.\n"
+            "If any file above is cut, read the rest of it from its path. If the format below is cut, run "
+            "--guide review.\n\n"
+            f"{guide('review')}\n"
             f"Start number: {start_number(rules)}\n")
 
 
@@ -101,7 +103,7 @@ def main():
     parser = argparse.ArgumentParser(description="Submit a review or fix as UTF-8 JSON from the project root. Defaults to stdin.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--start", action="store_true",
-                       help="print the review rules and the start number a review needs, without reading stdin")
+                       help="print the review rules, the submission format and the start number, without reading stdin")
     modes.add_argument("--read", metavar="REVIEW_ID", help="load an accepted review from this project")
     modes.add_argument("--eval", action="store_true", help="send the accepted record to the eval runner without writing")
     modes.add_argument("--guide", choices=("review", "fix"), help="show one submission format without reading stdin")

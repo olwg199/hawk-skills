@@ -70,8 +70,12 @@ class SubmitTests(unittest.TestCase):
                 self.assertNotIn(other, proc.stdout)
         self.assertEqual(list(self.root.glob("hawk-*")), [])
 
-    def test_start_prints_every_review_rule_and_writes_nothing(self):
+    def test_start_prints_every_review_rule_with_the_format_and_writes_nothing(self):
         printed = self.start()
+        guide = subprocess.run([sys.executable, str(TOOL), "--guide", "review"], cwd=self.project, env=self.env,
+                               stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", check=True).stdout
+        self.assertIn('"type":"review"', guide)
+        self.assertIn(guide, printed)
         references = TOOL.parents[1] / "skills" / "hawk-quick-review" / "references"
         for name in ("review-core.md", "workflow.md", "adjudication.md"):
             with self.subTest(name=name):

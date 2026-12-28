@@ -108,13 +108,11 @@ pass may keep pre-existing setup/knowledge issues only when they govern or
 document the reviewed work. Each such finding must identify that connection;
 unrelated existing documentation/setup defects remain excluded.
 
-Always report Knowledge and agent compatibility as `passed`, `blocked`,
-or `not verified` in one line, naming finding IDs or the open question. Known defects mean
-`blocked`; a material unresolved evidence gap within the selected scope means
-`not verified`. Both prevent readiness. Unrelated docs intentionally left unread
-are not a limitation and cannot block readiness. Never list inspected paths; a
-complete applicable static pass with no defects can be `passed`;
-do not imply runtime host execution. For an empty scope, follow the skill's
-[output rules](../SKILL.md#output) and include this status and any compatibility findings.
+Decide the status as the [skill](../SKILL.md#knowledge-and-agent-compatibility-pass) defines
+and report it in one line with the finding IDs or the open question, without the inspected paths.
+Unrelated docs intentionally left unread are not a limitation and cannot block readiness.
+A complete static pass with no defects can be `passed`; do not imply that a host was run.
+For an empty scope, follow the skill's [output rules](../SKILL.md#output) and include any
+compatibility findings.
 Review never repairs files: give exact actions for a user-requested migration,
 `hawk-docs`, or remediation. This is a readiness gate, not a Git hook.

@@ -51,13 +51,13 @@ a reviewer count. Use empty arrays for required collections without entries, omi
 ### Review
 
 Before reviewing, run `python3 "$HOME/.hawk-tools/submit-review.py" --start` from the project root. It prints the
-review rules and a start number. Pass that number as `--start-number` in every review submission, whichever input
-option is used; without it the review is rejected. The number belongs to this project folder and this version of the
-rules, so it works again for later reviews here until the rules change. It shows that the rules were printed, not that
-they were followed.
+review rules, this format and a start number. Add `--start-number <number>` to every review submission, whichever
+input option is used; without it the review is rejected. The number belongs to this project folder and this version of
+the rules, so it works again for later reviews here until the rules change. It shows that the rules were printed, not
+that they were followed.
 
-```sh
-python3 "$HOME/.hawk-tools/submit-review.py" --start-number <number> --input-json '{"version":1,"type":"review","language":"en","scope":"all","reviewers":[],"single_reason":"Direct local check","findings":[],"simplifications":[],"suggested_tests":[],"compatibility":"passed","ready":true,"commit":"Add cart item counting."}'
+```json
+{"version":1,"type":"review","language":"en","scope":"this chat's uncommitted changes","reviewers":[],"single_reason":"One small local change","findings":[{"id":"F1","priority":"P1","file":"shop/cart.py","line":8,"title":"Discount is added","problem":"A 10% discount raises the total by 10%.","impact":"Customers are overcharged.","evidence":"confirmed","fix":"Subtract the discount in shop/cart.py:8; one line."}],"simplifications":[],"suggested_tests":[],"compatibility":"passed","ready":false,"commit":"Apply cart discounts as a reduction."}
 ```
 
 All keys in the example are required except where stated below.
@@ -68,13 +68,15 @@ All keys in the example are required except where stated below.
   reviews or High. Label each unconfirmed setting as requested or unknown. Use `single_reason` only
   when the array is empty, explaining why the main agent worked alone.
 - `findings` entries require `id` (F1…), `priority` (P1–P3), `file`, `line`, `title`, `problem` (trigger and
-  outcome), `impact`, `evidence` (`confirmed` or `inferred`) and `fix` (repair, location and cost).
+  outcome), `impact`, `evidence` (exactly `confirmed` or `inferred`, nothing added) and `fix` (repair, location and
+  cost).
 - `simplifications` (S1…) and `suggested_tests` (T1…) take up to three entries each with `id`, `file`,
   `line` and `summary`. Keep each ID unique.
 - `compatibility` is `passed`, `blocked` or `not verified`. Include `compatibility_note` with the finding IDs
   or open question for the last two. `ready` is a boolean. Findings, unresolved compatibility, an empty
   scope and blocking `limitations` prevent readiness.
-- `commit` is a suggested sentence starting with an uppercase letter and ending in a period.
+- `commit` is one plain-language sentence in the project's commit language (default English) that starts with an
+  uppercase letter and ends with a period, without a conventional-commit prefix, quotes or code formatting.
   For an empty selection omit it and give the skill's message in `empty`. Only blocking compatibility
   findings may accompany that message. Use `blocked` and name those IDs in `compatibility_note`.
   Leave both suggestion lists empty and set `ready` to false.
