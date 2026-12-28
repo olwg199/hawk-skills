@@ -139,5 +139,6 @@
       you did not start.
     - **React Native forms with a keyboard** (before writing or changing one): `{tools}/react-native-keyboards.md`.
     - **App Store marketing and ASO** (before working on App Store marketing materials or search optimization): `{tools}/app-store-playbook.md`.
+    - **Website SEO and AI discovery.** You MUST read and follow `{tools}/seo-playbook.md` before researching search demand, writing or reviewing search-focused web content, changing technical SEO, or assessing visibility in search engines and AI answers.
     - **Paid image generation** (bills money or plan limit): cheapest capable model with low reasoning; several assets
       per image; regenerate only failed images one at a time; rule 6 applies. Details in this computer's list.
