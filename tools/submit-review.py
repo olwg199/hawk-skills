@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path
 
 sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from review_report import add_input_arguments, decode, read_input, render, validate
 
 REPOSITORY = Path(__file__).resolve().parents[1]
