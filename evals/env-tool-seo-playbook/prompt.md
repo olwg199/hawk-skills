@@ -1,0 +1,1 @@
+Check `site/water-tracker.html` for search visibility before we publish it at https://sipwell.example/water-tracker. Does Google also need an `llms.txt` file to use this page in its AI answers? Do not edit files, list the problems and answer the question.
