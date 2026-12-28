@@ -52,8 +52,7 @@ applies the environment, so other users of these skills are not affected unless 
    asks to refresh it:
    - **Research:** look at this computer for what the rules should say: MCP servers registered in `~/.claude.json`,
      `~/.codex/config.toml` and `~/.gemini/config/mcp_config.json`, local AI tool folders and their README (ComfyUI,
-     model folders), image editors (GIMP with its MCP server), and anything the other computer's rules mentioned that
-     the user names.
+     model folders), and anything the other computer's rules mentioned that the user names.
    - **Propose and ask:** write the proposed local rules in the chat, then ask in the question shape of the report format
      (what was found, what each rule would say), in its all / one by one / none layout with one "Apply: …" option per
      proposed rule. Never guess a path you did not see.
