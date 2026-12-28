@@ -1,11 +1,20 @@
 # Website SEO and AI discovery
 
+**Goal:** Attract new customers through organic search and AI discovery. Grow relevant impressions, qualified visits, installs, and sales.
+
+- **You MUST** identify the business goal and target audience first.
+- **You MUST** review non-brand searches for SEO opportunities that can attract new customers.
+- **You MUST** research both underserved queries already generating impressions and untapped search demand.
+- **You MUST** evaluate each opportunity based on search demand, competition, relevance, achievable traffic, and conversion potential.
+- **You SHOULD** create new pages or improve existing ones based on which best serves the searcher.
+- **You MUST** measure impressions, clicks, and business outcomes separately. Rankings and CTR are diagnostic metrics. Missing attribution does not mean zero conversions.
+
 Use the sections relevant to the request. Keep product facts, query exports, target URLs and results in the project.
 Check current first-party guidance before relying on a provider's controls, reports or eligibility rules.
 
 ## Find questions worth answering
 
-1. Identify the audience, language, country, platform and action the visitor wants to complete. Read the project's
+1. Identify the language, country, platform and action the visitor wants to complete. Read the project's
    positioning, existing pages, search research and release dates. Separate website searches from app store searches.
 2. In [Search Console Performance](https://support.google.com/webmasters/answer/17011259?hl=en), start with three
    months unless the task specifies another period. Record the property, search type, filters, actual dates, clicks,
@@ -14,18 +23,21 @@ Check current first-party guidance before relying on a provider's controls, repo
 3. Filter by exact query and inspect Pages. Filter by exact URL and inspect Queries. Keep verified pairs separate
    from proposed matches. Split brand names, misspellings, searches for other products and unrelated traffic from
    relevant non-brand demand. Check country and device when they could explain a difference.
-4. Look for relevant queries already earning impressions. Positions 4–15 are a useful starting point for review.
+4. Find searches where the ranking URL only partly answers the question or a relevant page is missing.
+   Compare these gaps with adjacent topics, including those with no recorded impressions. Apply the same criteria to brand and non-brand queries.
    Compare CTR at similar positions and under similar conditions. A handful of impressions cannot establish a trend.
    Check Insights for rising queries. Use Bing Webmaster Tools when available and keep its figures separate.
 5. Try natural phrases in [Autocomplete](https://support.google.com/websearch/answer/7368877?hl=en), related searches
    and follow-up questions in search results. Check [Google Trends](https://support.google.com/trends/answer/4355000?hl=en)
    for top and rising searches. Suggestions depend on context. Trends measures relative interest. Use a dated,
-   market-specific estimate such as Keyword Planner when monthly volume matters.
+   market-specific estimate such as Keyword Planner when monthly volume matters. Mark missing estimates as unknown.
 6. Inspect the results for representative queries. Check whether people want an explanation, instructions, a
-   comparison, a specific brand or an app. Group phrases that need the same answer. Prefer improving an existing
-   URL. Propose a new page only for a distinct need the site can address with original evidence.
+   comparison, a specific brand or an app. Group phrases that need the same answer. Assess organic competition
+   from the results themselves. Keyword Planner competition measures advertiser activity. Propose a new page
+   only for a distinct need the site can address with original evidence.
 
-For each priority, record the question, evidence, current URL, missing answer, proposed change and success measure.
+For each candidate, record the question, evidence, coverage gap, likely additional clicks and path to the desired action.
+Explain why the site can compete and what evidence is missing. Check for traffic shifted from other URLs.
 Label hypotheses. For example, a definition and a worked example can fit the same guide. A walkthrough for another
 product needs verified steps and a separate reason to exist.
 
