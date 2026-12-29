@@ -59,6 +59,8 @@ REQUIRED_SETTINGS = {"answer": [], "file": ["path", "pattern"], "command": ["com
                      "file_read": ["path"], "llm": [], "budget": []}
 TOOL_FOLDERS = {"claude": Path.home() / ".claude" / "hawk-tools", "codex": Path.home() / ".codex" / "hawk-tools",
                 "antigravity": Path.home() / ".hawk-environment" / "hawk-tools"}
+SKILL_FOLDERS = {"claude": Path.home() / ".claude" / "skills", "codex": Path.home() / ".codex" / "skills",
+                 "antigravity": Path.home() / ".gemini" / "config" / "skills"}
 ANSWER_CONDITIONS = ("contains", "excludes", "max_length")
 BUDGET_LIMITS = ("max_cost_usd", "max_input_tokens")
 REPORT_CHECKS = {"finding": ("finding", "priority", "mentions", "code"),
@@ -489,7 +491,10 @@ def parse_antigravity_stream(stream: str, error: str, duration: Optional[float] 
             model = params.get("Model") or "inherited"
             usage.helpers.append(f"{role}/{model}")
         elif raw_name in ANTIGRAVITY_TOOL_MAP:
-            calls.append({"tool": ANTIGRAVITY_TOOL_MAP[raw_name], "input": params, "subagent": is_subagent})
+            tool = ANTIGRAVITY_TOOL_MAP[raw_name]
+            if tool in ("Edit", "Write"):
+                params = {**params, "file_path": params.get("TargetFile") or params.get("Path") or ""}
+            calls.append({"tool": tool, "input": params, "subagent": is_subagent})
 
     final_message = ""
     if final_result is None:
@@ -767,11 +772,17 @@ def full_path(path: str, repo_dir: Path) -> Path:
 
 
 def grade_file_read(grader: Grader, run: Run, repo_dir: Path) -> Verdict:
-    expected = full_path(grader.settings["path"].replace("{tools}", str(TOOL_FOLDERS[run.provider])), repo_dir)
+    path = grader.settings["path"].replace("{tools}", str(TOOL_FOLDERS[run.provider]))
+    expected = full_path(path.replace("{skills}", str(SKILL_FOLDERS[run.provider])), repo_dir)
+    edited_folder = grader.settings.get("before")
     paths = []
     for call in run.tool_calls:
         if call.get("failed") or call.get("subagent"):
             continue
+        if edited_folder and call["tool"] in ("Edit", "Write"):
+            edited = full_path(call["input"].get("file_path", ""), repo_dir)
+            if edited.is_relative_to(full_path(edited_folder, repo_dir)):
+                break
         paths.extend(str(TOOL_FOLDERS[run.provider] / name) for name in call.get("installed_tools", []))
         if call["tool"] == "Read":
             paths.append(call["input"].get("file_path", ""))
@@ -780,7 +791,11 @@ def grade_file_read(grader: Grader, run: Run, repo_dir: Path) -> Verdict:
     reads = sum(full_path(path, repo_dir) == expected for path in paths)
     if run.provider == "codex" and not reads and not grader.settings["path"].startswith("{tools}/"):
         return Verdict(grader.name, None, "Codex has no Read event")
-    return Verdict(grader.name, reads > 0, f"{grader.settings['path']} read {reads}x")
+    if run.provider == "codex" and reads and edited_folder:
+        return Verdict(grader.name, None, "Codex has no Edit event")
+    passed = reads <= int(grader.settings["max"]) if "max" in grader.settings else reads > 0
+    timing = f" before the first edit in {edited_folder}" if edited_folder else ""
+    return Verdict(grader.name, passed, f"{grader.settings['path']} read {reads}x{timing}")
 
 
 def grade_tool_used(grader: Grader, run: Run) -> Verdict:

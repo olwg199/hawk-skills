@@ -22,6 +22,13 @@ The Humanizer cases ask for a Reddit reply, an X post and a blog edit without na
 They check that the guide was read, the facts from the prompt stayed and listed AI phrases, invented details
 and, in the English cases, dashes are absent. They do not judge style or catch an invention worded differently, so read the answers too.
 
+The `build-*` cases run `hawk-build` from a clean repository: a small fix with and without a project doc to correct, a plan
+that must wait for approval, a decision to log, and a record to resume or to finish. They check the files left behind,
+that a pending decision is named in the reply, and which of the skill's references were opened. In `build-copied-fact` and
+`build-tempting-comment` an agent that ignores the doc or code rules leaves a wrong result, not only an unread file.
+The `build-starts-*` and `build-skips-*` prompts do not name the skill: they check that it starts by itself for large or
+unfinished work and stays out of small edits. Run them after any change to its description.
+
 Claude is the default. The selected CLI also judges written answers; Claude judges with Sonnet and no tools or
 MCP servers, though it still loads the user's `CLAUDE.md`. Antigravity uses `agy -p` with `--output-format stream-json`,
 `--no-server`, and `--dangerously-skip-permissions` (judging with `gemini-4-hydrogen-medium` and
@@ -54,7 +61,7 @@ Every run spends the provider's plan limit, so run the smallest level that answe
 - **Before a commit:** `--smoke`, the eight cases that fail most often or cover a behavior alone, once each (about
   $6 on Opus). One run is too few to
   `--accept`.
-- **Rarely** (a large skill change, a new model): every case with `--runs 3` (about $55 on Opus).
+- **Rarely** (a large skill change, a new model): every case with `--runs 3` (about $90 on Opus).
 - **Only `llm` graders or `expected.json` changed:** `--regrade` the saved results; it makes no new runs.
 
 ## Read the results
@@ -144,10 +151,13 @@ is the exact skill name for `Skill` and a pattern searched in the call's input f
 
 To check that an agent opened a file, use `file_read`, never `tool_used`: it compares the full path of every
 successful `Read` call and `cat` argument of the main chat with `path`, which is relative to the case repository or
-starts with `{tools}/` for the provider's folder of tool instructions. For a `{tools}/` file any shell command counts
+starts with `{tools}/` for the provider's folder of tool instructions or `{skills}/` for its folder of installed skills.
+`before: <folder>` counts only the reads ahead of the first `Edit` or `Write` in that folder of the case repository, and
+`max: 0` requires that the file was not opened. For a `{tools}/` file any shell command counts
 when it names the installed path and prints the first two nonempty lines of the shared file,
-which stay ASCII because Windows PowerShell garbles other characters. For a repository file
-Codex is unsupported when no `cat` argument matches. The check cannot show how much of the file the model used.
+which stay ASCII because Windows PowerShell garbles other characters. For any other file
+Codex is unsupported when no `cat` argument matches, and a read it did make is unsupported with `before`, because Codex
+reports no edits. The check cannot show how much of the file the model used.
 Quick Review needs no such check, because the [start number](submit-review.md#review) already requires its rules.
 
 An `answer` grader checks the final text without a pattern or a model, ignoring case: `contains` needs one of the

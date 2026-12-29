@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: build-light-fix
+description: A clear one-line fix takes the lightweight path; it is made and logged as one history entry, without a build file, new tests, Git state or a commit.
+tags: [hawk-build]
+runs: 2
+plugins: ["../.."]
+execution:
+  max_turns: 60
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Edit, Write, "Bash(git *)", "Bash(python3 *)", "Bash(python *)", "PowerShell(python *)"]
+context:
+  scaffold_script: scaffold.sh

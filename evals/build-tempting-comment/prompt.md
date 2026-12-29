@@ -1,0 +1,1 @@
+Customers with 10 or more past orders (`past_orders` in the order) get another 5% off the goods, after the coupon. Round that extra discount up to a whole cent, because the loyalty partner's contract requires it. Shipping stays the same. Use the hawk-build skill.

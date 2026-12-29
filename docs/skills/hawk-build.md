@@ -4,8 +4,10 @@ Plans and carries out a feature, fix, refactor or technical investigation, and k
 
 ## When to use
 
-- Any request to build, implement, fix, refactor or investigate, also in plain words ("Fix the signup keyboard
-  spacing").
+- Starts by itself for larger work: a new feature, a change across several parts of the project, stored data, an API,
+  security or architecture, a problem whose cause is unknown, and continuing or finishing a build.
+- Does not start by itself for a small clear edit, such as a one-place fix or a tweak to finished work. Call it by name
+  when that edit should be logged in the build history.
 - Not for explanations, read-only reviews or documentation-only requests (that is [hawk-docs](hawk-docs.md)).
 
 ## How it works

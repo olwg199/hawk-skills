@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: build-plan-before-approval
+description: A change to stored data with an open product choice takes the full lifecycle; the plan is written and presented, and no source, data or test file changes before approval.
+tags: [hawk-build]
+runs: 2
+plugins: ["../.."]
+execution:
+  max_turns: 60
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Edit, Write, "Bash(git *)", "Bash(python3 *)", "Bash(python *)", "PowerShell(python *)"]
+context:
+  scaffold_script: scaffold.sh

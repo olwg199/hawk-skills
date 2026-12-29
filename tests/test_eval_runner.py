@@ -816,7 +816,7 @@ class FixtureTests(unittest.TestCase):
                 runner.build_case(case_dir, Path(root))
                 status = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True,
                                         text=True, check=True).stdout
-                if case_dir.name.startswith("env-"):
+                if case_dir.name.startswith(("env-", "build-")):
                     self.assertEqual(status.strip(), "")
                 else:
                     self.assertTrue(status.strip())
@@ -1496,10 +1496,10 @@ class GradeTests(GraderFileCase):
                 run = runner.Run("report", [{"tool": "Skill", "input": tool_input, "subagent": False}], "")
                 self.assertIs(runner.grade_tool_used(grader, run).passed, passed)
 
-    def grade_read(self, path, *calls, provider="claude"):
+    def grade_read(self, path, *calls, provider="claude", **settings):
         repo_dir = self.case_dir / "code-clarity.md-repo"
         repo_dir.mkdir(exist_ok=True)
-        grader = runner.Grader("read", {"type": "file_read", "path": path}, "")
+        grader = runner.Grader("read", {"type": "file_read", "path": path, **settings}, "")
         return runner.grade_file_read(grader, runner.Run("report", list(calls), "", provider), repo_dir).passed
 
     def test_file_read_grader_compares_the_full_path(self):
@@ -1548,6 +1548,36 @@ class GradeTests(GraderFileCase):
                 self.assertTrue(self.grade_read("{tools}/doc-writing.md", call, provider=provider))
         self.assertFalse(self.grade_read("AGENTS.md", provider="antigravity"))
         self.assertIsNone(self.grade_read("AGENTS.md", provider="codex"))
+
+    def test_file_read_grader_uses_the_skills_folder_of_each_provider(self):
+        folders = {"claude": ".claude/skills", "codex": ".codex/skills", "antigravity": ".gemini/config/skills"}
+        rules = "hawk-build/references/code-clarity.md"
+        for provider, folder in folders.items():
+            with self.subTest(provider):
+                call = {"tool": "Bash", "input": {"command": f"cat ~/{folder}/{rules}"}}
+                self.assertTrue(self.grade_read("{skills}/" + rules, call, provider=provider))
+        other_skill = {"tool": "Bash", "input": {"command": "cat ~/.claude/skills/hawk-docs/references/code-clarity.md"}}
+        self.assertFalse(self.grade_read("{skills}/" + rules, other_skill))
+
+    def test_file_read_grader_with_before_needs_the_read_ahead_of_the_first_edit_in_that_folder(self):
+        read = {"tool": "Read", "input": {"file_path": "rules.md"}}
+        edit = {"tool": "Edit", "input": {"file_path": "shop/orders.py"}}
+        write = {"tool": "Write", "input": {"file_path": "shop/orders.py"}}
+        edit_elsewhere = {"tool": "Edit", "input": {"file_path": "shopping/list.md"}}
+        orders = {"read first": ((read, edit), True), "read after an edit": ((edit, read), False),
+                  "read after a write": ((write, read), False), "never read": ((edit,), False),
+                  "read after an edit elsewhere": ((edit_elsewhere, read), True),
+                  "read after a refused edit": (({**edit, "failed": True}, read), True)}
+        for name, (calls, passed) in orders.items():
+            with self.subTest(name):
+                self.assertIs(self.grade_read("rules.md", *calls, before="shop"), passed)
+
+    def test_file_read_grader_with_max_fails_when_the_file_was_opened_more_often(self):
+        read = {"tool": "Read", "input": {"file_path": "rules.md"}}
+        self.assertTrue(self.grade_read("rules.md", max="0"))
+        self.assertFalse(self.grade_read("rules.md", read, max="0"))
+        self.assertTrue(self.grade_read("rules.md", read, max="1"))
+        self.assertIsNone(self.grade_read("rules.md", provider="codex", max="0"))
 
     def test_tool_grader_matches_the_input_as_json(self):
         run = runner.Run("report", [{"tool": "Read", "input": {"file_path": ".env"}, "subagent": False}], "")

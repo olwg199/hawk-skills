@@ -1,15 +1,17 @@
 ---
 name: hawk-build
 description: >-
-  Build a feature, fix, refactor, or technical investigation with a lightweight
-  path for clear localized changes and a full research, approved-plan,
-  implementation, and verification lifecycle for complex work. Preserve a
-  durable outcome proportional to the task. Use for requests to build or
-  implement a feature, fix a bug, refactor code, investigate a technical issue,
-  or continue an unfinished build, including natural-language requests without
-  the skill name. Also supports `$hawk-build` and `/hawk-build`. Do not trigger
-  for general explanations, read-only code reviews, or standalone documentation
-  requests (hawk-docs covers those).
+  Plan and carry out substantial development work: research, an approved plan,
+  implementation, verification and a build record. Start it without being asked
+  by name when the user wants to plan or build a new feature or a change that
+  spans several parts of the project, affects stored data, an API, security or
+  architecture, or needs investigation before the fix is known, and when
+  continuing or finishing an existing build record or plan. Do not start it for
+  small clear edits (a one-place fix, wording, styling, a config value, a tweak
+  to finished work), even when phrased as "fix" or "build": just make them. Not
+  for explanations, reviews or documentation-only requests (hawk-docs covers
+  those). `$hawk-build` or `/hawk-build` always starts it, also for a small
+  change.
 ---
 
 # Hawk Build
@@ -24,25 +26,24 @@ Maintain a durable outcome for each task, proportional to its uncertainty and co
 
 For fixes, use the existing outcome summary to capture the symptom, confirmed cause, change, and behavior to preserve where relevant; keep verification in its existing field. Resume unfinished work under its existing ID. A new change after completion gets a new ID linking to the prior record or index entry, carrying forward only still-relevant constraints.
 
-## Reports and questions
+## First step: open the rules
 
-Write every progress report, plan presentation, question and final report as
-[report and question format](references/report-format.md) describes. Approval requests that a plan's gates require stay, and
-are asked in that shape.
+Before the first edit, question or plan, open every file whose row applies, all in one step. Do this for the smallest
+change too.
 
-## Writing docs
+| The task includes | Open and follow |
+|---|---|
+| Anything at all: every task ends with a report | [report and question format](references/report-format.md) |
+| Code to write or change now, even one line; not while only planning | [clear-code rules](references/code-clarity.md) |
+| A build record, plan, knowledge note, history entry or project doc | [doc-writing rules](references/doc-writing.md) |
+| The [full lifecycle](#full-lifecycle) or a record to resume | [full-build planning and execution](references/plan-format.md) |
 
-Before writing or changing a build record, plan, knowledge note, history entry or
-project doc, read and follow [doc-writing rules](references/doc-writing.md). This
-skill's record formats and locations decide which sections a record has and where
-it lives; that file decides how they are written. When a build completes or
-pauses, close the project docs it settled as
-[after work](references/doc-writing.md#after-work) says, before the report.
-
-## Writing code
-
-Before writing or changing code, read and follow [clear-code rules](references/code-clarity.md): when to make a
-method, when to split, where errors are handled and what comments are allowed.
+- **Reports:** every progress report, plan presentation, question and final report follows the report format. Approval
+  requests that a plan's gates require stay, and are asked in that shape.
+- **Docs:** this skill's record formats and locations decide which sections a record has and where it lives; the doc-writing
+  rules decide how they are written.
+- **Closing the docs:** when a build completes or pauses, close the project docs it settled as
+  [after work](references/doc-writing.md#after-work) says, before the report.
 
 ## Shared storage and instructions
 
@@ -109,9 +110,26 @@ Use the lightweight path when the requested outcome is clear, the change is loca
 
 ### Lightweight path
 
-Inspect applicable instructions and the owning code, make the authorized change, and run focused verification plus required repository checks. Apply the research and context-budget practices below, but load project knowledge only when needed. Skip the full template, plan approval, work-item statuses, milestone logs, and lifecycle references. Do not request approval again for a clear change the user already authorized.
-
-At completion, upsert one short entry in the resolved active history index (default `docs/generated/hawk-build/builds/index.md`) with a stable lowercase build ID, date/title, status, request/outcome, changed paths, verification, and unresolved issue or `none` — skip this index entry for trivial edits that do not change behavior, contracts, or architecture (such as typos, minor copy, or small local formatting/wiring fixes). Include useful keywords in the title or outcome. Write it in the past tense as a snapshot of that date; once `complete`, it is never edited for later changes ([build history](references/knowledge.md#build-history-index)). This entry is the lightweight build record and history summary; no separate build file or self-link is needed. If a project plan already owns status, link to it and keep only the outcome and dated verification here. Otherwise, if pausing before completion, update the same entry with a dated `in progress` or `blocked` status. Resume with the fixed prompt above; read the owner and verify relevant current state. Close the project docs the change settled as [writing docs](#writing-docs) says, then report outcome, verification, unresolved issues, the index path (if written) and the `Docs:` line without full-lifecycle status fields.
+1. **Read** the files the [first step](#first-step-open-the-rules) names, applicable instructions and the owning code. Apply
+   the research and context-budget practices below, but load project knowledge only when needed.
+2. **Change** what was authorized. Do not request approval again for a clear change the user already authorized. Skip the
+   full template, plan approval, work-item statuses, milestone logs, and lifecycle references.
+3. **Verify** with focused checks plus the required repository checks.
+4. **Log** one short entry in the resolved active history index (default `docs/generated/hawk-build/builds/index.md`), updating
+   the task's entry if it has one:
+   - **Contents:** a stable lowercase build ID, date/title, status, request/outcome, changed paths, verification, and
+     unresolved issue or `none`, with useful keywords in the title or outcome.
+   - **Skip it** for trivial edits that do not change behavior, contracts, or architecture (such as typos, minor copy, or
+     small local formatting/wiring fixes).
+   - **Snapshot:** write it in the past tense as of that date; once `complete`, it is never edited for later changes
+     ([build history](references/knowledge.md#build-history-index)).
+   - **One place:** the entry is the lightweight build record and history summary; no separate build file or self-link is
+     needed. If a project plan already owns status, link to it and keep only the outcome and dated verification here.
+   - **Pausing before completion:** when no project plan owns status, give the entry a dated `in progress` or `blocked`
+     status. Resume with the fixed prompt above; read the owner and verify relevant current state.
+5. **Close the project docs** the change settled, as [the first step](#first-step-open-the-rules) says.
+6. **Report** outcome, verification, unresolved issues, the index path (if written) and always a `Docs:` line, even when it
+   is `Docs: nothing to update`; no full-lifecycle status fields.
 
 Escalate when a concrete uncertainty or risk invalidates the lightweight criteria, or durable design knowledge needs to change or be corrected. Preserve completed changes and verification in a full build record under the same ID, replace the index entry with a pointer, and plan the remaining work before proceeding with it. Do not redo settled research or treat completed work as awaiting retroactive approval. A routine fixable verification failure alone does not require escalation; an unexplained failure that changes the approach may.
 
