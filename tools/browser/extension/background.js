@@ -1,6 +1,6 @@
 import { createDecisions } from './decisions.js';
 import { createAccess } from './permissions.js';
-import { maxMessageBytes } from './protocol.js';
+import { maxMessageBytes, maxReplyBytes } from './protocol.js';
 import { createSessions } from './sessions.js';
 import { createWorkspace } from './workspace.js';
 
@@ -70,7 +70,8 @@ function start() {
     }
     const reply = await dispatch(message);
     if (!reply || connection !== port) return;
-    if (new TextEncoder().encode(JSON.stringify(reply)).byteLength > maxMessageBytes) {
+    const limit = message.name === 'screenshot' ? maxReplyBytes : maxMessageBytes;
+    if (new TextEncoder().encode(JSON.stringify(reply)).byteLength > limit) {
       reply.response = { error: 'Response exceeds the local message limit.' };
     }
     connection.postMessage(reply);

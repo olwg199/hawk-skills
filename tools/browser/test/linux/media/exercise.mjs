@@ -38,7 +38,7 @@ class Agent {
     await this.request('initialize', { protocolVersion: '2025-11-25', clientInfo: { name: 'guest', version: '1' }, capabilities: {} });
     this.write({ method: 'notifications/initialized' });
     const { tools } = await this.request('tools/list', {});
-    assert.deepEqual(tools.map(tool => tool.name).sort(), ['click','close_tab','find','hidden','json','open','press','read','request_access','scroll','select','snapshot','tabs','type','wait']);
+    assert.deepEqual(tools.map(tool => tool.name).sort(), ['click','close_tab','find','hidden','json','open','press','read','request_access','screenshot','scroll','select','snapshot','tabs','type','wait']);
     assert.deepEqual(JSON.parse(await this.call('tabs')), []);
   }
 

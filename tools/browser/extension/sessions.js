@@ -3,7 +3,7 @@ import { approvedUrl } from './permissions.js';
 
 const palette = ['green', 'purple', 'blue', 'orange', 'cyan', 'pink', 'yellow', 'red', 'grey'];
 const actions = new Set(['click', 'type', 'select', 'scroll', 'press']);
-const observations = new Set(['read', 'hidden', 'json', 'snapshot', 'find', 'wait']);
+const observations = new Set(['read', 'screenshot', 'hidden', 'json', 'snapshot', 'find', 'wait']);
 
 async function changePage(client, perform) {
   client.busy = true;
@@ -30,7 +30,7 @@ export function createSessions(clients, { listTabs, openTab, pageCommand }, acce
     if (name === 'tabs') return listTabs(client, live);
     if (name === 'request_access') return access.requestAccess(client, args.domain, live);
     const delay = client.next - Date.now();
-    if (client.busy || (delay > 0 && name !== 'read' && name !== 'wait')) {
+    if (client.busy || (delay > 0 && name !== 'read' && name !== 'wait' && name !== 'screenshot')) {
       return { error: 'Wait for the page to settle before the next action.' };
     }
     if (delay > 0) await pause(delay);

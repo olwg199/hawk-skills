@@ -5,9 +5,11 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { PassThrough } from 'node:stream';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { receive, send } from '../src/channel.js';
+import { maxMessageBytes, maxReplyBytes } from '../extension/protocol.js';
 
 async function startSession(t, ...options) {
   const home = mkdtempSync('/tmp/beat-mcp-');
@@ -96,7 +98,7 @@ test('MCP exposes the local tools and forwards valid arguments with the agent la
   const { call, request, result, nextFrame, socket } = await startSession(t, '--agent', 'Fixture');
   const { tools } = await result(request('tools/list', {}));
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
-    'click', 'close_tab', 'find', 'hidden', 'json', 'open', 'press', 'read', 'request_access', 'scroll', 'select', 'snapshot', 'tabs', 'type', 'wait',
+    'click', 'close_tab', 'find', 'hidden', 'json', 'open', 'press', 'read', 'request_access', 'screenshot', 'scroll', 'select', 'snapshot', 'tabs', 'type', 'wait',
   ]);
   for (const [name, args] of [
     ['request_access', { domain: 'alpha.test' }],
@@ -115,6 +117,46 @@ test('MCP exposes the local tools and forwards valid arguments with the agent la
     assert.deepEqual(frame, { id: frame.id, name, args, label: 'Fixture' });
     send(socket, { id: frame.id, response: { text: name } });
     assert.deepEqual((await result(id)).content, [{ type: 'text', text: name }]);
+  }
+});
+
+test('MCP returns large screenshots as image content and capture errors as text', { timeout: 10000 }, async t => {
+  const { call, result, nextFrame, socket } = await startSession(t);
+  const id = call('screenshot', { tabId: 7 });
+  const frame = await nextFrame();
+  assert.equal(frame.name, 'screenshot');
+  assert.deepEqual(frame.args, { tabId: 7 });
+  const image = Buffer.alloc(1024 * 1024, 73).toString('base64');
+  const response = { image, mimeType: 'image/jpeg' };
+  assert.throws(() => send(socket, { id: frame.id, response }), /limit/);
+  send(socket, { id: frame.id, response }, maxReplyBytes);
+  assert.deepEqual((await result(id)).content, [{ type: 'image', data: image, mimeType: 'image/jpeg' }]);
+  const denied = call('screenshot', { tabId: 8 });
+  send(socket, { id: (await nextFrame()).id, response: { error: 'Capture denied' } });
+  const failure = await result(denied);
+  assert.equal(failure.isError, true);
+  assert.deepEqual(failure.content, [{ type: 'text', text: 'Capture denied' }]);
+});
+
+test('channel handles split and joined frames and rejects invalid lengths before receiving the body', async () => {
+  const messages = [];
+  const input = new PassThrough();
+  receive(input, message => messages.push(message));
+  const body = Buffer.from(JSON.stringify({ text: 'é' }));
+  const header = Buffer.alloc(4);
+  header.writeUInt32LE(body.length);
+  input.write(header.subarray(0, 1));
+  input.write(Buffer.concat([header.subarray(1), body.subarray(0, 10)]));
+  input.end(Buffer.concat([body.subarray(10), header, body]));
+  assert.deepEqual(messages, [{ text: 'é' }, { text: 'é' }]);
+  for (const [limit, length] of [[undefined, 0], [undefined, maxMessageBytes + 1], [maxReplyBytes, maxReplyBytes + 1]]) {
+    const stream = new PassThrough();
+    receive(stream, assert.fail, limit);
+    const failed = once(stream, 'error');
+    header.writeUInt32LE(length);
+    stream.write(header);
+    assert.equal(stream.destroyed, true);
+    assert.match((await failed)[0].message, /Invalid local channel/);
   }
 });
 
@@ -145,6 +187,9 @@ test('MCP rejects invalid arguments and oversized frames without losing the sess
     ['request_access', { domain: '*.alpha.test' }],
     ['request_access', { domain: 'alpha.test', session: 'other' }],
     ['find', { tabId: 1 }],
+    ['screenshot', {}],
+    ['screenshot', { tabId: -1 }],
+    ['screenshot', { tabId: 1, selector: 'body' }],
     ['wait', { tabId: 1 }],
     ['wait', { tabId: 1, text: 'Ready', selector: '#ready' }],
     ['wait', { tabId: 1, text: 'Ready', timeoutMs: 10001 }],

@@ -18,7 +18,7 @@ For development, run `npm ci --ignore-scripts --no-fund --no-audit` and `npm tes
 ## Chrome
 
 1. Open `chrome://extensions` and enable **Developer mode**. On the Hawk Browser Extension card, click **Reload**. If the card is missing, click **Load unpacked**, press **⌘⇧G** and select `~/.local/share/hawk-tools/browser/extension`.
-2. Confirm HTTPS site access if Chrome asks. Copy the ID from the card. Run this command, replacing `ID` with the copied value.
+2. Confirm access to all sites if Chrome asks. Chrome requires it for background screenshots. Copy the ID from the card. Run this command, replacing `ID` with the copied value.
 
    ```sh
    node scripts/install-host.mjs ID
@@ -60,6 +60,7 @@ For Antigravity, change the last argument from `Claude Code` to `Antigravity`. I
 ## Verification and maintenance
 
 - Restart the MCP client. Call `tabs` (a new session returns `[]`). Open a public HTTPS page. If Chrome restricts site access, check the extension’s **Site access** setting or ask the agent to use `request_access` for that domain.
+- To check `screenshot`, open a second public page through Hawk. Leave the agent window behind your own window without minimizing it. Capture the second tab by ID. Check that the image shows that page, the previous agent tab is selected again and your window keeps focus.
 - The popup shows each connected agent with its tabs underneath. **+** [blocks the domain and its subdomains](README.md#sessions) for all agents. **×** removes the block. **•••** shows saved read decisions.
 - **Host unavailable** — repeat [Chrome registration](#chrome). Check the Node path, executable `~/.local/share/hawk-tools/browser/native-host` and extension ID in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/local.beatbrowser.json`. If tools are missing, check the client’s path to `src/mcp-server.js`.
 - To update, click **Stop all** and close the MCP clients. Repeat [the runtime installation](#install-the-local-runtime), reload the extension in `chrome://extensions`, confirm any new permissions, click **Start** and restart the clients.

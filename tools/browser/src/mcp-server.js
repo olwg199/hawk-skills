@@ -22,6 +22,7 @@ function tool(name, description, inputSchema) {
     const label = agentLabel(agent || client?.title || client?.name, 64);
     const response = await request(name, args, mcpReq.signal, label);
     if (response.error !== undefined) return { content: [{ type: 'text', text: response.error }], isError: true };
+    if (name === 'screenshot') return { content: [{ type: 'image', data: response.image, mimeType: response.mimeType }] };
     return { content: [{ type: 'text', text: response.text }] };
   });
 }
@@ -33,6 +34,7 @@ tool('request_access', 'HTTPS access is enabled by default. Only at the owner’
 }));
 tool('close_tab', 'Close a tab.', z.strictObject({ tabId }));
 tool('read', 'Read page content or a selected element.', z.strictObject(scope));
+tool('screenshot', 'Capture the visible area of a session tab as a JPEG.', z.strictObject({ tabId }));
 tool('click', 'Click an element. File pickers require manual interaction.', z.strictObject({ tabId, selector }));
 tool('type', 'Replace text in a field. Use press for Enter or Escape. File pickers require manual interaction.', z.strictObject({ tabId, selector, text }));
 tool('press', 'Press Enter to submit a field or Escape to dismiss an open menu or dialog. Selector is required for Enter and optional for Escape.', z.strictObject({

@@ -53,7 +53,8 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
       async remove(key) { delete storage[key]; }
     } },
     windows: {
-      onRemoved: event(),
+      onRemoved: event(), onFocusChanged: event(),
+      async get(id) { return windows.find(win => win.id === id); },
       async create(options) {
         const win = { id: windows.length + 10, ...options };
         win.tabs = [await chrome.tabs.create({ windowId: win.id, url: options.url, active: true })];
@@ -62,7 +63,7 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
       }
     },
     tabs: {
-      onRemoved: event(), onUpdated: event(), onReplaced: event(), onDetached: event(),
+      onRemoved: event(), onUpdated: event(), onReplaced: event(), onDetached: event(), onActivated: event(),
       async create(options) {
         const tab = { id: nextTabId++, status: 'complete', title: 'Example', ...options };
         tabs.set(tab.id, tab);
@@ -74,15 +75,16 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
         return groupId;
       },
       async get(id) { return tabs.get(id); },
-      async query({ windowId, groupId }) {
+      async query({ windowId, groupId, active }) {
         return [...tabs.values()]
-          .filter(tab => (windowId === undefined || tab.windowId === windowId) &&
+          .filter(tab => (active === undefined || active === tab.active) && (windowId === undefined || tab.windowId === windowId) &&
             (groupId === undefined || tab.groupId === groupId))
           .map(tab => ({ ...tab }));
       },
       async update(id, props) {
         const tab = tabs.get(id);
         if (props.active) {
+          chrome.tabs.onActivated.emit({ windowId: tab.windowId, tabId: id });
           for (const other of tabs.values()) if (other.windowId === tab.windowId) other.active = false;
         }
         return Object.assign(tab, props);
@@ -129,6 +131,67 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
   assert.equal((await panel('refresh')).status, 'Connecting');
   await port.onMessage.emit({ event: 'ready' });
   return { open, call, chrome, panel, tabs, groups, windows, advance, get port() { return port; } };
+}
+
+test('screenshots serialize across sessions and restore the selected tab without focusing the window', async t => {
+  const { chrome, windows, tabs, call, open } = await fixture(t);
+  const first = await open('A', 'https://alpha.test');
+  const second = await open('B', 'https://beta.test');
+  const image = 'AAAA'.repeat(50000);
+  chrome.tabs.captureVisibleTab = async (windowId, options) => {
+    assert.equal(windowId, windows[0].id);
+    assert.equal(windows[0].focused, false);
+    assert.equal(options.format, 'jpeg');
+    const active = [...tabs.values()].find(tab => tab.active);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(active.active);
+    return 'data:image/jpeg;base64,' + (active.id === second ? image : 'BBBB');
+  };
+  const [b, a] = await Promise.all([call('B', 'screenshot', { tabId: second }), call('A', 'screenshot', { tabId: first })]);
+  assert.equal(b.error, undefined);
+  assert.equal(b.image?.length, image.length);
+  assert.equal(b.mimeType, 'image/jpeg');
+  assert.equal(a.image, 'BBBB');
+  assert.ok(tabs.get(first).active);
+  assert.equal(windows[0].focused, false);
+});
+
+test('screenshots refuse a foreign tab, a foreground window and a revoked grant before capture', async t => {
+  const { chrome, windows, call, open } = await fixture(t);
+  const tabId = await open('A', 'https://alpha.test');
+  let captured = false;
+  chrome.tabs.captureVisibleTab = async () => { captured = true; return 'data:image/jpeg;base64,AAAA'; };
+  assert.ok((await call('B', 'screenshot', { tabId })).error);
+  windows[0].focused = true;
+  assert.ok((await call('A', 'screenshot', { tabId })).error);
+  windows[0].focused = false;
+  chrome.permissions.onRemoved.emit({ origins: ['<all_urls>'] });
+  assert.ok((await call('A', 'screenshot', { tabId })).error);
+  assert.equal(captured, false);
+});
+
+for (const interruption of ['focus', 'selection', 'release', 'capture error', 'navigation', 'pending URL']) {
+  test('screenshot discarded after ' + interruption, async t => {
+    const { chrome, windows, tabs, call, open, panel } = await fixture(t);
+    const first = await open('A', 'https://alpha.test');
+    const tabId = await open('B', 'https://beta.test');
+    const third = await open('C', 'https://gamma.test');
+    chrome.tabs.captureVisibleTab = async () => {
+      if (interruption === 'focus') chrome.windows.onFocusChanged.emit(windows[0].id);
+      if (interruption === 'selection') await chrome.tabs.update(third, { active: true });
+      if (interruption === 'release') await panel('release', { tabId });
+      if (interruption === 'capture error') throw Error('Unavailable');
+      if (interruption === 'pending URL') tabs.get(tabId).pendingUrl = 'https://gamma.test';
+      if (interruption === 'navigation') chrome.tabs.onUpdated.emit(tabId, { status: 'loading' }, tabs.get(tabId));
+      return 'data:image/jpeg;base64,AAAA';
+    };
+    const reply = await call('B', 'screenshot', { tabId });
+    assert.ok(reply.error);
+    assert.equal(reply.image, undefined);
+    const expected = interruption === 'selection' ? third :
+      ['focus', 'release'].includes(interruption) ? tabId : first;
+    assert.ok(tabs.get(expected).active);
+  });
 }
 
 test('reconnecting keeps approved sites but discards previous sessions', async t => {

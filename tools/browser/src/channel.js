@@ -13,25 +13,35 @@ export function socketPath(create = false) {
   return path;
 }
 
-export function send(stream, message) {
+export function send(stream, message, limit = maxMessageBytes) {
   const body = Buffer.from(JSON.stringify(message));
-  if (body.length > maxMessageBytes || stream.writableLength > 524288) throw Error('Message limit reached');
+  if (body.length > limit || stream.writableLength > 524288) throw Error('Message limit reached');
   const header = Buffer.alloc(4);
   header.writeUInt32LE(body.length);
   stream.write(Buffer.concat([header, body]));
 }
 
-export function receive(stream, onMessage) {
-  let buffer = Buffer.alloc(0);
+export function receive(stream, onMessage, limit = maxMessageBytes) {
+  const header = Buffer.alloc(4);
+  let buffer = header;
+  let filled = 0;
   stream.on('data', chunk => {
-    buffer = Buffer.concat([buffer, chunk]);
     try {
-      while (buffer.length >= 4) {
-        const length = buffer.readUInt32LE(0);
-        if (!length || length > maxMessageBytes) throw Error('Invalid frame');
-        if (buffer.length < 4 + length) return;
-        const data = JSON.parse(buffer.toString('utf8', 4, 4 + length));
-        buffer = buffer.subarray(4 + length);
+      let offset = 0;
+      while (offset < chunk.length) {
+        const copied = chunk.copy(buffer, filled, offset);
+        filled += copied;
+        offset += copied;
+        if (filled < buffer.length) return;
+        filled = 0;
+        if (buffer === header) {
+          const length = header.readUInt32LE();
+          if (!length || length > limit) throw Error('Invalid frame');
+          buffer = Buffer.allocUnsafe(length);
+          continue;
+        }
+        const data = JSON.parse(buffer.toString('utf8'));
+        buffer = header;
         if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('Invalid message');
         onMessage(data);
       }

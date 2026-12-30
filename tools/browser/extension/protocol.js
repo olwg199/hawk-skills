@@ -1,4 +1,5 @@
 export const maxMessageBytes = 131072;
+export const maxReplyBytes = 8 * 1024 * 1024;
 
 export const maxKeyLength = 256;
 export const maxPathDepth = 64;

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createConnection, createServer } from 'node:net';
 import { lstatSync, unlinkSync } from 'node:fs';
 import { receive, send, socketPath } from './channel.js';
+import { maxReplyBytes } from '../extension/protocol.js';
 
 if (!/^chrome-extension:\/\/[a-p]{32}\/$/.test(process.argv[2] || '')) process.exit(1);
 process.umask(0o077);
@@ -60,7 +61,11 @@ receive(process.stdin, ({ session, id, response }) => {
   const state = sessions.get(session);
   if (!state || !id || state.pending !== id) return;
   state.pending = null;
-  send(state.socket, { id, response });
-});
+  try {
+    send(state.socket, { id, response }, maxReplyBytes);
+  } catch (error) {
+    state.socket.destroy(error);
+  }
+}, maxReplyBytes);
 server.on('error', () => process.exit(1));
 server.listen(path, () => send(process.stdout, { event: 'ready' }));

@@ -94,7 +94,7 @@ export function createAccess(clients, decisions) {
   }
 
   chrome.permissions.onRemoved.addListener(({ origins = [] }) => {
-    if (origins.length) release(site => origins.includes(pattern(site)) || origins.some(value => value.includes('://*')));
+    if (origins.length) release(site => origins.includes(pattern(site)) || origins.some(value => value === '<all_urls>' || value.includes('://*')));
   });
 
   async function requestAccess(client, domain, live) {

@@ -1,4 +1,4 @@
-import { maxMessageBytes } from '../extension/protocol.js';
+import { maxMessageBytes, maxReplyBytes } from '../extension/protocol.js';
 import { randomUUID } from 'node:crypto';
 import { createConnection } from 'node:net';
 import { receive, send, socketPath } from './channel.js';
@@ -46,7 +46,7 @@ export function request(name, args, signal, label) {
     current.on('close', () => { if (socket === current) close(); });
     receive(current, reply => {
       if (socket === current && pending && pending.id === reply.id) finish(reply.response);
-    });
+    }, maxReplyBytes);
   }
   return new Promise(resolve => {
     const dispatch = () => {
