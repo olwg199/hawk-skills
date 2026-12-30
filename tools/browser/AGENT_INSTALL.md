@@ -60,7 +60,7 @@ For Antigravity, change the last argument from `Claude Code` to `Antigravity`. I
 ## Verification and maintenance
 
 - Restart the MCP client. Call `tabs` (a new session returns `[]`). Open a public HTTPS page. If Chrome restricts site access, check the extension’s **Site access** setting or ask the agent to use `request_access` for that domain.
-- All agents share [one blocklist](README.md#sessions). **+** blocks the domain and its subdomains. **×** removes the block. **•••** shows agents and saved read decisions.
+- The popup shows each connected agent with its tabs underneath. **+** [blocks the domain and its subdomains](README.md#sessions) for all agents. **×** removes the block. **•••** shows saved read decisions.
 - **Host unavailable** — repeat [Chrome registration](#chrome). Check the Node path, executable `~/.local/share/hawk-tools/browser/native-host` and extension ID in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/local.beatbrowser.json`. If tools are missing, check the client’s path to `src/mcp-server.js`.
 - To update, click **Stop all** and close the MCP clients. Repeat [the runtime installation](#install-the-local-runtime), reload the extension in `chrome://extensions`, confirm any new permissions, click **Start** and restart the clients.
 - When migrating from a checkout, back up this project’s old manifest outside `NativeMessagingHosts` if it points directly to `src/bridge.js` or to `~/.beatbrowser-local/native-host`. Remove the old launcher, load the installed extension, and repeat [host registration](#chrome) even if the ID stayed the same. Update both client paths.

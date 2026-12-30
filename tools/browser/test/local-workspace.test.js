@@ -551,6 +551,24 @@ test('one request allows every agent without sharing tabs or repeating prompts',
   assert.ok(env.tabs.has(b));
 });
 
+test('the popup groups tabs by agent and keeps connected agents without tabs', async t => {
+  const { call, panel, open, port } = await fixture(t);
+  await call('A', 'tabs');
+  await call('B', 'tabs');
+  const first = await open('A', 'https://alpha.test/first?view=short');
+  const second = await open('B', 'https://beta.test/second');
+  const rows = state => state.sessions.map(({ label, tabs }) => [label, tabs]);
+  assert.deepEqual(rows(await panel('refresh')), [
+    ['A', [{ id: first, host: 'alpha.test' }]],
+    ['B', [{ id: second, host: 'beta.test' }]]
+  ]);
+  assert.deepEqual(rows(await panel('release', { tabId: first })), [
+    ['A', []], ['B', [{ id: second, host: 'beta.test' }]]
+  ]);
+  await port.onMessage.emit({ event: 'leave', session: 'B' });
+  assert.deepEqual(rows(await panel('refresh')), [['A', []]]);
+});
+
 test('a parent block covers only that domain and its descendants across sessions', async t => {
   const env = await fixture(t);
   const a = await env.open('A', 'https://example.org');
@@ -558,7 +576,7 @@ test('a parent block covers only that domain and its descendants across sessions
   const c = await env.open('C', 'https://otherexample.org');
   env.advance(1000);
   const blocked = await env.panel('block', { origin: 'https://example.org' });
-  assert.deepEqual(blocked.sessions.flatMap(session => session.tabs), [c]);
+  assert.deepEqual(blocked.sessions.flatMap(session => session.tabs), [{ id: c, host: 'otherexample.org' }]);
   assert.equal((await env.call('A', 'tabs')).text, '[]');
   assert.equal((await env.call('B', 'tabs')).text, '[]');
   assert.ok(env.tabs.has(a) && env.tabs.has(b));

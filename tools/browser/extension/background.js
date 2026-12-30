@@ -84,7 +84,8 @@ function panelState() {
     status, running: !!port, retrying: retryTimer !== undefined,
     blocked: [...access.blocked].sort(),
     sessions: [...clients.values()].map(client => ({
-      id: client.id, label: client.label, color: client.color, tabs: [...client.tabs.keys()]
+      id: client.id, label: client.label, color: client.color,
+      tabs: Array.from(client.tabs, ([id, origin]) => ({ id, host: new URL(origin).hostname }))
     }))
   };
 }

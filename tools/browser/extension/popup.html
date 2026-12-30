@@ -28,6 +28,8 @@ section { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e5e9ef }
 .list { max-height: 150px; overflow-y: auto }
 .list .row { margin-top: 3px }
 .list button { font-size: 12px; color: #52657a }
+#clients { max-height: 260px; overflow-y: auto }
+.tabs { padding-left: 15px; color: #52657a }
 #domains:not(:empty) { margin-top: 10px; max-height: 310px }
 #domains .row { min-height: 32px }
 #domains small { color: #ac293c; background: #fff1f2; padding: 2px 6px; border-radius: 6px }
@@ -41,20 +43,20 @@ code { color: #52657a }
   <button id="start" hidden>Start</button>
   <button id="stop" hidden>Stop all</button>
   <button id="help" aria-label="Help" title="All agents can use HTTPS sites by default. + blocks a domain and its subdomains. × removes the block. Stop all pauses the host until Chrome restarts or you click Start.">?</button>
-  <button id="more" aria-label="Agents and saved decisions" title="Agents and saved decisions" aria-expanded="false" aria-controls="details">•••</button>
+  <button id="more" aria-label="Saved read decisions" title="Saved read decisions" aria-expanded="false" aria-controls="details">•••</button>
 </header>
 <main>
+  <div id="clients" aria-label="Connected agents" role="region"></div>
   <form class="row" id="access">
     <input id="domain" placeholder="Block domain" aria-label="Domain to block" spellcheck="false" autocomplete="off" required>
     <button id="block" type="submit" title="Block domain and subdomains for all agents" aria-label="Block domain and subdomains for all agents" disabled>+</button>
   </form>
   <div id="error" role="alert"></div>
   <div class="list" id="domains"></div>
-  <div id="details" hidden>
-    <section class="row"><h2>Agents</h2><button id="refresh">Refresh</button></section>
-    <div id="clients"></div>
-    <section id="decisions" class="list" hidden></section>
-  </div>
+  <section id="details" hidden>
+    <div class="row"><h2>Saved read decisions</h2><button id="refresh">Refresh</button></div>
+    <div id="decisions" class="list"></div>
+  </section>
 </main>
 <template id="agent">
   <section>
