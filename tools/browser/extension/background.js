@@ -79,6 +79,9 @@ function start() {
 }
 
 chrome.runtime.onStartup.addListener(start);
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  if (reason === 'update') start();
+});
 
 function panelState() {
   return {

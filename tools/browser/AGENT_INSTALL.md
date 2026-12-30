@@ -26,7 +26,7 @@ For development, run `npm ci --ignore-scripts --no-fund --no-audit` and `npm tes
 
 3. After **host registered**, click **Start** once if the extension is off. Check for **Connected**, then [configure a new client](#mcp-clients) or [verify an existing one](#verification-and-maintenance).
 
-Hawk starts with your Chrome profile and reconnects after a failure. **Stop all** pauses it until the next profile startup or manual **Start**. On macOS, closing a window does not quit Chrome.
+Hawk reconnects automatically after a failure. **Stop all** pauses it until you restart Chrome, reload or update Hawk, or click **Start**. On macOS, closing a window does not quit Chrome.
 
 Repeating registration checks the [Native Messaging host](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) and creates missing files. It accepts the old description `BeatBrowser Local` and stops on any other mismatch without overwriting files.
 
@@ -63,7 +63,7 @@ For Antigravity, change the last argument from `Claude Code` to `Antigravity`. I
 - To check `screenshot`, open a second public page through Hawk. Leave the agent window behind your own window without minimizing it. Capture the second tab by ID. Check that the image shows that page, the previous agent tab is selected again and your window keeps focus.
 - The popup shows each connected agent with its tabs underneath. **+** [blocks the domain and its subdomains](README.md#sessions) for all agents. **×** removes the block. **•••** shows saved read decisions.
 - **Host unavailable** — repeat [Chrome registration](#chrome). Check the Node path, executable `~/.local/share/hawk-tools/browser/native-host` and extension ID in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/local.beatbrowser.json`. If tools are missing, check the client’s path to `src/mcp-server.js`.
-- To update, click **Stop all** and close the MCP clients. Repeat [the runtime installation](#install-the-local-runtime), reload the extension in `chrome://extensions`, confirm any new permissions, click **Start** and restart the clients.
+- To update, click **Stop all** and close the MCP clients. Repeat [the runtime installation](#install-the-local-runtime), reload the extension in `chrome://extensions` and confirm any new permissions. Verify that **Connected** appears automatically, then restart the clients.
 - When migrating from a checkout, back up this project’s old manifest outside `NativeMessagingHosts` if it points directly to `src/bridge.js` or to `~/.beatbrowser-local/native-host`. Remove the old launcher, load the installed extension, and repeat [host registration](#chrome) even if the ID stayed the same. Update both client paths.
 - If the extension ID or Node path changes, click **Stop all**, back up this project’s manifest and launcher outside their installation directories, and repeat host registration.
 - To uninstall, click **Stop all**, close the clients, and remove the extension, its `beatbrowser_local` entries, its host manifest and the installed runtime. You can remove `~/.beatbrowser-local` if empty. The tabs stay open.

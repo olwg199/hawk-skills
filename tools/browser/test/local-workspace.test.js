@@ -213,7 +213,23 @@ test('reconnecting keeps approved sites but discards previous sessions', async t
   assert.equal((await panel('refresh')).status, 'Connected');
 });
 
-test('Stop all cancels retries until profile startup or manual Start', async t => {
+test('extension reload reconnects after Stop all without duplicating a live connection', async t => {
+  const client = await fixture(t, {}, true);
+  const { chrome, panel, port } = client;
+  await panel('stop');
+  chrome.runtime.onInstalled.emit({ reason: 'update' });
+  assert.equal((await panel('refresh')).status, 'Connecting');
+  assert.notEqual(client.port, port);
+  await client.port.onMessage.emit({ event: 'ready' });
+  await client.call('A', 'tabs');
+  chrome.runtime.onStartup.emit();
+  chrome.runtime.onInstalled.emit({ reason: 'update' });
+  const state = await panel('refresh');
+  assert.equal(state.status, 'Connected');
+  assert.deepEqual(state.sessions.map(session => session.id), ['A']);
+});
+
+test('Stop all cancels retries until profile startup, extension reload or manual Start', async t => {
   const client = await fixture(t, {}, true);
   const { chrome, panel } = client;
   chrome.runtime.lastError = { message: 'Host unavailable' };

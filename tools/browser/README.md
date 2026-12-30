@@ -16,12 +16,12 @@ Hawk lets local MCP clients work in dedicated tabs in your Chrome profile on mac
 
 ## Sessions
 
-1. The host starts with your Chrome profile. After installation or an extension reload, click **Start** to connect immediately. Call `tabs` first. A new session returns `[]`.
+1. The host starts with your Chrome profile and whenever Hawk reloads or updates. After first installation, click **Start** if needed. Call `tabs` first. A new session returns `[]`.
 2. All current and future local clients can use HTTPS sites on the default port with your signed-in profile, including webmail. To block a domain, type it into **Block domain** and press **+** or Enter. Blocking `example.org` also blocks `mail.example.org`. Internationalized domains use Punycode.
 3. The first `open` creates a shared Chrome window with `focused: false` and waits for the initial `about:blank` tab to load. Each session has its own colored tab group. Commands target a `tabId`. Additional tabs open in the background without changing the selected tab.
 4. The popup lists connected agents and their tabs by domain. Hover over a row for the tab ID. Click **Take back tab** to release it. Tabs also leave the session when they leave its group or window or navigate to a blocked site. Agents cannot access your personal tabs.
 5. Blocking releases matching tabs from every session without closing them. Click **×** to remove a block. Separate blocks on subdomains remain in effect. Released tabs stay yours.
-6. Closing a client ends its session. **Stop all** disconnects every client and pauses retries until the next Chrome profile startup or manual **Start**. Tabs stay open. Blocks survive both actions and Chrome restarts.
+6. Closing a client ends its session. **Stop all** disconnects every client and pauses retries until you restart Chrome, reload or update Hawk, or click **Start**. Tabs stay open. Blocks survive these actions.
 
 If the host disconnects unexpectedly, Hawk retries after 1 second and doubles the delay up to 20 seconds. After reconnection, call `tabs` again. Check the page before continuing an interrupted action.
 
