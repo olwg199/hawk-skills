@@ -12,8 +12,18 @@ async function showDecision() {
   el('site').textContent = origin;
   el('client').textContent = 'Client · ' + label + ' · ' + code;
   const [kind, index, path] = target;
-  el('target').textContent = kind === 'hidden' ? 'Hidden field · ' + displayKey(index) :
-    'JSON [' + index + '] · ' + (path.length ? 'path ' + displayKey(path) + ' (including all nested data)' : 'ENTIRE BLOCK');
+  if (kind === 'site') {
+    document.title = 'Hawk Browser Extension · Site access';
+    el('question').textContent = 'Allow all agents to use this site?';
+    el('target').hidden = true;
+    el('scope').textContent = 'Current and future agents can read and interact with this site using your signed-in profile. Each agent has separate tabs.';
+    el('duration').textContent = 'Chrome has restricted this site. You can block it in Hawk at any time.';
+    el('deny').textContent = 'Not now';
+    el('allow').textContent = 'Allow for all agents';
+  } else {
+    el('target').textContent = kind === 'hidden' ? 'Hidden field · ' + displayKey(index) :
+      'JSON [' + index + '] · ' + (path.length ? 'path ' + displayKey(path) + ' (including all nested data)' : 'ENTIRE BLOCK');
+  }
 
   let timer;
   let submitted = false;
@@ -36,7 +46,9 @@ async function showDecision() {
       submitted = true;
       disable();
       try {
-        const accepted = await chrome.runtime.sendMessage({ action: 'choose', allow: id === 'allow' });
+        let allow = id === 'allow';
+        if (allow && kind === 'site') allow = await chrome.permissions.request({ origins: [origin + '/*'] });
+        const accepted = await chrome.runtime.sendMessage({ action: 'choose', allow });
         if (accepted !== true) window.close();
       } catch {
         window.close();

@@ -67,7 +67,8 @@ export function request(name, args, signal, label) {
     };
     const cancel = () => cancelRequest('Action cancelled.');
     const timeout = () => cancelRequest('Action timed out. Check the tab before retrying.');
-    const timer = setTimeout(timeout, name === 'hidden' || name === 'json' ? 45000 : 30000);
+    const needsDecision = ['hidden', 'json', 'request_access'].includes(name);
+    const timer = setTimeout(timeout, needsDecision ? 45000 : 30000);
     pending = { id, resolve, signal, cancel, timer };
     signal?.addEventListener('abort', cancel, { once: true });
     if (socket.connecting) socket.once('connect', dispatch);

@@ -30,48 +30,47 @@ function addRow(list, heading, name, actions) {
   list.append(row);
 }
 
+el('access').onsubmit = async event => {
+  event.preventDefault();
+  const input = el('domain');
+  const value = input.value;
+  const origin = siteOrigin(value.trim());
+  if (!origin) {
+    generalError = 'Enter a domain without a path or port.';
+    showError();
+    input.focus();
+    return;
+  }
+  if (await update('block', { origin }) && input.value === value) input.value = '';
+};
+
+function renderAccess({ blocked }) {
+  el('block').disabled = false;
+  const list = el('domains');
+  list.replaceChildren();
+  for (const origin of blocked) {
+    const host = new URL(origin).hostname;
+    const row = document.createElement('div');
+    row.className = 'row';
+    const label = document.createElement('span');
+    label.textContent = host;
+    const status = document.createElement('small');
+    status.textContent = 'Blocked';
+    const remove = document.createElement('button');
+    remove.textContent = '×';
+    remove.title = 'Unblock ' + host;
+    remove.setAttribute('aria-label', remove.title);
+    remove.onclick = () => update('unblock', { origin });
+    row.append(label, status, remove);
+    list.append(row);
+  }
+}
+
 function renderAgent(session) {
   const section = el('agent').content.firstElementChild.cloneNode(true);
   section.querySelector('h2').textContent = session.label;
   section.querySelector('code').textContent = session.id.slice(0, 8);
   section.querySelector('.dot').style.backgroundColor = session.color;
-  const input = section.querySelector('input');
-  const change = (action, origin) => update(action, { session: session.id, origin });
-  for (const action of ['approve', 'block']) {
-    section.querySelector('.' + action).onclick = () => {
-      const origin = siteOrigin(input.value.trim());
-      if (!origin) {
-        generalError = 'Enter a domain such as example.org without a path or port.';
-        showError();
-        input.focus();
-        return;
-      }
-      const host = new URL(origin).hostname;
-      if (action === 'approve' && session.blocked.includes(origin)) {
-        generalError = 'First unblock ' + host + '.';
-        showError();
-        return;
-      }
-      change(action, origin);
-    };
-  }
-  for (const origin of session.origins) {
-    const host = new URL(origin).hostname;
-    addRow(section.querySelector('.allowed'), 'Allowed', host, [
-      ['Revoke', () => change('revoke', origin)],
-      ['Block', () => change('block', origin)]
-    ]);
-  }
-  for (const origin of session.blocked) {
-    addRow(section.querySelector('.denied'), 'Blocked', new URL(origin).hostname, [
-      ['Unblock', () => change('unblock', origin)]
-    ]);
-  }
-  if (session.blocked.length) {
-    const note = document.createElement('p');
-    note.textContent = 'After unblocking a site, click Allow to grant access.';
-    section.querySelector('.denied').append(note);
-  }
   for (const tabId of session.tabs) {
     addRow(section.querySelector('.tabs'), 'Agent tabs', '#' + tabId, [
       ['Take back tab', () => update('release', { tabId })]
@@ -86,12 +85,12 @@ async function update(action, fields = {}) {
   try {
     data = await chrome.runtime.sendMessage({ action, ...fields });
   } catch {
-    generalError = 'The extension did not respond. Click Refresh to try again.';
+    generalError = 'Reload Hawk in chrome://extensions.';
     showError();
     return;
   }
-  if (!data || !Array.isArray(data.sessions)) {
-    generalError = 'The extension did not respond. Click Refresh to try again.';
+  if (!data || !Array.isArray(data.sessions) || !Array.isArray(data.blocked)) {
+    generalError = 'Reload Hawk in chrome://extensions.';
     showError();
     return;
   }
@@ -99,16 +98,21 @@ async function update(action, fields = {}) {
   showError();
   el('status').textContent = data.status;
   el('status').dataset.running = data.running;
-  if (data.status === 'Connecting') refreshTimer = setTimeout(() => update('refresh'), 600);
+  if (data.status === 'Connecting' || data.retrying) refreshTimer = setTimeout(() => update('refresh'), 1000);
   el('start').hidden = data.running;
-  el('stop').hidden = !data.running;
-  el('hint').textContent = data.sessions.length
-    ? 'Check that the code matches the one from your agent. Access ends when the agent disconnects.'
-    : data.running ? 'No agents connected. Click Refresh after an agent connects.' : 'Click Start to manage agent access.';
+  el('stop').hidden = !data.running && !data.retrying;
+  renderAccess(data);
   el('clients').replaceChildren(...data.sessions.map(renderAgent));
+  return !data.error;
 }
 for (const id of ['start', 'stop']) el(id).onclick = () => update(id);
 el('refresh').onclick = () => { update('refresh'); showSites(); };
+el('more').onclick = () => {
+  const details = el('details');
+  details.hidden = !details.hidden;
+  el('more').setAttribute('aria-expanded', String(!details.hidden));
+  if (!details.hidden) el('refresh').click();
+};
 await update('refresh');
 
 async function showSites(reset) {
@@ -120,8 +124,7 @@ async function showSites(reset) {
     showError();
     return;
   }
-  if (!data || data.error || !Array.isArray(data.sites) || data.sites.some(origin =>
-    typeof origin !== 'string' || !origin.startsWith('https://') || siteOrigin(origin.slice(8)) !== origin)) {
+  if (!data || data.error || !Array.isArray(data.sites)) {
     sitesError = data?.error || 'Could not load saved decisions.';
     showError();
     return;
@@ -130,9 +133,12 @@ async function showSites(reset) {
   showError();
   const list = el('decisions');
   list.replaceChildren();
-  list.hidden = !data.sites.length;
   for (const origin of data.sites) {
-    addRow(list, 'Saved read decisions', new URL(origin).hostname, [['Reset', () => showSites(origin)]]);
+    if (typeof origin !== 'string' || !origin.startsWith('https://')) continue;
+    let url;
+    try { url = new URL(origin); } catch { continue; }
+    if (url.origin !== origin || url.port) continue;
+    addRow(list, 'Saved read decisions', url.hostname, [['Reset', () => showSites(origin)]]);
   }
+  list.hidden = !list.childElementCount;
 }
-await showSites();

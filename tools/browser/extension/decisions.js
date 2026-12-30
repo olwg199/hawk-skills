@@ -133,5 +133,5 @@ export function createDecisions() {
     return Object.keys(await chrome.storage.local.get(null)).filter(key => key.startsWith(prefix))
       .map(key => key.slice(prefix.length)).sort();
   }
-  return { decide, respond, sites, dismissStale };
+  return { ask, decide, respond, sites, dismissStale };
 }

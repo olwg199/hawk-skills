@@ -38,10 +38,8 @@ class Agent {
     await this.request('initialize', { protocolVersion: '2025-11-25', clientInfo: { name: 'guest', version: '1' }, capabilities: {} });
     this.write({ method: 'notifications/initialized' });
     const { tools } = await this.request('tools/list', {});
-    assert.deepEqual(tools.map(tool => tool.name).sort(), ['click','close_tab','find','hidden','json','open','press','read','scroll','select','snapshot','tabs','type','wait']);
-    const response = await this.call('tabs', {}, true);
-    assert.match(response, /Approve session/);
-    console.log(response);
+    assert.deepEqual(tools.map(tool => tool.name).sort(), ['click','close_tab','find','hidden','json','open','press','read','request_access','scroll','select','snapshot','tabs','type','wait']);
+    assert.deepEqual(JSON.parse(await this.call('tabs')), []);
   }
 
   async open(path = '/') {
@@ -62,6 +60,7 @@ async function act(name, args) {
 async function run(step) {
   if (step === 'init') {
     for (const agent of agents) await agent.connect();
+    console.log('Block beta.test in the extension before navigation. Block alpha.test only before denied.');
   } else if (step === 'open') {
     for (const agent of agents) assert.deepEqual(JSON.parse(await agent.call('tabs')), []);
     [tabId, other, third] = await Promise.all(agents.map(agent => agent.open()));
@@ -130,6 +129,7 @@ async function run(step) {
     assert.match(await a.call('read',{tabId:fixed}),/Visible fixed/);
     await a.call('close_tab',{tabId:fixed});
     await a.call('open',{url:'https://beta.test/'},true);
+    await b.call('open',{url:'https://sub.beta.test/'},true);
     const lost = await a.open('/bounce');
     await pause(1600);
     assert.match(await a.call('read',{tabId:lost},true),/Not a session tab|access ended/);
@@ -144,10 +144,11 @@ async function run(step) {
     await pause(9900);
     assert.match(await command('read'),/VISIBLE_MARKER_ALPHA/);
   } else if (step === 'denied') {
-    await a.call('read',{tabId},true);
-    await a.call('open',{url:'https://alpha.test/'},true);
-    assert.match(await b.call('read',{tabId:other}),/VISIBLE_MARKER_ALPHA/);
-    assert.match(await c.call('read',{tabId:third}),/VISIBLE_MARKER_ALPHA/);
+    for (const [i,agent] of agents.entries()) {
+      assert.deepEqual(JSON.parse(await agent.call('tabs')), []);
+      await agent.call('read',{tabId:[tabId,other,third][i]},true);
+      await agent.call('open',{url:'https://alpha.test/'},true);
+    }
   } else if (step === 'stop') {
     await b.call('read',{tabId:other},true);
     await c.call('read',{tabId:third},true);

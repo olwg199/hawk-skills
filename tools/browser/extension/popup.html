@@ -1,63 +1,64 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<title>Hawk Browser Extension</title>
+<title>Hawk Browser</title>
 <style>
 * { box-sizing: border-box }
-body { width: 360px; margin: 0; background: #f3f6fa; color: #182b41; font: 13px/1.4 system-ui; overflow-wrap: anywhere }
-header { position: sticky; top: 0; background: white; padding: 14px; border-bottom: 1px solid #d9e2eb }
-h1, h2, p { margin: 0 }
-h1 { font-size: 17px }
-h2 { font-size: 15px; flex: 1 }
-.row { display: flex; align-items: center; gap: 8px; justify-content: space-between }
-input, button { font: inherit; color: inherit; background: white; border: 1px solid #bac9d8; padding: 7px 9px; border-radius: 7px }
-input { width: 100%; margin: 10px 0 6px }
-button { flex-shrink: 0; cursor: pointer; font-weight: 550 }
-button:hover { background: #edf3f9 }
+body { width: 332px; margin: 0; padding: 14px; background: white; color: #182b41; font: 13px/1.4 system-ui; overflow-wrap: anywhere }
+.row { display: flex; align-items: center; gap: 6px }
+h2, .row span, input { flex: 1; min-width: 0 }
+h2 { font-size: 13px; margin: 0 }
+input, button { font: inherit; color: inherit; border: 1px solid transparent; border-radius: 8px }
+input { padding: 8px 10px; background: #f5f7fa; border-color: #dce2eb }
+button { cursor: pointer; background: transparent; padding: 4px 7px; font-weight: 550; flex-shrink: 0 }
+button:hover { background: #edf2f7 }
+button:disabled { opacity: .5 }
 :focus-visible { outline: 2px solid #2864ca; outline-offset: 2px }
-nav { margin-top: 10px }
-nav button:first-child, #stop, .actions button { flex: 1 }
-#start, .approve { color: white; background: #08695c; border-color: transparent }
-#stop { color: white; background: #b22c39; border-color: transparent }
-#stop:hover, #start:hover, .approve:hover { filter: brightness(.9) }
-.block, #error { color: #a52131 }
+#status { font-weight: 600 }
+#start, #stop { background: #f2f5f8 }
+#status[data-running=true], #start { color: #08695c }
+#stop, #error { color: #ac293c }
+#help { border: 1px solid #ccd5df; border-radius: 50%; width: 23px; height: 23px; padding: 0 }
+#more { font-size: 16px; letter-spacing: 1px }
+form { margin-top: 12px }
+form button { font-size: 21px; width: 35px; height: 35px; padding: 0; line-height: 1 }
+#block { background: #182b41; color: white }
+#block:hover { background: #304967 }
+section { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e5e9ef }
+.list { max-height: 150px; overflow-y: auto }
+.list .row { margin-top: 3px }
+.list button { font-size: 12px; color: #52657a }
+#domains:not(:empty) { margin-top: 10px; max-height: 310px }
+#domains .row { min-height: 32px }
+#domains small { color: #ac293c; background: #fff1f2; padding: 2px 6px; border-radius: 6px }
+#domains button { font-size: 17px; padding: 2px 6px }
+.dot { width: 9px; height: 9px; border-radius: 50% }
+code { color: #52657a }
 #error:not(:empty) { margin-top: 8px }
-#status { color: #506379; text-align: right; max-width: 45% }
-#status[data-running=true] { color: #08695c }
-main { padding: 12px }
-p { color: #52657a }
-section { margin-top: 10px; background: white; padding: 12px; border-radius: 11px; border: 1px solid #d9e2eb }
-.dot { width: 10px; height: 10px; border-radius: 50%; background: #64748b }
-code { font-size: 13px; background: #edf2f8; padding: 3px 6px; border-radius: 5px }
-.list .row span { flex: 1 }
-.list:not(:empty) { margin-top: 12px; border-top: 1px solid #d9e2eb; padding-top: 8px }
-.list .row { margin-top: 5px }
-.list button { font-size: 12px; padding: 4px 6px }
 </style>
-<header>
-  <div class="row"><h1>Hawk Browser Extension</h1><span id="status" role="status"></span></div>
-  <nav class="row">
-    <button id="start" hidden>Start</button>
-    <button id="stop">Stop all</button>
-    <button id="refresh">Refresh</button>
-  </nav>
-  <div id="error" role="alert"></div>
+<header class="row">
+  <span id="status" role="status"></span>
+  <button id="start" hidden>Start</button>
+  <button id="stop" hidden>Stop all</button>
+  <button id="help" aria-label="Help" title="All agents can use HTTPS sites by default. + blocks a domain and its subdomains. × removes the block. Stop all pauses the host until Chrome restarts or you click Start.">?</button>
+  <button id="more" aria-label="Agents and saved decisions" title="Agents and saved decisions" aria-expanded="false" aria-controls="details">•••</button>
 </header>
 <main>
-  <p id="hint"></p>
-  <div id="clients"></div>
-  <section id="decisions" class="list" hidden></section>
+  <form class="row" id="access">
+    <input id="domain" placeholder="Block domain" aria-label="Domain to block" spellcheck="false" autocomplete="off" required>
+    <button id="block" type="submit" title="Block domain and subdomains for all agents" aria-label="Block domain and subdomains for all agents" disabled>+</button>
+  </form>
+  <div id="error" role="alert"></div>
+  <div class="list" id="domains"></div>
+  <div id="details" hidden>
+    <section class="row"><h2>Agents</h2><button id="refresh">Refresh</button></section>
+    <div id="clients"></div>
+    <section id="decisions" class="list" hidden></section>
+  </div>
 </main>
 <template id="agent">
   <section>
-    <div class="row"><span class="dot"></span><h2></h2><code></code></div>
-    <input placeholder="example.org" aria-label="Site domain" spellcheck="false" autocomplete="off">
-    <div class="row actions">
-      <button class="approve">Allow</button>
-      <button class="block">Block</button>
-    </div>
-    <div class="list allowed"></div>
-    <div class="list denied"></div>
+    <div class="row"><i class="dot"></i><h2></h2><code></code></div>
     <div class="list tabs"></div>
   </section>
 </template>

@@ -1,4 +1,5 @@
 import { agentLabel, maxKeyLength, maxPathDepth, validJsonPath } from '../extension/protocol.js';
+import { siteOrigin } from '../extension/permissions.js';
 import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
@@ -26,7 +27,10 @@ function tool(name, description, inputSchema) {
 }
 
 tool('open', 'Open a URL in a new tab.', z.strictObject({ url: string }));
-tool('tabs', 'List this session’s tabs or get a session code for approval.', z.strictObject({}));
+tool('tabs', 'Call first to list this session’s tabs. A new session returns [] without approval.', z.strictObject({}));
+tool('request_access', 'HTTPS access is enabled by default. Only at the owner’s explicit request, ask for missing Chrome permission for an exact domain. A blocked domain and its subdomains cannot be requested.', z.strictObject({
+  domain: string.refine(siteOrigin, 'Provide a bare domain without scheme, port or path'),
+}));
 tool('close_tab', 'Close a tab.', z.strictObject({ tabId }));
 tool('read', 'Read page content or a selected element.', z.strictObject(scope));
 tool('click', 'Click an element. File pickers require manual interaction.', z.strictObject({ tabId, selector }));

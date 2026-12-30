@@ -75,12 +75,15 @@ async function startSession(t, ...options) {
   assert.equal(init.protocolVersion, '2025-11-25');
   assert.ok(init.capabilities.tools);
   write({ method: 'notifications/initialized' });
+  const early = await result(call('request_access', { domain: 'alpha.test' }));
+  assert.equal(early.isError, true);
+  assert.match(early.content[0].text, /Call tabs first/);
   const tabs = call('tabs');
   const [socket, first] = (await frames.next()).value;
   assert.match(first.id, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i);
   assert.deepEqual(first, { id: first.id, name: 'tabs', args: {}, label: options[1] ?? 'Local test' });
-  send(socket, { id: first.id, response: { text: 'ready' } });
-  assert.deepEqual((await result(tabs)).content, [{ type: 'text', text: 'ready' }]);
+  send(socket, { id: first.id, response: { text: '[]' } });
+  assert.deepEqual((await result(tabs)).content, [{ type: 'text', text: '[]' }]);
   async function nextFrame() {
     const [peer, message] = (await frames.next()).value;
     assert.equal(peer, socket, 'Expected the original session');
@@ -93,9 +96,10 @@ test('MCP exposes the local tools and forwards valid arguments with the agent la
   const { call, request, result, nextFrame, socket } = await startSession(t, '--agent', 'Fixture');
   const { tools } = await result(request('tools/list', {}));
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
-    'click', 'close_tab', 'find', 'hidden', 'json', 'open', 'press', 'read', 'scroll', 'select', 'snapshot', 'tabs', 'type', 'wait',
+    'click', 'close_tab', 'find', 'hidden', 'json', 'open', 'press', 'read', 'request_access', 'scroll', 'select', 'snapshot', 'tabs', 'type', 'wait',
   ]);
   for (const [name, args] of [
+    ['request_access', { domain: 'alpha.test' }],
     ['snapshot', { tabId: 1, selector: 'form' }],
     ['find', { tabId: 1, role: 'button', name: 'Save' }],
     ['select', { tabId: 1, selector: 'select', value: 'red' }],
@@ -134,6 +138,12 @@ test('MCP cancels only the matching request and ignores stale bridge replies', {
 test('MCP rejects invalid arguments and oversized frames without losing the session', { timeout: 10000 }, async t => {
   const { call, result, nextFrame, socket } = await startSession(t);
   for (const [name, args] of [
+    ['request_access', {}],
+    ['request_access', { domain: 'https://alpha.test' }],
+    ['request_access', { domain: 'alpha.test/path' }],
+    ['request_access', { domain: 'alpha.test:443' }],
+    ['request_access', { domain: '*.alpha.test' }],
+    ['request_access', { domain: 'alpha.test', session: 'other' }],
     ['find', { tabId: 1 }],
     ['wait', { tabId: 1 }],
     ['wait', { tabId: 1, text: 'Ready', selector: '#ready' }],

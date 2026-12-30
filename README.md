@@ -59,7 +59,7 @@ Scripts agents run instead of writing one-off code for the same job, at `~/.hawk
 
 | Tool | What it does |
 |---|---|
-| [Hawk Browser Extension](tools/browser/README.md) | Gives local MCP clients separate Chrome tabs on sites you approve. [Set up the extension and host](tools/browser/AGENT_INSTALL.md). |
+| [Hawk Browser Extension](tools/browser/README.md) | Local MCP clients use separate Chrome tabs with HTTPS access by default. Blocking a domain blocks its subdomains for every client. [Set up the extension and host](tools/browser/AGENT_INSTALL.md). |
 | `text-edit.py replace` | Puts given text in place of text that appears exactly once in a UTF-8 file, keeping its byte-order mark and line endings. |
 | `diff-size.py` | Counts the files and changed lines of uncommitted changes, untracked files included, against given limits. |
 | [`submit-review.py`](docs/submit-review.md) | Validates Quick Review and Fix reports and returns a report ID and formatted Markdown. |

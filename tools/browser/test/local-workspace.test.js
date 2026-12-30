@@ -10,27 +10,28 @@ function event() {
   };
 }
 
-async function fixture(t, storage = {}) {
-  const grants = new Set();
+async function fixture(t, storage = {}, manualClock = false, grants = new Set(['https://*/*'])) {
   const tabs = new Map();
   let nextTabId = 100;
   const groups = new Map();
   const windows = [];
   const replies = new Map();
-  const port = {
+  const createPort = () => ({
     onMessage: event(), onDisconnect: event(), disconnect() {},
     postMessage({ id, response }) { replies.set(id, response); }
-  };
+  });
+  let port;
   const runtime = {
     onStartup: event(), onInstalled: event(), onMessage: event(),
     getURL: file => 'chrome-extension://local/' + file,
-    connectNative: () => port
+    connectNative: () => (port = createPort())
   };
   let now = 10000;
   t.mock.method(Date, 'now', () => now);
   t.mock.method(performance, 'now', () => now);
   const advance = ms => { now += ms; };
-  t.mock.method(globalThis, 'setTimeout', (callback, ms) => {
+  if (manualClock) t.mock.timers.enable({ apis: ['setTimeout'] });
+  else t.mock.method(globalThis, 'setTimeout', (callback, ms) => {
     advance(ms);
     queueMicrotask(callback);
   });
@@ -38,7 +39,7 @@ async function fixture(t, storage = {}) {
     onRemoved: event(),
     async request({ origins }) { grants.add(origins[0]); return true; },
     async getAll() { return { origins: [...grants] }; },
-    async contains({ origins }) { return grants.has(origins[0]); },
+    async contains({ origins }) { return grants.has('https://*/*') || grants.has(origins[0]); },
     async remove({ origins }) {
       for (const origin of origins) grants.delete(origin);
       permissions.onRemoved.emit({ origins });
@@ -122,20 +123,74 @@ async function fixture(t, storage = {}) {
     await port.onMessage.emit({ session, label: session, name, args, id });
     return replies.get(id);
   };
-  const approve = async (session, origin) => {
-    await call(session, 'tabs');
-    await panel('approve', { session, origin });
-  };
   const open = async (session, url) => JSON.parse((await call(session, 'open', { url })).text).tabId;
-  await panel('start');
+  if (manualClock) runtime.onStartup.emit();
+  else await panel('start');
+  assert.equal((await panel('refresh')).status, 'Connecting');
   await port.onMessage.emit({ event: 'ready' });
-  return { approve, open, call, chrome, panel, tabs, groups, windows, advance, port };
+  return { open, call, chrome, panel, tabs, groups, windows, advance, get port() { return port; } };
 }
 
+test('reconnecting keeps approved sites but discards previous sessions', async t => {
+  const client = await fixture(t, {}, true);
+  const { panel, call, chrome, port } = client;
+  assert.equal((await panel('refresh')).status, 'Connected');
+  assert.equal((await call('A', 'tabs')).text, '[]');
+  port.onDisconnect.emit();
+  const disconnected = await panel('refresh');
+  assert.equal(disconnected.retrying, true);
+  assert.deepEqual(disconnected.sessions, []);
+  t.mock.timers.tick(1000);
+  await client.port.onMessage.emit({ event: 'ready' });
+  assert.equal((await panel('refresh')).status, 'Connected');
+  assert.deepEqual((await chrome.permissions.getAll()).origins, ['https://*/*']);
+  assert.equal((await call('B', 'tabs')).text, '[]');
+  assert.ok(await client.open('B', 'https://alpha.test'));
+  port.onDisconnect.emit();
+  assert.equal((await panel('refresh')).status, 'Connected');
+});
+
+test('Stop all cancels retries until profile startup or manual Start', async t => {
+  const client = await fixture(t, {}, true);
+  const { chrome, panel } = client;
+  chrome.runtime.lastError = { message: 'Host unavailable' };
+  client.port.onDisconnect.emit();
+  delete chrome.runtime.lastError;
+  assert.equal((await panel('refresh')).status, 'Host unavailable');
+  await panel('stop');
+  t.mock.timers.tick(60000);
+  assert.equal((await panel('refresh')).status, 'Off');
+  assert.equal((await panel('refresh')).retrying, false);
+  chrome.runtime.onStartup.emit();
+  await client.port.onMessage.emit({ event: 'ready' });
+  assert.equal((await panel('refresh')).status, 'Connected');
+  await panel('stop');
+  client.port.onDisconnect.emit();
+  t.mock.timers.tick(60000);
+  assert.equal((await panel('refresh')).status, 'Off');
+  assert.equal((await panel('start')).status, 'Connecting');
+  await client.port.onMessage.emit({ event: 'ready' });
+  assert.equal((await panel('refresh')).status, 'Connected');
+});
+
+test('failed launches back off up to 20 seconds and a successful connection resets the delay', async t => {
+  const client = await fixture(t, {}, true);
+  const { panel } = client;
+  for (const delay of [1000, 2000, 4000, 8000, 16000, 20000, 20000]) {
+    client.port.onDisconnect.emit();
+    t.mock.timers.tick(delay - 1);
+    assert.equal((await panel('refresh')).retrying, true);
+    t.mock.timers.tick(1);
+    assert.equal((await panel('refresh')).status, 'Connecting');
+  }
+  await client.port.onMessage.emit({ event: 'ready' });
+  client.port.onDisconnect.emit();
+  t.mock.timers.tick(1000);
+  assert.equal((await panel('refresh')).status, 'Connecting');
+});
+
 test('concurrent agents share one unfocused window and disjoint groups, detached tabs stay released', async t => {
-  const { approve, open, call, chrome, tabs, groups, windows, advance } = await fixture(t);
-  await approve('Codex', 'https://alpha.test');
-  await approve('Claude', 'https://alpha.test');
+  const { open, call, chrome, tabs, groups, windows, advance } = await fixture(t);
   const [a, b] = await Promise.all([open('Codex', 'https://alpha.test'), open('Claude', 'https://alpha.test')]);
   assert.equal(windows.length, 1);
   assert.equal(windows[0].focused, false);
@@ -164,8 +219,7 @@ test('concurrent agents share one unfocused window and disjoint groups, detached
 });
 
 test('a late blank page completion cannot release a newly opened agent tab', async t => {
-  const { approve, open, chrome, call } = await fixture(t);
-  await approve('A', 'https://alpha.test');
+  const { open, chrome, call } = await fixture(t);
   const { get, update } = chrome.tabs;
   const started = performance.now();
   chrome.tabs.get = async id => {
@@ -184,10 +238,8 @@ test('a late blank page completion cannot release a newly opened agent tab', asy
 });
 
 test('tabs excludes personal tabs added to the group and tabs owned by another agent', async t => {
-  const { approve, open, call, chrome, tabs } = await fixture(t);
+  const { open, call, chrome, tabs } = await fixture(t);
   const origin = 'https://alpha.test';
-  await approve('A', origin);
-  await approve('B', origin);
   const a = await open('A', origin + '/a');
   const b = await open('B', origin + '/b');
   const { windowId, groupId } = tabs.get(a);
@@ -198,8 +250,7 @@ test('tabs excludes personal tabs added to the group and tabs owned by another a
 });
 
 test('tabs still returns the first tab when the second closes during the first permission check', async t => {
-  const { approve, open, call, chrome, advance } = await fixture(t);
-  await approve('A', 'https://alpha.test');
+  const { open, call, chrome, advance } = await fixture(t);
   const first = await open('A', 'https://alpha.test/first');
   advance(1000);
   const second = await open('A', 'https://alpha.test/second');
@@ -215,27 +266,22 @@ test('tabs still returns the first tab when the second closes during the first p
 });
 
 test('tabs omits a previously checked site revoked while checking another site', async t => {
-  const { approve, open, call, chrome, advance, panel } = await fixture(t);
-  await approve('A', 'https://alpha.test');
-  await approve('A', 'https://beta.test');
+  const { open, call, chrome, advance, panel } = await fixture(t);
   await open('A', 'https://alpha.test/first');
   advance(1000);
   const second = await open('A', 'https://beta.test/second');
   const contains = chrome.permissions.contains;
   chrome.permissions.contains = async request => {
     if (request.origins.includes('https://beta.test/*')) {
-      await panel('revoke', { session: 'A', origin: 'https://alpha.test' });
+      await panel('block', { origin: 'https://alpha.test' });
     }
     return contains(request);
   };
   assert.deepEqual(JSON.parse((await call('A', 'tabs')).text).map(row => row.tabId), [second]);
 });
 
-test('revoking one site preserves the other site and independent sessions', async t => {
-  const { approve, open, call, chrome, panel, advance } = await fixture(t);
-  await approve('A', 'https://alpha.test');
-  await approve('A', 'https://beta.test');
-  await approve('B', 'https://beta.test');
+test('revoking one site preserves other sites and blocking releases tabs across agents', async t => {
+  const { open, call, chrome, panel, advance } = await fixture(t);
   const a = await open('A', 'https://alpha.test');
   const b = await open('B', 'https://beta.test');
   advance(1000);
@@ -245,18 +291,17 @@ test('revoking one site preserves the other site and independent sessions', asyn
   assert.ok((await call('A', 'read', { tabId: a })).error);
   assert.match((await call('A', 'read', { tabId: both })).text, /\nok$/);
   assert.match((await call('B', 'read', { tabId: b })).text, /\nok$/);
-  const blocked = await panel('block', { session: 'A', origin: 'https://beta.test' });
-  assert.deepEqual(blocked.sessions.find(session => session.id === 'A').blocked, ['https://beta.test']);
+  const blocked = await panel('block', { origin: 'https://beta.test' });
+  assert.deepEqual(blocked.blocked, ['https://beta.test']);
   assert.ok((await call('A', 'read', { tabId: both })).error);
-  assert.match((await call('B', 'read', { tabId: b })).text, /\nok$/);
-  const unblocked = await panel('unblock', { session: 'A', origin: 'https://beta.test' });
-  assert.deepEqual(unblocked.sessions.find(session => session.id === 'A').blocked, []);
-  assert.ok((await call('A', 'open', { url: 'https://beta.test' })).error);
+  assert.ok((await call('B', 'read', { tabId: b })).error);
+  const unblocked = await panel('unblock', { origin: 'https://beta.test' });
+  assert.deepEqual(unblocked.blocked, []);
+  assert.ok(await open('A', 'https://beta.test'));
 });
 
 test('a long action starts a full pause when it finishes', async t => {
-  const { approve, open, call, advance } = await fixture(t);
-  await approve('A', 'https://alpha.test');
+  const { open, call, advance } = await fixture(t);
   const tabId = await open('A', 'https://alpha.test');
   advance(1000);
   assert.equal((await call('A', 'click', { tabId, selector: 'button' })).text, 'ok');
@@ -273,9 +318,8 @@ test('a long action starts a full pause when it finishes', async t => {
 });
 
 test('IDN permissions allow public reference paths and still reject credential pages', async t => {
-  const { approve, call, open, tabs, advance, panel } = await fixture(t);
+  const { call, open, tabs, advance, panel } = await fixture(t);
   const origin = 'https://xn--rsum-bpad.xn--caf-dma';
-  await approve('A', origin);
   for (const path of ['/docs/api/tokens', '/docs/api/secrets', '/design-tokens/tokens', '/usage/tokens']) {
     const id = await open('A', 'https://résumé.café' + path);
     assert.equal(tabs.get(id).url, origin + path);
@@ -284,16 +328,14 @@ test('IDN permissions allow public reference paths and still reject credential p
   for (const path of ['/settings/tokens', '/settings/%74okens', '/secrets', '/docs/api/tokens/private']) {
     assert.ok((await call('A', 'open', { url: origin + path })).error);
   }
+  await panel('block', { origin });
   assert.ok((await call('A', 'open', { url: 'https://sub.résumé.café/docs/api/tokens' })).error);
-  await panel('block', { session: 'A', origin });
   assert.ok((await call('A', 'open', { url: 'https://résumé.café/usage/tokens' })).error);
 });
 
 test('approved redirects update tab and read metadata without query or fragment, other redirects release the tab', async t => {
-  const { approve, open, call, chrome, tabs, advance } = await fixture(t);
-  await approve('A', 'https://alpha.test');
-  await approve('A', 'https://beta.test');
-  await approve('B', 'https://other.test');
+  const { open, call, chrome, tabs, advance, panel } = await fixture(t);
+  await panel('block', { origin: 'https://other.test' });
   assert.ok((await call('A', 'open', { url: 'https://other.test' })).error);
   const tabId = await open('A', 'https://alpha.test');
   advance(1000);
@@ -319,8 +361,7 @@ test('approved redirects update tab and read metadata without query or fragment,
 });
 
 test('wait retries a loading tab until it finishes or the timeout elapses', async t => {
-  const { approve, open, call, tabs, advance } = await fixture(t);
-  await approve('A', 'https://alpha.test');
+  const { open, call, tabs, advance } = await fixture(t);
   const tabId = await open('A', 'https://alpha.test');
   advance(1000);
   const tab = tabs.get(tabId);
@@ -335,10 +376,7 @@ test('wait retries a loading tab until it finishes or the timeout elapses', asyn
 });
 
 test('close after a wait timeout requires ownership, current access and no pending navigation', async t => {
-  const { approve, open, call, tabs, advance, panel } = await fixture(t);
-  await approve('A', 'https://alpha.test');
-  await approve('A', 'https://beta.test');
-  await approve('B', 'https://alpha.test');
+  const { open, call, tabs, advance, panel } = await fixture(t);
   const tabId = await open('A', 'https://alpha.test/slow');
   advance(1000);
   const tab = tabs.get(tabId);
@@ -358,16 +396,14 @@ test('close after a wait timeout requires ownership, current access and no pendi
   const revoked = await open('A', 'https://alpha.test/another');
   advance(1000);
   tabs.get(revoked).status = 'loading';
-  await panel('revoke', { session: 'A', origin: 'https://alpha.test' });
+  await panel('block', { origin: 'https://alpha.test' });
   assert.ok((await call('A', 'close_tab', { tabId: revoked })).error);
   assert.ok(tabs.has(revoked));
 });
 
 test('a slow tab never blocks another session or changes the selected tab', { timeout: 3000 }, async t => {
-  const { approve, open, call, chrome, tabs, advance } = await fixture(t);
+  const { open, call, chrome, tabs, advance } = await fixture(t);
   const site = 'https://alpha.test';
-  await approve('A', site);
-  await approve('B', site);
   const a = await open('A', site + '/a');
   const b = await open('B', site + '/b');
   advance(1000);
@@ -396,9 +432,7 @@ test('a slow tab never blocks another session or changes the selected tab', { ti
 });
 
 test('cancelling a running script lets another agent read before the late reply', { timeout: 3000 }, async t => {
-  const { approve, open, call, chrome, port, advance } = await fixture(t);
-  await approve('A', 'https://alpha.test');
-  await approve('B', 'https://alpha.test');
+  const { open, call, chrome, port, advance } = await fixture(t);
   const a = await open('A', 'https://alpha.test/a');
   const b = await open('B', 'https://alpha.test/b');
   advance(1000);
@@ -426,10 +460,8 @@ test('cancelling a running script lets another agent read before the late reply'
 });
 
 test('new-window links open only approved destinations in the same session group', async t => {
-  const { approve, open, call, chrome, tabs, advance } = await fixture(t);
-  await approve('A', 'https://alpha.test');
-  await approve('A', 'https://beta.test');
-  await approve('B', 'https://other.test');
+  const { open, call, chrome, tabs, advance, panel } = await fixture(t);
+  await panel('block', { origin: 'https://other.test' });
   const tabId = await open('A', 'https://alpha.test');
   const click = async openUrl => {
     advance(1000);
@@ -450,8 +482,7 @@ test('new-window links open only approved destinations in the same session group
 });
 
 test('cancel while permission is pending prevents dispatch and retains the session', async t => {
-  const { approve, call, port, chrome, windows } = await fixture(t);
-  await approve('A', 'https://alpha.test');
+  const { call, port, chrome, windows } = await fixture(t);
   const permissionStarted = Promise.withResolvers();
   const gate = Promise.withResolvers();
   chrome.permissions.contains = () => {
@@ -484,7 +515,12 @@ async function requestDecision(env, session, name, args, choice, origin = 'https
   chrome.runtime.onMessage.emit({ action: 'dismiss' }, { url: popup.url }, () => { dismissed = true; });
   assert.equal(details.label, session);
   assert.equal(details.origin, origin);
-  assert.deepEqual(details.target, name === 'hidden' ? ['hidden', args.name] : ['json', args.index, args.path ?? []]);
+  if (name === 'request_access') {
+    assert.deepEqual(details.target, ['site']);
+    if (choice) await chrome.permissions.request({ origins: [origin + '/*'] });
+  } else {
+    assert.deepEqual(details.target, name === 'hidden' ? ['hidden', args.name] : ['json', args.index, args.path ?? []]);
+  }
   if (choice === undefined) chrome.windows.onRemoved.emit(popup.id);
   else assert.equal(send('choose'), true);
   const response = await result;
@@ -492,12 +528,106 @@ async function requestDecision(env, session, name, args, choice, origin = 'https
   return response;
 }
 
+test('one request allows every agent without sharing tabs or repeating prompts', { timeout: 3000 }, async t => {
+  const env = await fixture(t, {}, false, new Set());
+  const args = { domain: 'alpha.test' };
+  assert.equal((await env.call('A', 'tabs')).text, '[]');
+  assert.ok((await env.call('A', 'open', { url: 'https://alpha.test' })).error);
+  assert.ok((await requestDecision(env, 'A', 'request_access', args, true)).text);
+  env.advance(1000);
+  const count = env.windows.length;
+  assert.ok((await env.call('B', 'request_access', args)).text);
+  assert.equal(env.windows.length, count);
+  const a = await env.open('A', 'https://alpha.test');
+  const b = await env.open('B', 'https://alpha.test');
+  assert.notEqual(env.tabs.get(a).groupId, env.tabs.get(b).groupId);
+  env.advance(1000);
+  assert.ok((await env.call('B', 'read', { tabId: a })).error);
+  await env.port.onMessage.emit({ event: 'leave', session: 'A' });
+  assert.ok(await env.open('C', 'https://alpha.test'));
+  await env.panel('block', { origin: 'https://alpha.test' });
+  assert.equal((await env.call('B', 'tabs')).text, '[]');
+  assert.equal((await env.call('C', 'tabs')).text, '[]');
+  assert.ok(env.tabs.has(b));
+});
+
+test('a parent block covers only that domain and its descendants across sessions', async t => {
+  const env = await fixture(t);
+  const a = await env.open('A', 'https://example.org');
+  const b = await env.open('B', 'https://one.two.example.org');
+  const c = await env.open('C', 'https://otherexample.org');
+  env.advance(1000);
+  const blocked = await env.panel('block', { origin: 'https://example.org' });
+  assert.deepEqual(blocked.sessions.flatMap(session => session.tabs), [c]);
+  assert.equal((await env.call('A', 'tabs')).text, '[]');
+  assert.equal((await env.call('B', 'tabs')).text, '[]');
+  assert.ok(env.tabs.has(a) && env.tabs.has(b));
+  assert.match((await env.call('C', 'read', { tabId: c })).text, /\nok$/);
+  for (const url of ['https://example.org', 'https://two.example.org', 'https://ONE.TWO.EXAMPLE.ORG.']) {
+    assert.ok((await env.call('D', 'open', { url })).error);
+  }
+  assert.match((await env.call('B', 'request_access', { domain: 'one.example.org' })).error, /blocked/);
+  await env.panel('block', { origin: 'https://two.example.org' });
+  await env.panel('unblock', { origin: 'https://example.org' });
+  assert.ok((await env.call('A', 'open', { url: 'https://one.two.example.org' })).error);
+  assert.ok(await env.open('B', 'https://example.org'));
+  assert.ok((await env.call('A', 'read', { tabId: a })).error);
+});
+
+test('default HTTPS access and global blocks survive a new worker', { timeout: 3000 }, async t => {
+  const storage = {};
+  const grants = new Set(['https://*/*']);
+  await t.test('set up access', async child => {
+    const env = await fixture(child, storage, false, grants);
+    assert.ok(await env.open('A', 'https://old.test'));
+    await env.panel('block', { origin: 'https://beta.test' });
+    await env.panel('stop');
+  });
+  await t.test('restore after restart', async child => {
+    const env = await fixture(child, storage, false, grants);
+    assert.ok(await env.open('B', 'https://alpha.test'));
+    const before = env.windows.length;
+    assert.deepEqual((await env.panel('refresh')).blocked, ['https://beta.test']);
+    assert.match((await env.call('B', 'request_access', { domain: 'beta.test' })).error, /blocked/);
+    assert.equal(env.windows.length, before);
+    await env.panel('unblock', { origin: 'https://beta.test' });
+    assert.match((await env.call('C', 'request_access', { domain: 'beta.test' })).text, /Already allowed/);
+    assert.equal(env.windows.length, before);
+    assert.ok(await env.open('C', 'https://beta.test'));
+  });
+});
+
+test('denial, dismissal and missing Chrome permission leave a site unavailable', { timeout: 3000 }, async t => {
+  const env = await fixture(t, {}, false, new Set());
+  const args = { domain: 'alpha.test' };
+  for (const choice of [false, undefined]) {
+    assert.ok((await requestDecision(env, 'A', 'request_access', args, choice)).error);
+  }
+  assert.deepEqual((await env.panel('refresh')).blocked, []);
+  assert.ok((await env.call('B', 'open', { url: 'https://alpha.test' })).error);
+});
+
+test('blocking a pending site request prevents a late approval', { timeout: 3000 }, async t => {
+  const env = await fixture(t, {}, false, new Set());
+  const args = { domain: 'alpha.test' };
+  const pending = env.call('A', 'request_access', args);
+  await new Promise(resolve => setImmediate(resolve));
+  const dialog = env.windows.at(-1);
+  assert.equal(dialog.type, 'popup');
+  assert.match((await env.call('B', 'request_access', args)).error, /pending/);
+  await env.panel('block', { origin: 'https://alpha.test' });
+  assert.deepEqual((await env.panel('refresh')).blocked, ['https://alpha.test']);
+  assert.ok((await pending).error);
+  env.chrome.runtime.onMessage.emit({ action: 'choose', allow: true }, { url: dialog.url }, assert.fail);
+  assert.match((await env.call('B', 'request_access', args)).error, /blocked/);
+  assert.ok((await env.call('B', 'open', { url: 'https://alpha.test' })).error);
+});
+
 test('remember both answers across clients, isolate sites and clear only one site', async t => {
   const storage = {};
   const env = await fixture(t, storage);
-  const { approve, open, advance, call, panel } = env;
+  const { open, advance, call, panel } = env;
   const site = 'https://alpha.test';
-  await approve('A', site);
   const tabId = await open('A', site);
   advance(1000);
   const args = { tabId, name: 'code' };
@@ -505,11 +635,9 @@ test('remember both answers across clients, isolate sites and clear only one sit
   const other = { tabId, name: 'other' };
   assert.ok((await requestDecision(env, 'A', 'hidden', other, false)).error);
   assert.ok((await call('A', 'hidden', other)).error);
-  await approve('B', site);
   const second = await open('B', site);
   advance(1000);
   assert.equal((await call('B', 'hidden', { ...args, tabId: second })).text, 'approved data');
-  await approve('B', 'https://beta.test');
   const beta = await open('B', 'https://beta.test');
   advance(1000);
   assert.equal((await requestDecision(env, 'B', 'hidden', { ...args, tabId: beta }, false, 'https://beta.test')).error, 'Read not approved.');
@@ -521,8 +649,6 @@ test('remember both answers across clients, isolate sites and clear only one sit
 test('parallel decisions on one site persist independently without switching tabs', async t => {
   const env = await fixture(t);
   const site = 'https://alpha.test';
-  await env.approve('A', site);
-  await env.approve('B', site);
   const a = await env.open('A', site);
   const b = await env.open('B', site);
   env.advance(1000);
@@ -545,7 +671,6 @@ test('parallel decisions on one site persist independently without switching tab
 test('a read during site reset cannot reuse the old permission', { timeout: 3000 }, async t => {
   const env = await fixture(t);
   const site = 'https://alpha.test';
-  await env.approve('A', site);
   const tabId = await env.open('A', site);
   env.advance(1000);
   const args = { tabId, name: 'code' };
@@ -574,7 +699,6 @@ test('a read during site reset cannot reuse the old permission', { timeout: 3000
 
 test('JSON approval is exact, closing the prompt saves nothing', async t => {
   const env = await fixture(t);
-  await env.approve('A', 'https://alpha.test');
   const tabId = await env.open('A', 'https://alpha.test');
   env.advance(1000);
   const args = { tabId, index: 0, path: ['code'] };

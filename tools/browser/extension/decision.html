@@ -6,17 +6,18 @@
 body { margin: 16px; color: #182b41; background: #f3f6fa; font: 14px/1.45 system-ui; overflow-wrap: anywhere }
 h1 { font-size: 20px; margin: 0 0 10px }
 strong, code { display: block; unicode-bidi: isolate; direction: ltr }
+code[hidden] { display: none }
 code { margin: 12px 0; padding: 12px; background: white; border-radius: 8px; white-space: pre-wrap; max-height: 18vh; overflow: auto }
 footer { display: flex; gap: 12px }
 button { flex: 1; padding: 10px; background: white; border: 1px solid #bac9d8; border-radius: 8px; font: inherit }
 #allow { background: #08695c; color: white }
 </style>
-<h1>Allow this client to read the data?</h1>
+<h1 id="question">Allow this client to read the data?</h1>
 <strong id="site"></strong>
 <div id="client"></div>
 <code id="target"></code>
-<p>The client will receive the full value, which may contain secrets.</p>
-<p>Your choice applies to every client with access to this site. You can reset it in Hawk Browser Extension.</p>
+<p id="scope">The client will receive the full value, which may contain secrets.</p>
+<p id="duration">Your choice applies to every client with access to this site. You can reset it in Hawk Browser Extension.</p>
 <footer><button id="deny" disabled>Deny</button><button id="allow" disabled>Allow</button></footer>
 <script type="module" src="decision.js"></script>
 </html>

@@ -2,7 +2,9 @@
 
 ## Install the local runtime
 
-You need Node.js 22 or later, npm, and the Chrome profile owner’s approval. From `tools/browser` in the Hawk Skills checkout, run the following commands. Keep the installed files outside Documents so Chrome can launch the bridge without access to the checkout.
+You need Node.js 22+, npm and the Chrome profile owner’s approval. Windows is not supported yet. The Hawk Skills installer links the tools directory but does not register the Chrome host.
+
+**Host unavailable?** If the runtime is installed, go to [Chrome](#chrome). Run commands from `tools/browser` in the checkout or `~/.hawk-tools/browser` after installing Hawk Skills. Keep the runtime outside Documents.
 
 ```sh
 runtime="$HOME/.local/share/hawk-tools/browser"
@@ -15,11 +17,18 @@ For development, run `npm ci --ignore-scripts --no-fund --no-audit` and `npm tes
 
 ## Chrome
 
-1. Open `chrome://extensions`, enable **Developer mode**, and click **Load unpacked**. Select `~/.local/share/hawk-tools/browser/extension`. Copy the ID from the Hawk Browser Extension card.
-2. From `tools/browser`, run `node scripts/install-host.mjs ID` with that ID. This registers the [Native Messaging host](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) for the current macOS user. The launcher at `~/.local/share/hawk-tools/browser/native-host` starts the installed bridge. The manifest at `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/local.beatbrowser.json` allows only that extension ID to connect.
-3. Click **Start** in the extension. Chrome launches the host automatically.
+1. Open `chrome://extensions` and enable **Developer mode**. On the Hawk Browser Extension card, click **Reload**. If the card is missing, click **Load unpacked**, press **⌘⇧G** and select `~/.local/share/hawk-tools/browser/extension`.
+2. Confirm HTTPS site access if Chrome asks. Copy the ID from the card. Run this command, replacing `ID` with the copied value.
 
-When you register the host again, the installer accepts the previous manifest description, `BeatBrowser Local`. If the manifest or launcher differs in any other way, the installer stops without overwriting either file.
+   ```sh
+   node scripts/install-host.mjs ID
+   ```
+
+3. After **host registered**, click **Start** once if the extension is off. Check for **Connected**, then [configure a new client](#mcp-clients) or [verify an existing one](#verification-and-maintenance).
+
+Hawk starts with your Chrome profile and reconnects after a failure. **Stop all** pauses it until the next profile startup or manual **Start**. On macOS, closing a window does not quit Chrome.
+
+Repeating registration checks the [Native Messaging host](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) and creates missing files. It accepts the old description `BeatBrowser Local` and stops on any other mismatch without overwriting files.
 
 ## MCP clients
 
@@ -50,9 +59,10 @@ For Antigravity, change the last argument from `Claude Code` to `Antigravity`. I
 
 ## Verification and maintenance
 
-- Restart the client and check that the [tools](README.md#tools) appear. Start the host, call `tabs`, and match the returned code to the one in the extension. Allow a domain and call `tabs` again. A new session returns `[]`.
-- If you see **Host unavailable**, check the Node path, execute permissions on the installed `native-host`, and the extension ID in `local.beatbrowser.json`. If tools are missing, check the client’s path to the installed `src/mcp-server.js`.
-- To update, click **Stop all** and close the MCP clients. Repeat [the runtime installation](#install-the-local-runtime), reload the extension, and restart the clients.
+- Restart the MCP client. Call `tabs` (a new session returns `[]`). Open a public HTTPS page. If Chrome restricts site access, check the extension’s **Site access** setting or ask the agent to use `request_access` for that domain.
+- All agents share [one blocklist](README.md#sessions). **+** blocks the domain and its subdomains. **×** removes the block. **•••** shows agents and saved read decisions.
+- **Host unavailable** — repeat [Chrome registration](#chrome). Check the Node path, executable `~/.local/share/hawk-tools/browser/native-host` and extension ID in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/local.beatbrowser.json`. If tools are missing, check the client’s path to `src/mcp-server.js`.
+- To update, click **Stop all** and close the MCP clients. Repeat [the runtime installation](#install-the-local-runtime), reload the extension in `chrome://extensions`, confirm any new permissions, click **Start** and restart the clients.
 - When migrating from a checkout, back up this project’s old manifest outside `NativeMessagingHosts` if it points directly to `src/bridge.js` or to `~/.beatbrowser-local/native-host`. Remove the old launcher, load the installed extension, and repeat [host registration](#chrome) even if the ID stayed the same. Update both client paths.
 - If the extension ID or Node path changes, click **Stop all**, back up this project’s manifest and launcher outside their installation directories, and repeat host registration.
 - To uninstall, click **Stop all**, close the clients, and remove the extension, its `beatbrowser_local` entries, its host manifest and the installed runtime. You can remove `~/.beatbrowser-local` if empty. The tabs stay open.

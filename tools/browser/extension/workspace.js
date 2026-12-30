@@ -26,14 +26,15 @@ export function createWorkspace(clients, decisions) {
   async function openTab(client, value, live) {
     if (!live()) return { error: 'Session ended' };
     const url = approvedUrl(client, value);
-    if (!url || !await permitted(client, url.origin, live)) return { error: 'Origin not approved for this session.' };
+    if (!url) return { error: 'Site or URL not allowed.' };
+    if (!await permitted(client, url.origin, live)) return { error: 'Chrome has not granted access to this site.' };
     const opening = windowId === undefined;
     if (opening) {
       creatingWindow ??= createWindow().finally(() => { creatingWindow = undefined; });
       await creatingWindow;
     }
     const destination = windowId;
-    const allowed = () => live() && client.origins.has(url.origin) && destination !== undefined && windowId === destination;
+    const allowed = () => live() && !client.isBlocked(url.origin) && destination !== undefined && windowId === destination;
     if (!allowed()) return { error: 'Session ended' };
     const spare = spareTab;
     let tab;
@@ -77,9 +78,10 @@ export function createWorkspace(clients, decisions) {
         await chrome.tabGroups.update(group, { title: client.label + ' · ' + client.id.slice(0, 4), color: client.color });
       }
       const grouped = await chrome.tabs.get(tab.id);
+      const canNavigate = await permitted(client, url.origin, allowed);
       if (preparing.get(tab.id) !== candidate || grouped.groupId !== group ||
           !untouchedBlank(grouped, destination, !reused)) return { error: 'Tab released.' };
-      if (!allowed()) {
+      if (!canNavigate || !allowed()) {
         if (windowId === destination && untouchedBlank(grouped, destination)) spareTab = grouped;
         return { error: 'Tab released.' };
       }
@@ -164,7 +166,7 @@ export function createWorkspace(clients, decisions) {
     if (name === 'hidden' || name === 'json') {
       const documentId = output?.[0]?.documentId;
       if (!result?.ready || !documentId) return { error: result?.error ?? 'Read unavailable.' };
-      const current = () => live() && client.tabs.get(id) === url.origin && client.origins.has(url.origin);
+      const current = () => live() && client.tabs.get(id) === url.origin && !client.isBlocked(url.origin);
       const decision = await decisions.decide(client, url.origin, name, args, current);
       if (!decision) return { error: 'Read not approved.' };
       if (!decision.current()) return { error: 'Tab released.' };

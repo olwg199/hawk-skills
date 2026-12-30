@@ -6,7 +6,7 @@ function page(t) {
   const nodes = [];
   const origin = 'https://alpha.test';
   const previous = new Map();
-  for (const key of ['window', 'location', 'document', 'getComputedStyle', 'beatBrowserReadTarget', 'beatBrowserMaskedFields',
+  for (const key of ['window', 'location', 'document', 'Node', 'NodeFilter', 'getComputedStyle', 'beatBrowserReadTarget', 'beatBrowserMaskedFields',
     'HTMLFormElement', 'KeyboardEvent', 'PointerEvent', 'MouseEvent', 'beatBrowserTargets', 'beatBrowserCursor']) {
     previous.set(key, globalThis[key]);
   }
@@ -194,4 +194,59 @@ test('click still refuses an overlay after scrolling', async t => {
   document.elementFromPoint = () => document.body;
   assert.equal((await run('click')).error, 'Click cancelled');
   assert.equal(events.includes('click'), false);
+});
+
+for (const gap of ['', ' ']) {
+  test('inline markup preserves ' + (gap ? 'a word boundary' : 'a single word'), async t => {
+    const { field } = actionPage(t);
+    field.matches = selector => selector.split(', ').includes('button');
+    field.getAttribute = () => null;
+    const span = Object.create(field);
+    span.parentElement = field;
+    globalThis.Node = { ELEMENT_NODE: 1 };
+    globalThis.NodeFilter = { SHOW_ELEMENT: 1, SHOW_TEXT: 4 };
+    globalThis.getComputedStyle = node => ({ display: node === span ? 'inline' : 'block' });
+    document.title = 'Page';
+    document.createTreeWalker = () => {
+      const nodes = [
+        { nodeValue: 'Down' + gap, parentElement: field },
+        { nodeType: 1, localName: 'span' },
+        { nodeValue: 'load', parentElement: span }
+      ];
+      return { nextNode: () => nodes.shift() };
+    };
+    const name = 'Down' + gap + 'load';
+    const call = (command, args = {}) => actOnPage(command, args, location.origin);
+    assert.ok((await call('read')).text.split('\n').includes(name));
+    assert.equal(JSON.parse((await call('snapshot')).text)[0].name, name);
+    assert.equal(JSON.parse((await call('find', { name })).text).length, 1);
+    assert.equal((await call('wait', { text: name })).text, 'Found');
+    assert.equal((await call('wait', { text: gap ? 'Download' : 'Down load' })).pending, true);
+  });
+}
+
+test('select excludes options in a hidden group until the group is shown', async t => {
+  const { field, events } = actionPage(t);
+  const group = { display: 'none' };
+  globalThis.getComputedStyle = node => ({ display: node.display ?? 'block', visibility: 'visible' });
+  field.matches = selector => selector.split(', ').includes('select');
+  Object.defineProperty(field, 'value', { value: 'blue' });
+  field.selectedIndex = 0;
+  field.options = ['Blue', 'Red'].map((label, index) => ({
+    index, label, value: label.toLowerCase(), selected: index === 0,
+    closest: selector => selector === 'optgroup' && index === 1 ? group : null,
+    matches: () => false
+  }));
+  const snapshot = async () => JSON.parse((await actOnPage('snapshot', {}, location.origin)).text)[0];
+  const { selector, state } = await snapshot();
+  assert.deepEqual(state.options.map(option => option.name), ['Blue']);
+  const select = () => actOnPage('select', { selector, value: 'red' }, location.origin);
+  assert.ok((await select()).error);
+  assert.equal(field.selectedIndex, 0);
+  assert.deepEqual(events, []);
+  group.display = 'block';
+  assert.deepEqual((await snapshot()).state.options.map(option => option.name), ['Blue', 'Red']);
+  assert.equal((await select()).text, 'Selected');
+  assert.equal(field.selectedIndex, 1);
+  assert.deepEqual(events, ['input', 'change']);
 });

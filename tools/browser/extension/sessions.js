@@ -17,16 +17,18 @@ async function changePage(client, perform) {
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-export function createSessions(clients, { listTabs, openTab, pageCommand }) {
+export function createSessions(clients, { listTabs, openTab, pageCommand }, access) {
   function newClient(id, label) {
     const used = new Set([...clients.values()].map(client => client.color));
     const color = palette.find(value => !used.has(value)) || 'grey';
-    return { id, label: agentLabel(label, 48), color, origins: new Set(), blocked: new Set(), tabs: new Map(), next: 0 };
+    return { id, label: agentLabel(label, 48), color, isBlocked: access.isBlocked, tabs: new Map(), next: 0 };
   }
 
   async function run(client, name, args, live) {
-    if (!client.origins.size) return { error: 'Approve session ' + client.id.slice(0, 8) + ' in the extension first.' };
+    await access.ready;
+    if (!live()) return { error: 'Cancelled' };
     if (name === 'tabs') return listTabs(client, live);
+    if (name === 'request_access') return access.requestAccess(client, args.domain, live);
     const delay = client.next - Date.now();
     if (client.busy || (delay > 0 && name !== 'read' && name !== 'wait')) {
       return { error: 'Wait for the page to settle before the next action.' };
@@ -34,7 +36,7 @@ export function createSessions(clients, { listTabs, openTab, pageCommand }) {
     if (delay > 0) await pause(delay);
     if (!live()) return { error: 'Cancelled' };
     if (name === 'open') {
-      if (!approvedUrl(client, args.url)) return { error: 'Origin not approved for this session.' };
+      if (!approvedUrl(client, args.url)) return { error: 'Site or URL not allowed.' };
       return changePage(client, () => openTab(client, args.url, live));
     }
     if (name !== 'close_tab' && !actions.has(name) && !observations.has(name)) return { error: 'Unsupported command' };
