@@ -5,7 +5,12 @@
 - **You MUST** identify the business goal and target audience first.
 - **You MUST** review non-brand searches for SEO opportunities that can attract new customers.
 - **You MUST** research both underserved queries already generating impressions and untapped search demand.
+- **You MUST** explore opportunities across the product’s positioning, features, use cases, customer problems, competitors, alternatives and adjacent markets.
+- **You MUST** expand each opportunity using search suggestions, related searches, competitor results and actual customer language.
+- **You MUST** investigate relevant demand even when the website has no recorded impressions.
+- **You MUST NOT** stop discovery after finding a few promising candidates or discard an entire topic based on one low-volume keyword.
 - **You MUST** evaluate each opportunity based on search demand, competition, relevance, achievable traffic, and conversion potential.
+- **You MUST** compare opportunities across all explored categories before recommending experiments.
 - **You SHOULD** create new pages or improve existing ones based on which best serves the searcher.
 - **You MUST** measure impressions, clicks, and business outcomes separately. Rankings and CTR are diagnostic metrics. Missing attribution does not mean zero conversions.
 

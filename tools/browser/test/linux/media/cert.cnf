@@ -1,0 +1,11 @@
+[req]
+distinguished_name=dn
+prompt=no
+x509_extensions=server
+[dn]
+CN=alpha.test
+[server]
+basicConstraints=critical,CA:TRUE
+subjectAltName=DNS:alpha.test,DNS:beta.test
+keyUsage=critical,digitalSignature,keyEncipherment,keyCertSign
+extendedKeyUsage=serverAuth

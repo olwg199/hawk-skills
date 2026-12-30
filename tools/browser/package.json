@@ -1,0 +1,40 @@
+{
+  "name": "beatbrowser-local",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "src/mcp-server.js",
+    "src/rpc.js",
+    "src/bridge.js",
+    "scripts/install-host.mjs",
+    "src/channel.js",
+    "extension/manifest.json",
+    "extension/background.js",
+    "extension/permissions.js",
+    "extension/protocol.js",
+    "extension/sessions.js",
+    "extension/workspace.js",
+    "extension/content.js",
+    "extension/decisions.js",
+    "extension/decision.html",
+    "extension/decision.js",
+    "extension/popup.html",
+    "extension/popup.js",
+    "extension/icons/icon16.png",
+    "extension/icons/icon32.png",
+    "extension/icons/icon48.png",
+    "extension/icons/icon128.png"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
+  },
+  "scripts": {
+    "test": "node --test test/local-content.test.js test/local-mcp.test.js test/local-workspace.test.js"
+  }
+}

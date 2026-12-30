@@ -1,0 +1,53 @@
+#!/bin/sh
+[ "$$" = 1 ] && [ "$(uname -s)" = Linux ] && [ -f /lab/console.sh ] || exit 1
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+mount -t devtmpfs devtmpfs /dev
+mkdir -p /dev/shm /dev/pts /run /tmp /home/guest /proc /sys
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /dev/shm
+chmod 1777 /tmp /dev/shm
+stty -echo
+hostname lab
+modprobe af_packet
+modprobe dummy
+ip link set lo up
+ip link set dummy0 up || { ip link add dummy0 type dummy && ip link set dummy0 up; }
+ip addr add 192.0.2.2/24 dev dummy0
+ip route add default dev dummy0
+ip -6 addr add 2001:db8::2/64 dev dummy0
+ip -6 route add default dev dummy0
+ip -br address
+ip route
+export HOME=/home/guest DISPLAY=:25 XDG_RUNTIME_DIR=/run/guest
+mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.local/share/pki/nssdb" "$HOME/.pki/nssdb" "$HOME/.config/chromium/NativeMessagingHosts" /tmp/.X11-unix
+chmod 700 "$XDG_RUNTIME_DIR"
+chmod 1777 /tmp/.X11-unix
+cp /lab/lab.txt "$HOME/Sample.txt"
+cp /lab/local.beatbrowser.json "$HOME/.config/chromium/NativeMessagingHosts/"
+chown -R guest "$XDG_RUNTIME_DIR" "$HOME"
+sed -i '/^guest:/s|:/dev/null:|:/home/guest:|' /etc/passwd
+dbus-uuidgen --ensure
+mkdir -p /run/dbus
+dbus-daemon --system --fork
+cd /tmp
+cp /lab/fixture.mjs .
+openssl req -newkey rsa:2048 -x509 -nodes -days 2 -config /lab/cert.cnf -keyout key.pem -out cert.pem 2>/tmp/tls.log
+for certdir in "$HOME/.local/share/pki/nssdb" "$HOME/.pki/nssdb"; do
+  su-exec guest certutil -N --empty-password -d sql:"$certdir"
+  su-exec guest certutil -A -d sql:"$certdir" -n TestFixture -t 'C,,' -i cert.pem
+done
+tcpdump -i any -n -U -w /tmp/test.pcap >cap.log 2>&1 &
+sleep 1
+node -e 'const s=require("net").connect(443,"198.51.100.9");setTimeout(()=>s.destroy(),500)'
+node /tmp/fixture.mjs >fixture.log 2>fixture.err &
+su-exec guest Xvfb :25 -screen 0 1280x900x24 -nolisten tcp -fbdir /tmp >x.log 2>&1 &
+sleep 2
+tcpdump -r /tmp/test.pcap -n 'host 198.51.100.9' 2>/dev/null | head -1
+head -1 fixture.log
+cp -a /home/guest /fresh
+su-exec guest openbox >/tmp/wm.log 2>&1 &
+sleep 1
+echo READY
+exec /bin/sh -i

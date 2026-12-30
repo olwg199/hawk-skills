@@ -133,6 +133,7 @@
 27. **Tool instructions: read before first use.** Before the first action of a kind listed here or in this computer's
     list below, in each session, read its file and follow it; what a line itself says always applies. Edit sources in
     `environment/tools/` or `~/.hawk-environment/local/tools/`, not home copies. (2026-12-10)
+    - **Hawk Browser Extension.** Before using the Hawk browser MCP server, you must read `{tools}/browser.md`.
     - **Humanizer** (before writing or editing text for people other than the user: posts, comments, articles, letters; not
       chat reports, project docs or commit messages): `{tools}/humanizer.md`. (2026-12-27)
     - **Simulators and emulators** (before booting or using one): `{tools}/simulators.md`. Never use or shut down one

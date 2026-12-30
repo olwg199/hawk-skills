@@ -1,0 +1,66 @@
+#!/usr/bin/env node
+import { randomUUID } from 'node:crypto';
+import { createConnection, createServer } from 'node:net';
+import { lstatSync, unlinkSync } from 'node:fs';
+import { receive, send, socketPath } from './channel.js';
+
+if (!/^chrome-extension:\/\/[a-p]{32}\/$/.test(process.argv[2] || '')) process.exit(1);
+process.umask(0o077);
+const path = socketPath(true);
+const previous = lstatSync(path, { throwIfNoEntry: false });
+if (previous) {
+  if (!previous.isSocket() || previous.uid !== process.getuid()) process.exit(1);
+  const stale = await new Promise(resolve => {
+    const probe = createConnection(path);
+    probe.setTimeout(1000);
+    probe.once('connect', () => { probe.destroy(); resolve(false); });
+    probe.once('timeout', () => { probe.destroy(); resolve(false); });
+    probe.once('error', error => resolve(error.code === 'ECONNREFUSED'));
+  });
+  const current = lstatSync(path, { throwIfNoEntry: false });
+  if (!stale || !current?.isSocket() || current.dev !== previous.dev || current.ino !== previous.ino) process.exit(1);
+  unlinkSync(path);
+}
+const sessions = new Map();
+let stopping = false;
+const server = createServer(socket => {
+  const session = randomUUID();
+  const state = { socket, pending: null };
+  sessions.set(session, state);
+  socket.on('error', () => socket.destroy());
+  socket.on('close', () => {
+    sessions.delete(session);
+    if (!stopping) send(process.stdout, { session, event: 'leave' });
+  });
+  receive(socket, ({ event, id, name, args, label }) => {
+    if (typeof id !== 'string' || id.length !== 36) return socket.destroy();
+    if (event === 'cancel') {
+      if (state.pending !== id) return;
+      state.pending = null;
+      send(process.stdout, { event, session, id });
+      return;
+    }
+    if (event !== undefined || state.pending) return socket.destroy();
+    state.pending = id;
+    send(process.stdout, { session, id, name, args, label });
+  });
+});
+server.maxConnections = 12;
+const stop = () => {
+  if (stopping) return;
+  stopping = true;
+  for (const { socket } of sessions.values()) socket.destroy();
+  server.close(() => process.exit(0));
+};
+process.stdin.on('end', stop);
+process.stdin.on('error', stop);
+process.stdout.on('error', stop);
+process.on('SIGTERM', stop);
+receive(process.stdin, ({ session, id, response }) => {
+  const state = sessions.get(session);
+  if (!state || !id || state.pending !== id) return;
+  state.pending = null;
+  send(state.socket, { id, response });
+});
+server.on('error', () => process.exit(1));
+server.listen(path, () => send(process.stdout, { event: 'ready' }));

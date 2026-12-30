@@ -1,0 +1,8 @@
+#!/bin/sh
+[ "$$" = 1 ] && [ "$(uname -s)" = Linux ] && [ -f /lab/console.sh ] || exit 1
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+mkdir -p /new
+mount -t tmpfs -o size=2400M tmpfs /new || exit 1
+cp -a /bin /etc /lib /sbin /usr /var /home /lab /bootlab /new/ || exit 1
+mkdir -p /new/dev /new/proc /new/run /new/sys /new/tmp /new/root
+exec switch_root /new /bootlab
