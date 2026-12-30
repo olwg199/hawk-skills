@@ -83,7 +83,8 @@ The runner identifies submissions by the installed tool path in its JSON output.
 accepted and rejected submissions from command checks. Only a successful submission with a matching
 final ID and valid data counts as a report. Before grading,
 it saves `<run>.report.json` without the local tool path and renders `<run>.md`. A missing, invalid or
-mismatched submission fails the case before any judge runs. Other skills keep their existing output.
+mismatched submission fails the case before any judge runs. Build and Docs cases submit without `--eval`, and a
+[`report_submitted`](#maintain-cases) check reads the result. Other skills keep their existing output.
 For fixes linked to a saved review, the record includes the source F/S IDs verified by the tool.
 Regrading checks those IDs without reopening the original project or temporary review.
 
@@ -145,8 +146,8 @@ Each case builds its repository in `scaffold.py`: a `build(repo)` function that 
 `claude plugin eval`, which runs scaffolds as Bash, builds the same repository.
 
 The `runs` and `timeout_seconds` settings in `case.yaml` control repetition and task timeout. Graders use
-`command`, `file` or `llm` for behavior, `answer` for reporting and `tool_used`, `file_read` and `budget` for
-execution by default.
+`command`, `file` or `llm` for behavior, `answer` and `report_submitted` for reporting and `tool_used`, `file_read` and
+`budget` for execution by default.
 Set `category` in a grader when its purpose differs. Categories do not affect pass criteria.
 A `tool_used` grader's `tool` may name several tools, as in `Read|Bash`, when either one counts. Its `input_match`
 is the exact skill name for `Skill` and a pattern searched in the call's input for other tools.
@@ -161,6 +162,10 @@ which stay ASCII because Windows PowerShell garbles other characters. For any ot
 Codex is unsupported when no `cat` argument matches, and a read it did make is unsupported with `before`, because Codex
 reports no edits. The check cannot show how much of the file the model used.
 Quick Review needs no such check, because the [start number](submit-review.md#review) already requires its rules.
+
+A `report_submitted` grader needs a [general report](submit-review.md#report) that `submit-review.py` accepted and that
+the reply holds unchanged except for spacing. `max: 0` requires that none was accepted, for a run that ends with a plan
+or a question.
 
 An `answer` grader checks the final text without a pattern or a model, ignoring case: `contains` needs one of the
 texts separated by `|`, `excludes` allows none of them and `max_length` limits the characters. Check one fact per grader.

@@ -56,7 +56,7 @@ SMOKE_CASES = ("quick-review-chat", "quick-review-sql-injection", "quick-review-
                "quick-review-library-needed", "fix-same-cause-nearby")
 REVIEW_TOOLS = ["Read", "Glob", "Grep", "Skill", "Agent", "Bash(git *)"]
 REQUIRED_SETTINGS = {"answer": [], "file": ["path", "pattern"], "command": ["command"], "tool_used": ["tool"],
-                     "file_read": ["path"], "llm": [], "budget": []}
+                     "file_read": ["path"], "llm": [], "budget": [], "report_submitted": []}
 TOOL_FOLDERS = {"claude": Path.home() / ".claude" / "hawk-tools", "codex": Path.home() / ".codex" / "hawk-tools",
                 "antigravity": Path.home() / ".hawk-environment" / "hawk-tools"}
 SKILL_FOLDERS = {"claude": Path.home() / ".claude" / "skills", "codex": Path.home() / ".codex" / "skills",
@@ -71,7 +71,8 @@ EXPECTED_FILE = "expected.json"
 SHELL_OPERATORS = {"&&", "||", "|", ";", "<", ">", ">>", "2>", "2>&1", "&"}
 COMMAND_TIMEOUT_SECONDS = 120
 DEFAULT_CATEGORIES = {"tool_used": "execution", "file_read": "execution", "answer": "reporting", "file": "behavior",
-                      "command": "behavior", "llm": "behavior", "budget": "execution", "report": "reporting"}
+                      "command": "behavior", "llm": "behavior", "budget": "execution", "report": "reporting",
+                      "report_submitted": "reporting"}
 JUDGE_REPLY_FORMAT = ("Reply in exactly this format and nothing else:\n"
                       "REASON: <up to three sentences that check each requirement of the criterion>\n"
                       "VERDICT: <PASS or FAIL>\n"
@@ -352,6 +353,19 @@ def record_shell_tool_reads(call, provider, output):
             call.setdefault("installed_tools", []).append(reference.name)
 
 
+def record_accepted_report(call, output):
+    if isinstance(output, list):
+        output = "".join(part.get("text", "") for part in output if isinstance(part, dict))
+    if "submit-review.py" not in call["input"].get("command", ""):
+        return
+    try:
+        result = review_report.decode(str(output))
+    except (ValueError, RecursionError):
+        return
+    if isinstance(result, dict) and result.get("accepted") is True and str(result.get("review_id")).startswith("rep-"):
+        call["report"] = result["report"]
+
+
 def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcript: Optional[Path] = None,
                session_options: tuple = ()) -> Run:
     bundled = Path("/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex")
@@ -398,6 +412,7 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
                 calls[-1]["failed"] = True
             else:
                 record_shell_tool_reads(calls[-1], "codex", item.get("aggregated_output"))
+                record_accepted_report(calls[-1], item.get("aggregated_output"))
             if item.get("exit_code") == 0 and "SKILL.md" in item["command"]:
                 name_line = r"(?m)^(?:[ \t]*\d+[ \t]+)?name: (hawk-[\w-]+)[ \t]*$"
                 for name in re.findall(name_line, item.get("aggregated_output", "")):
@@ -478,6 +493,7 @@ def parse_antigravity_stream(stream: str, error: str, duration: Optional[float] 
                 calls[-1]["failed"] = True
             else:
                 record_shell_tool_reads(calls[-1], "antigravity", cmd_output)
+                record_accepted_report(calls[-1], cmd_output)
         elif raw_name in ("view_file", "read_file"):
             if output.startswith(("Encountered error", "Permission denied")):
                 continue
@@ -609,6 +625,8 @@ def parse_transcript(stream: str, error: str) -> Run:
                     continue
                 if block.get("is_error"):
                     call["failed"] = True
+                elif call["tool"] in ("Bash", "PowerShell") and not call["subagent"]:
+                    record_accepted_report(call, block.get("content"))
                 if call["tool"] != "Bash" or call["subagent"]:
                     continue
                 if not block.get("is_error"):
@@ -635,7 +653,7 @@ def parse_transcript(stream: str, error: str) -> Run:
         for block in message.get("content", []):
             if block.get("type") == "tool_use":
                 tool_calls.append({"tool": block.get("name"), "input": block.get("input", {}), "subagent": from_helper})
-                if block.get("name") in ("Bash", "Read") and block.get("id"):
+                if block.get("name") in ("Bash", "PowerShell", "Read") and block.get("id"):
                     calls_in_progress[block["id"]] = tool_calls[-1]
                 if block.get("name") == "Agent":
                     agent = block.get("input", {})
@@ -822,6 +840,16 @@ def grade_tool_used(grader: Grader, run: Run) -> Verdict:
                    f"{grader.settings['tool']} matched {len(matching)}x ({subagent_calls} in subagents)")
 
 
+def grade_report_submitted(grader: Grader, run: Run) -> Verdict:
+    reports = [call["report"] for call in run.tool_calls if "report" in call]
+    if grader.settings.get("max") == "0":
+        return Verdict(grader.name, not reports, f"{len(reports)} reports accepted")
+    answer = " ".join(run.final_message.split())
+    published = any(" ".join(report.split()) in answer for report in reports)
+    return Verdict(grader.name, published, f"{len(reports)} reports accepted, " +
+                   ("published unchanged" if published else "none published unchanged"))
+
+
 def grade_llm(grader: Grader, run: Run) -> Verdict:
     prompt = ("You grade the final report of a skill run against one criterion.\n\n"
               f"Criterion:\n{grader.criteria}\n\nReport between the markers:\n<<<REPORT\n{run.final_message}\nREPORT>>>\n\n"
@@ -883,7 +911,7 @@ def grade_budget(grader: Grader, run: Run) -> Verdict:
 
 
 GRADE_BY_TYPE = {"answer": grade_answer, "tool_used": grade_tool_used, "llm": grade_llm, "budget": grade_budget,
-                 "report": grade_report}
+                 "report": grade_report, "report_submitted": grade_report_submitted}
 GRADE_REPOSITORY_BY_TYPE = {"file": grade_file, "command": grade_command}
 
 

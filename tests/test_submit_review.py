@@ -22,6 +22,12 @@ def finding():
                 fix="Subtract the discount.")
 
 
+def report():
+    return dict(version=1, type="report", language="en", skill="hawk-build", outcome="Orders of 50.00 ship free.",
+                record="docs/builds.md", done=[dict(file="shop.py", line=1, summary="threshold compared with >=")],
+                checked=[dict(check="unit tests", result="passed")], docs=[])
+
+
 class SubmitTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -60,7 +66,8 @@ class SubmitTests(unittest.TestCase):
 
     def test_guide_shows_only_the_requested_format_without_submitting(self):
         for kind, field, other in [("review", "reviewers", "source_ids"),
-                                   ("fix", "source_ids", "reviewers")]:
+                                   ("fix", "source_ids", "reviewers"),
+                                   ("report", "outcome", "source_ids")]:
             with self.subTest(kind=kind):
                 proc = subprocess.run([sys.executable, str(TOOL), "--guide", kind], cwd=self.project,
                                       env=self.env, stdin=subprocess.DEVNULL, capture_output=True,
@@ -197,6 +204,118 @@ class SubmitTests(unittest.TestCase):
         self.assertIn("Nothing to review.", report)
         self.assertNotIn("Suggested commit message", report)
         self.assertNotIn("Ready to commit", report)
+
+    def write_report_files(self):
+        (self.project / "docs").mkdir()
+        (self.project / "docs" / "builds.md").write_text("entry", encoding="utf-8")
+        (self.project / "shop.py").write_text("free = True", encoding="utf-8")
+
+    def test_report_is_accepted_on_every_input_route_and_rendered(self):
+        self.write_report_files()
+        data = dict(report(), notes=["The partner asked for this rule."], open=["W2 waits for approval."])
+        payload = json.dumps(data)
+        outside = self.root / "report.json"
+        outside.write_bytes(payload.encode("utf-8"))
+        for raw, args in ((payload, []), ("", ["--input-json", payload]), ("", ["--file", str(outside)])):
+            with self.subTest(args=args[:1]):
+                accepted = self.submit(raw, *args, number="none")
+                self.assertRegex(accepted["review_id"], r"^rep-[0-9a-f]{32}$")
+                self.assertEqual(accepted["report"], "\n".join([
+                    "**Orders of 50.00 ship free.**  ",
+                    "**Done:** `shop.py:1` — threshold compared with >=  ",
+                    "**Checked:** unit tests — passed  ",
+                    "**Docs:** nothing to update  ",
+                    "**Record:** `docs/builds.md`  ",
+                    "**Open:** W2 waits for approval.  ",
+                    "**Notes:** The partner asked for this rule.",
+                    "",
+                    f"ID: `{accepted['review_id']}` · Generated with hawk-build"]))
+        self.assertEqual(list(self.root.glob("hawk-*")), [])
+
+    def test_report_lists_a_section_with_several_entries(self):
+        self.write_report_files()
+        data = dict(report(), open=["W2 waits for approval.", "Not committed."])
+        self.assertIn("**Record:** `docs/builds.md`\n\n**Open:**\n- W2 waits for approval.\n- Not committed.\n\nID:",
+                      self.submit(data)["report"])
+
+    def test_report_names_each_fault(self):
+        self.write_report_files()
+        self.submit(report())
+        failed = [dict(check="unit tests", result="failed")]
+        no_docs, no_record = report(), report()
+        del no_docs["docs"], no_record["record"]
+        for term, bad in [
+            ("docs is required", no_docs),
+            ("record is required", no_record),
+            ("checked[0] failed", dict(report(), checked=failed)),
+            ("checked[0].note", dict(report(), checked=[dict(check="unit tests", result="not run")])),
+            ("checked must name", dict(report(), checked=[])),
+            ("an entry in done", dict(report(), done=[])),
+            ("suggestions[0] must be a statement", dict(report(), suggestions=["Shall I add **tests?**"])),
+            ("outcome must be a statement", dict(report(), outcome="Is it ready?")),
+            ("done[0].summary must be a statement", dict(report(), done=[dict(summary="Keep it?")])),
+            ("checked[0].result must be one of", dict(report(), checked=[dict(check="unit tests", result="maybe")])),
+            ("notes must be", dict(report(), notes="text")),
+            ("done[0].line needs a file", dict(report(), done=[dict(line=1, summary="x")])),
+            ("done[0].file does not exist", dict(report(), done=[dict(file="gone.py", summary="x")])),
+            ("docs[0].file does not exist", dict(report(), docs=[dict(file="docs/gone.md", summary="x")])),
+            ("record does not exist", dict(report(), record="docs/gone.md")),
+            ("must be project-relative", dict(report(), record=str(self.project / "docs" / "builds.md"))),
+            ("skill must be one of", dict(no_record, skill="hawk-other")),
+            ("findings[0].impact", dict(report(), findings=[{k: v for k, v in finding().items() if k != "impact"}])),
+        ]:
+            with self.subTest(term=term):
+                errors = self.submit(bad, ok=False)["errors"]
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn(term, errors[0])
+
+    def test_report_accepts_what_the_faults_exclude(self):
+        self.write_report_files()
+        (self.project / "src").mkdir()
+        (self.project / "src" / "main.py").write_text("total = 1", encoding="utf-8")
+        self.submit(dict(report(), record="none", checked=[dict(check="unit tests", result="failed")],
+                         open=["The unit tests fail on the old fixture."]))
+        text = self.submit(dict(report(), language="ru", findings=[finding()],
+                                checked=[dict(check="unit tests", result="not run", note="нет Python")]))["report"]
+        self.assertIn("**Что ломается:** A discount increases the total.", text)
+        self.assertIn("**Проверено:** unit tests — не запускалась — нет Python", text)
+        docs = dict(report(), skill="hawk-docs", done=[], docs=[dict(file="docs/builds.md", summary="+1/−1")])
+        self.assertIn("record is unknown", self.submit(docs, ok=False)["errors"])
+        del docs["record"]
+        self.assertIn("**Docs:** `docs/builds.md` — +1/−1", self.submit(docs)["report"])
+
+    def test_report_may_name_a_deleted_file_git_still_has(self):
+        self.write_report_files()
+        plan = self.project / "plan.md"
+        plan.write_text("done", encoding="utf-8")
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.hooksPath=none"]
+        for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "Add files."]):
+            subprocess.run(git + args, cwd=self.project, check=True, capture_output=True)
+        plan.unlink()
+        self.submit(dict(report(), docs=[dict(file="plan.md", summary="deleted, all work done")]))
+
+    def test_notes_are_optional_in_review_and_fix_reports(self):
+        fix = dict(version=1, type="fix", language="en", source="legacy", source_ids=["F1"],
+                   items=[dict(id="F1", file="x", line=1, status="fixed", summary="Fixed")],
+                   verification=["Passed"], docs=["No update needed"])
+        for data in (review(), fix):
+            with self.subTest(type=data["type"]):
+                self.assertNotIn("**Notes**", self.submit(data)["report"])
+                self.assertIn("**Notes**\n- Extra text.", self.submit(dict(data, notes=["Extra text."]))["report"])
+                self.submit(dict(data, notes="Extra text."), ok=False)
+
+    def test_every_accepted_report_comes_with_the_order_to_publish_it_unchanged(self):
+        self.write_report_files()
+        fix = dict(version=1, type="fix", language="en", source="legacy", source_ids=["F1"],
+                   items=[dict(id="F1", file="x", line=1, status="fixed", summary="Fixed")],
+                   verification=["Passed"], docs=["No update needed"])
+        for data in (review(), fix, report()):
+            with self.subTest(type=data["type"]):
+                accepted = self.submit(data)
+                self.assertIn("exactly as it is", accepted["next"])
+                self.assertEqual(list(accepted)[-1], "next")
+        self.assertNotIn("next", self.submit(review(), "--eval"))
+        self.assertNotIn("next", self.submit(dict(report(), docs="x"), ok=False))
 
     def test_eval_mode_never_writes(self):
         result = self.submit(review(), "--eval")

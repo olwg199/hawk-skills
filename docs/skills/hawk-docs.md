@@ -17,6 +17,7 @@ lives in one place and is correct the first time.
   log, the one source of truth.
 - Closes docs after work: finished work items become `done`, answered questions move to the decision log.
 - A fresh agent reads a new doc and answers its reader's questions; gaps are fixed.
+- The final report goes through [report submission](../submit-review.md#report), which rejects a missing or wrong field.
 - Clean-up of existing docs only when you ask, with a plan per area and nothing changed until you pick Apply.
 - Instruction layout and legacy record migration run only when explicitly requested (copy-and-verify before editing).
 - `doc-tool.py` checks IDs and links, finds repeated text, moves docs while fixing links, and lists open questions

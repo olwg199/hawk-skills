@@ -13,13 +13,30 @@ description: >-
   for routine skill working records under docs/generated/ (a build record or
   build plan is hawk-build's), code or code comments, or reviewing project rules
   (hawk-project-rules-review).
+allowed-tools: Bash(python *submit-review.py*), Bash(python3 *submit-review.py*)
 ---
 
 # Hawk Docs
 
-Write or update project documentation so a full review passes it on the first try. Every rule this skill enforces is
-in [doc-writing rules](references/doc-writing.md); read it before writing anything. Reports and questions follow
-[report and question format](references/report-format.md).
+Write or update project documentation so a full review passes it on the first try.
+
+## First step: open the rules
+
+Before the first edit, question or plan, you MUST open every file whose row applies, all in one step. You MUST do this
+for the smallest change too.
+
+| The task includes | You MUST open and follow |
+|---|---|
+| Any doc to write, change or plan | [doc-writing rules](references/doc-writing.md): every rule this skill enforces |
+| Work to finish now: it ends with a report; not while only planning | the output of `python3 "$HOME/.hawk-tools/submit-review.py" --guide report` (`python` on Windows), run through Bash where the host has it, from the project root, as a command of its own |
+| A plan to present, a question to the user or an unclear request; not otherwise | [report and question format](references/report-format.md) |
+
+- **Final report:** you MUST submit it as the guide says, then reply with the accepted `report` word for word. When the
+  Antigravity sandbox blocks the tool, retry that single command with `BypassSandbox: true`. If it still cannot run,
+  write the same fields as the [report format](references/report-format.md) says and name the tool's error.
+- **Plans and questions** go to the chat, not through the tool.
+
+## Input
 
 Invocation text: $ARGUMENTS
 
@@ -65,7 +82,7 @@ Follow [doc-writing rules](references/doc-writing.md) in this order:
    decided, what is still open). Fix what it answers wrongly or cannot answer by rewriting the unclear text and adding
    only a missing fact, from the doc's text, not from the agent's guesses. Without agents in the host, skip it and say
    so in the report.
-9. Report as [report and question format](references/report-format.md) describes.
+9. Submit the final report, as the [first step](#first-step-open-the-rules) says.
 
 ## Clean-up mode
 

@@ -245,6 +245,16 @@ class CodexTests(GraderFileCase):
             run = runner.run_review(self.case_dir, self.case_dir, self.transcript, "codex")
         return run, execute.call_args.args[0]
 
+    def test_accepted_report_is_read_from_the_command_output(self):
+        output = json.dumps({"accepted": True, "review_id": "rep-1", "report": "**Done.** ID: `rep-1`"})
+        run, _ = self.invoke(
+            {"type": "item.completed", "item": {"type": "command_execution", "exit_code": 0,
+             "command": "python submit-review.py --input-json '{}'", "aggregated_output": output}},
+            {"type": "item.completed", "item": {"type": "agent_message", "text": "**Done.** ID: `rep-1`"}},
+            {"type": "turn.completed"})
+        grader = runner.Grader("submitted", {"type": "report_submitted"}, "")
+        self.assertTrue(runner.grade_report_submitted(grader, run).passed)
+
     def test_humanizer_presence_check_and_legacy_skill_read(self):
         installed = "~/.codex/hawk-tools/humanizer.md"
         legacy = "~/.codex/skills/humanizer/SKILL.md"
@@ -1340,6 +1350,35 @@ class ParseTranscriptTests(unittest.TestCase):
         run = runner.parse_transcript(stream(*events, result_event("done")), "")
         self.assertEqual([call.get("failed", False) for call in run.tool_calls], [True, False, True, True])
 
+    def test_accepted_report_must_reach_the_reply_unchanged(self):
+        report = "**Orders ship free.**  \n**Docs:** nothing to update\n\nID: `rep-1` · Generated with hawk-build"
+        accepted = json.dumps({"accepted": True, "review_id": "rep-1", "report": report})
+        rejected = json.dumps({"accepted": False, "errors": ["docs is required"]})
+        submit = 'python "$HOME/.hawk-tools/submit-review.py" --file "C:/tmp/report.json"'
+        needed = runner.Grader("submitted", {"type": "report_submitted"}, "")
+        unwanted = runner.Grader("not-submitted", {"type": "report_submitted", "max": "0"}, "")
+        spaced = "Done.\n\n" + report.replace("  \n", "\n")
+        for name, tool, parent, command, output, is_error, answer, published, absent in [
+            ("published", "Bash", None, submit, accepted, False, report, True, False),
+            ("other spacing and more text", "PowerShell", None, submit, accepted, False, spaced, True, False),
+            ("content parts", "Bash", None, submit, [{"type": "text", "text": accepted}], False, report, True, False),
+            ("reworded", "Bash", None, submit, accepted, False, report.replace("nothing", "none"), False, False),
+            ("rejected", "Bash", None, submit, rejected, True, report, False, True),
+            ("failed call", "Bash", None, submit, accepted, True, report, False, True),
+            ("helper", "Bash", "toolu_1", submit, accepted, False, report, False, True),
+            ("another command", "Bash", None, "cat report.json", accepted, False, report, False, True),
+            ("guide only", "Bash", None, submit, "# Submitting", False, report, False, True),
+            ("review receipt", "Bash", None, submit, accepted.replace("rep-1", "rev-1"), False, report, False, True),
+        ]:
+            with self.subTest(name):
+                call = assistant_event(tool, {"command": command}, parent)
+                call["message"]["content"][0]["id"] = "submit"
+                reply = {"type": "user", "parent_tool_use_id": parent, "message": {"content": [
+                    {"type": "tool_result", "tool_use_id": "submit", "is_error": is_error, "content": output}]}}
+                run = runner.parse_transcript(stream(call, reply, result_event(answer)), "")
+                self.assertIs(runner.grade_report_submitted(needed, run).passed, published)
+                self.assertIs(runner.grade_report_submitted(unwanted, run).passed, absent)
+
     def test_caller_error_wins_and_is_trimmed(self):
         cases = {
             "finished": stream(result_event("done")),
@@ -1677,6 +1716,18 @@ class AntigravityTests(GraderFileCase):
         self.assertEqual(run.usage.uncached_input_tokens(), 3000)
         self.assertEqual(run.usage.output_tokens, 250)
         self.assertEqual(run.usage.helpers, ["research/flash"])
+
+    def test_accepted_report_is_read_from_the_command_output(self):
+        output = json.dumps({"accepted": True, "review_id": "rep-1", "report": "**Done.** ID: `rep-1`"})
+        run = runner.parse_antigravity_stream(stream(
+            {"event": "step_update", "step_update": {
+                "conversation_id": "main-1", "state": "DONE", "step_type": "tool", "tool_name": "run_command",
+                "tool_info": {"name": "run_command",
+                              "parameters": {"CommandLine": "python3 submit-review.py --file scratch/r.json"},
+                              "output": f"Command exited with code 0.\n\nCommand output:\n{output}\n"}}},
+            {"event": "result", "result": {"status": "SUCCESS", "response": "**Done.** ID: `rep-1`"}}), "")
+        grader = runner.Grader("submitted", {"type": "report_submitted"}, "")
+        self.assertTrue(runner.grade_report_submitted(grader, run).passed)
 
     def test_non_success_status_records_error(self):
         raw = stream({"event": "result", "result": {"status": "ERROR", "response": "quota exceeded"}})
