@@ -28,6 +28,8 @@ that a pending decision is named in the reply, and which of the skill's referenc
 `build-tempting-comment` an agent that ignores the doc or code rules leaves a wrong result, not only an unread file.
 The `build-starts-*` and `build-skips-*` prompts do not name the skill: they check that it starts by itself for large or
 unfinished work and stays out of small edits. Run them after any change to its description.
+The `fix-*` cases also check that `hawk-fix-review-findings` opened its code rules before the first code edit and its doc
+rules, and left the question format closed when it asked nothing.
 
 Claude is the default. The selected CLI also judges written answers; Claude judges with Sonnet and no tools or
 MCP servers, though it still loads the user's `CLAUDE.md`. Antigravity uses `agy -p` with `--output-format stream-json`,
