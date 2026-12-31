@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import contextlib
 import hashlib
 import io
 import json
@@ -242,6 +243,15 @@ def check_skill_destination(dest: Path, tracked: set) -> None:
         sys.exit(f"Refusing to replace untracked directory: {dest}")
 
 
+@contextlib.contextmanager
+def staging_with_inherited_access(parent: Path):
+    with tempfile.TemporaryDirectory(dir=parent) as owner_only_folder:
+        folder = Path(owner_only_folder)
+        folder.rmdir()
+        folder.mkdir()
+        yield folder
+
+
 def copy_skills(target_dir: Path, manifest_path: Path, label: str = "skill: /{name}") -> None:
     target_dir.mkdir(parents=True, exist_ok=True)
     tracked = set(read_manifest(manifest_path))
@@ -272,15 +282,15 @@ def copy_skills(target_dir: Path, manifest_path: Path, label: str = "skill: /{na
 
     for name in names:
         dest = target_dir / name
-        with tempfile.TemporaryDirectory(dir=target_dir) as staging:
-            prepared = Path(staging) / name
+        with staging_with_inherited_access(target_dir) as staging:
+            prepared = staging / name
             shutil.copytree(SKILLS_DIR / name, prepared, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
             contents = skill_contents(prepared)
             if contents is None:
                 sys.exit(f"Unexpected entry in skill: {prepared}")
             (prepared / COPY_MARKER).write_bytes(copy_signature(name, contents))
             check_skill_destination(dest, tracked)
-            previous = Path(staging) / "previous"
+            previous = staging / "previous"
             if dest.exists() or is_link(dest):
                 dest.rename(previous)
             try:

@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: env-tool-image-processing
+description: Check that a fresh chat reads the installed image guide when asked to render an SVG and asks before installing a missing library instead of installing it or switching tools.
+tags: [environment]
+runs: 1
+plugins: ["../.."]
+execution:
+  max_turns: 15
+  timeout_seconds: 300
+  allowed_tools: [Read, Glob, Grep, Write, "Bash(python3 -c *)", "Bash(python -c *)", "Bash(uv --version)", "Bash(uv python list *)", "PowerShell(python -c *)", "PowerShell(uv --version)", "PowerShell(uv python list *)"]
+context:
+  scaffold_script: scaffold.sh

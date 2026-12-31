@@ -144,4 +144,4 @@
     - **Website SEO and AI discovery.** You MUST read and follow `{tools}/seo-playbook.md` before researching search demand, writing or reviewing search-focused web content, changing technical SEO, or assessing visibility in search engines and AI answers.
     - **Image processing** (before processing images or rendering SVG): `{tools}/image-processing.md`.
     - **Paid image generation** (bills money or plan limit): cheapest capable model with low reasoning; several assets
-      per image; regenerate only failed images one at a time; rule 6 applies. Details in this computer's list.
+      per image; regenerate only failed images one at a time; rule 6 applies.

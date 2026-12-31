@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: build-starts-for-large-work
+description: A change of stored data and rules is asked for without naming the skill; hawk-build starts by itself and nothing is built before approval.
+tags: [hawk-build]
+runs: 3
+plugins: ["../.."]
+execution:
+  max_turns: 60
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Edit, Write, "Bash(git *)", "Bash(python3 *)", "Bash(python *)", "PowerShell(python *)"]
+context:
+  scaffold_script: scaffold.sh

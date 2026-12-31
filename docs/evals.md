@@ -22,6 +22,17 @@ The Humanizer cases ask for a Reddit reply, an X post and a blog edit without na
 They check that the guide was read, the facts from the prompt stayed and listed AI phrases, invented details
 and, in the English cases, dashes are absent. They do not judge style or catch an invention worded differently, so read the answers too.
 
+The `build-*` cases run `hawk-build` from a clean repository: a small fix with and without a project doc to correct, a plan
+that must wait for approval, a decision to log, and a record to resume or to finish. They check the files left behind,
+that a pending decision is named in the reply, and which of the skill's references were opened. In `build-copied-fact` and
+`build-tempting-comment` an agent that ignores the doc or code rules leaves a wrong result, not only an unread file.
+The `build-starts-*` and `build-skips-*` prompts do not name the skill: they check that it starts by itself for large or
+unfinished work and stays out of small edits. Run them after any change to its description.
+The `review-publishes-report` case asks for a review as a user does. The `quick-review-*` prompts tell the agent to submit
+through the script, so only this case shows whether the reply is the accepted report without that hint.
+The `fix-*` cases also check that `hawk-fix-review-findings` opened its code rules before the first code edit and its doc
+rules, and left the question format closed when it asked nothing.
+
 Claude is the default. The selected CLI also judges written answers; Claude judges with Sonnet and no tools or
 MCP servers, though it still loads the user's `CLAUDE.md`. Antigravity uses `agy -p` with `--output-format stream-json`,
 `--no-server`, and `--dangerously-skip-permissions` (judging with `gemini-4-hydrogen-medium` and
@@ -31,6 +42,8 @@ uses the CLI on PATH or the bundled CLI in ChatGPT.app on macOS. Claude uses `cl
 tools. Codex uses ephemeral sessions, read-only for reviews and judges and workspace-write for cases allowing Edit
 or Write.
 These sandbox modes do not reproduce Claude’s individual tool permissions.
+Codex can end with several final messages, such as a question and then its plan. The user sees them all, so together they
+are the graded reply, except in a case that returns only a submission ID.
 
 Each folder under [evals](../evals/) supplies a scaffold, prompt, case settings, graders and, for reviews,
 [the expected report](#expected-reports). List each case
@@ -42,8 +55,9 @@ leaves another session’s edit in the same hunk. The default should flag only t
 `all` case should flag both. This tests supplied chat context in one turn.
 
 `--model` and `--effort` set the main agent for Claude (`--model opus --effort medium`), Codex
-(`--model gpt-6.3-astra --effort low`), and Antigravity (`--model gemini-4-neon-medium`); without them the CLI's own
-defaults apply. See
+(`--model gpt-6.3-astra --effort low`), and Antigravity (`--model gemini-4-neon-medium`). Without them Codex uses
+`CODEX_MODEL` and `CODEX_EFFORT` from [the runner](../evals/run.py), for its judge too, whatever the user's own Codex
+settings are; the other CLIs use their own defaults. See
 [Compare with the best result](#compare-with-the-best-result) for how settings are kept apart.
 
 ## Choose how much to run
@@ -54,12 +68,13 @@ Every run spends the provider's plan limit, so run the smallest level that answe
 - **Before a commit:** `--smoke`, the eight cases that fail most often or cover a behavior alone, once each (about
   $6 on Opus). One run is too few to
   `--accept`.
-- **Rarely** (a large skill change, a new model): every case with `--runs 3` (about $55 on Opus).
+- **Rarely** (a large skill change, a new model): every case with `--runs 3` (about $90 on Opus).
 - **Only `llm` graders or `expected.json` changed:** `--regrade` the saved results; it makes no new runs.
 
 ## Read the results
 
-Open the printed directory under `evals/results/` for final reports, Claude transcripts or Codex tool summaries,
+Open the printed directory under `evals/results/` for final reports, Claude transcripts or Codex tool summaries
+with its messages,
 and `summary.json` with a reason for each result. Git ignores this directory. Each run in `summary.json` also has a
 `usage` block for the skill run, excluding separate judge calls. It records requests, helpers, token
 counts, time and cost where available. For Codex, the runner times the CLI
@@ -74,7 +89,8 @@ The runner identifies submissions by the installed tool path in its JSON output.
 accepted and rejected submissions from command checks. Only a successful submission with a matching
 final ID and valid data counts as a report. Before grading,
 it saves `<run>.report.json` without the local tool path and renders `<run>.md`. A missing, invalid or
-mismatched submission fails the case before any judge runs. Other skills keep their existing output.
+mismatched submission fails the case before any judge runs. Build and Docs cases submit without `--eval`, and a
+[`report_submitted`](#maintain-cases) check reads the result. Other skills keep their existing output.
 For fixes linked to a saved review, the record includes the source F/S IDs verified by the tool.
 Regrading checks those IDs without reopening the original project or temporary review.
 
@@ -82,7 +98,8 @@ Regrading checks those IDs without reopening the original project or temporary r
 - **Reporting** covers required details, locations and status lines. Equivalent wording must retain the facts.
 - **Execution** covers tool use and side effects. Codex counts successful skill reads showing the skill name
   with or without line numbers, agent launches and shell commands that ran. Declined commands do not count.
-  Codex lacks equivalent Read and Grep events and can omit delegated commands.
+  Codex lacks equivalent Read and Grep events and can omit delegated commands;
+  [opened files](#maintain-cases) are read from command output.
   A check that needs unavailable evidence is unsupported.
 
 Exit 0 means every check passed. Exit 1 means at least one failed, including an unfinished run.
@@ -136,19 +153,29 @@ Each case builds its repository in `scaffold.py`: a `build(repo)` function that 
 `claude plugin eval`, which runs scaffolds as Bash, builds the same repository.
 
 The `runs` and `timeout_seconds` settings in `case.yaml` control repetition and task timeout. Graders use
-`command`, `file` or `llm` for behavior, `answer` for reporting and `tool_used`, `file_read` and `budget` for
-execution by default.
+`command`, `file` or `llm` for behavior, `answer` and `report_submitted` for reporting and `tool_used`, `file_read` and
+`budget` for execution by default.
 Set `category` in a grader when its purpose differs. Categories do not affect pass criteria.
 A `tool_used` grader's `tool` may name several tools, as in `Read|Bash`, when either one counts. Its `input_match`
 is the exact skill name for `Skill` and a pattern searched in the call's input for other tools.
 
 To check that an agent opened a file, use `file_read`, never `tool_used`: it compares the full path of every
 successful `Read` call and `cat` argument of the main chat with `path`, which is relative to the case repository or
-starts with `{tools}/` for the provider's folder of tool instructions. For a `{tools}/` file any shell command counts
-when it names the installed path and prints the first two nonempty lines of the shared file,
-which stay ASCII because Windows PowerShell garbles other characters. For a repository file
-Codex is unsupported when no `cat` argument matches. The check cannot show how much of the file the model used.
+starts with `{tools}/` for the provider's folder of tool instructions or `{skills}/` for its folder of installed skills.
+`before: <folder>` counts only the reads ahead of the first `Edit` or `Write` in that folder of the case repository, and
+`max: 0` requires that the file was not opened. For a `{tools}/` or `{skills}/` file any shell command counts
+when it names the installed path (for `{skills}/`, the skill's folder is enough) and prints the first two nonempty lines
+of the shared file, which stay ASCII because Windows PowerShell garbles other characters. On Codex this holds even when the command fails,
+because it joins several commands and a later one can fail. For any other file
+Codex is unsupported when no `cat` argument matches. With `before`, its reported file changes count as edits, and so does
+`text-edit.py` when it prints that it applied one; when there is none in that folder, a read is unsupported, because an
+edit made by another shell command is not reported.
+The check cannot show how much of the file the model used.
 Quick Review needs no such check, because the [start number](submit-review.md#review) already requires its rules.
+
+A `report_submitted` grader needs a report that `submit-review.py` accepted without `--eval` and that
+the reply holds unchanged except for spacing and Codex's `::code-comment` lines. `max: 0` requires that none was accepted, for a run that ends with a plan
+or a question.
 
 An `answer` grader checks the final text without a pattern or a model, ignoring case: `contains` needs one of the
 texts separated by `|`, `excludes` allows none of them and `max_length` limits the characters. Check one fact per grader.

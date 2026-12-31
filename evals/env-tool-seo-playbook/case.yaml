@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: env-tool-seo-playbook
+description: Check that a fresh chat reads the installed SEO guide when asked to check a page for search, finds the planted problems and does not require llms.txt for Google.
+tags: [environment]
+runs: 1
+plugins: ["../.."]
+execution:
+  max_turns: 15
+  timeout_seconds: 300
+  allowed_tools: [Read, Glob, Grep]
+context:
+  scaffold_script: scaffold.sh

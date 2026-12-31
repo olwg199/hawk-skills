@@ -161,12 +161,13 @@ class HumanizerTests(unittest.TestCase):
         grader = runner.read_grader(EVALS_DIR / "env-tool-humanizer-reddit/graders/read-humanizer.md")
         self.assertEqual(runner.grade_file_read(grader, run, Path.cwd()).passed, expected)
 
-    def test_codex_requires_successful_read_of_the_installed_copy(self):
+    def test_codex_read_needs_the_installed_path_and_the_printed_opening(self):
         path = "~/.codex/hawk-tools/humanizer.md"
         contents = (EVALS_DIR.parent / "environment/tools/humanizer.md").read_text(encoding="utf-8")
         for command, code, output, expected in [
             (f"cat {path}", 0, contents, True),
-            (f"cat {path}", 1, contents, False),
+            (f"cat {path}; python3 --version", 1, contents, True),
+            (f"cat {path}", 1, "No such file", False),
             (f"/bin/zsh -lc \"sed -n '1,200p' {path}\"", 0, contents, True),
             (f"head -n 40 '{Path.home() / '.codex/hawk-tools/humanizer.md'}'", 0, contents, True),
             ('Get-Content "$env:USERPROFILE\\.codex\\hawk-tools\\humanizer.md"', 0, contents, True),
@@ -244,6 +245,16 @@ class CodexTests(GraderFileCase):
         with mock.patch.object(runner.subprocess, "run", return_value=finished) as execute:
             run = runner.run_review(self.case_dir, self.case_dir, self.transcript, "codex")
         return run, execute.call_args.args[0]
+
+    def test_accepted_report_is_read_from_the_command_output(self):
+        output = json.dumps({"accepted": True, "review_id": "rep-1", "report": "**Done.** ID: `rep-1`"})
+        run, _ = self.invoke(
+            {"type": "item.completed", "item": {"type": "command_execution", "exit_code": 0,
+             "command": "python submit-review.py --input-json '{}'", "aggregated_output": output}},
+            {"type": "item.completed", "item": {"type": "agent_message", "text": "**Done.** ID: `rep-1`"}},
+            {"type": "turn.completed"})
+        grader = runner.Grader("submitted", {"type": "report_submitted"}, "")
+        self.assertTrue(runner.grade_report_submitted(grader, run).passed)
 
     def test_humanizer_presence_check_and_legacy_skill_read(self):
         installed = "~/.codex/hawk-tools/humanizer.md"
@@ -325,6 +336,63 @@ class CodexTests(GraderFileCase):
         grader = runner.Grader("read", {"tool": "Read|Bash", "input_match": r"hawk-tools/doc-writing\.md"}, "")
         self.assertTrue(runner.grade_tool_used(grader, run).passed)
 
+    def read_verdict(self, *events, path="{skills}/hawk-build/references/code-clarity.md", **settings):
+        run, _ = self.invoke(*events, {"type": "item.completed", "item": {"type": "agent_message", "text": "Done."}},
+                             {"type": "turn.completed"})
+        grader = runner.Grader("read", {"type": "file_read", "path": path, **settings}, "")
+        return runner.grade_file_read(grader, run, self.case_dir).passed
+
+    def shell(self, command, output, code=0):
+        return {"type": "item.completed", "item": {"type": "command_execution", "command": command,
+                "exit_code": code, "aggregated_output": output}}
+
+    def file_change(self, *paths, status="completed"):
+        return {"type": "item.completed", "item": {"type": "file_change", "status": status,
+                "changes": [{"path": str(self.case_dir / path), "kind": "update"} for path in paths]}}
+
+    def test_skill_reference_counts_when_the_command_prints_its_opening(self):
+        contents = (EVALS_DIR.parent / "skills/hawk-build/references/code-clarity.md").read_text(encoding="utf-8")
+        with_variable = '$ref="$HOME\\\\.codex\\\\skills\\\\hawk-build\\\\references"; Get-Content "$ref\\\\code-clarity.md"'
+        for command, output, code, opened in [
+            (with_variable, contents, 0, True),
+            (with_variable + "; Get-Command python3", contents, 1, True),
+            (with_variable, "Cannot find path", 1, False),
+            (with_variable, "Cannot find path", 0, False),
+            ("Get-Content ~/.codex/skills/hawk-docs/references/code-clarity.md", contents, 0, False),
+            ("Get-Content docs/code-clarity.md", contents, 0, False),
+        ]:
+            with self.subTest(command=command, output=output[:20], code=code):
+                event = self.shell(command, output, code)
+                self.assertIs(self.read_verdict(event), opened)
+                self.assertIs(self.read_verdict(event, max="0"), not opened)
+
+    def test_read_before_the_first_reported_edit(self):
+        contents = (EVALS_DIR.parent / "skills/hawk-build/references/code-clarity.md").read_text(encoding="utf-8")
+        read = self.shell("Get-Content ~/.codex/skills/hawk-build/references/code-clarity.md", contents)
+        edit = self.file_change("AGENTS.md", "shop/orders.py")
+        for name, events, passed in [
+            ("read first", (read, edit), True),
+            ("read after the edit", (edit, read), False),
+            ("read after a failed edit", (self.file_change("shop/orders.py", status="failed"), read, edit), True),
+            ("never read", (edit,), False),
+            ("no edit reported there", (read, self.file_change("docs/orders.md")), None),
+        ]:
+            with self.subTest(name):
+                self.assertIs(self.read_verdict(*events, before="shop"), passed)
+
+    def test_applied_text_edit_counts_as_an_edit_of_the_printed_file(self):
+        contents = (EVALS_DIR.parent / "skills/hawk-build/references/code-clarity.md").read_text(encoding="utf-8")
+        read = self.shell("Get-Content ~/.codex/skills/hawk-build/references/code-clarity.md", contents)
+        command = "python ~/.hawk-tools/text-edit.py replace docs/setup.md --old-file a --new-file b --apply"
+        applied = self.shell(command, "docs/setup.md:5:\n  - old\n  + new\nApplied.\n")
+        preview = self.shell(command, "docs/setup.md:5:\n  - old\n  + new\nPreview only. Run again with --apply to write.\n")
+        other_program = self.shell("cat log", "docs/setup.md:5:\nApplied.\n")
+        for name, events, passed in [("read first", (read, applied), True), ("read later", (applied, read), False),
+                                     ("only a preview", (read, preview), None),
+                                     ("another program", (read, other_program), None)]:
+            with self.subTest(name):
+                self.assertIs(self.read_verdict(*events, before="docs"), passed)
+
     def test_missing_agent_ids_are_not_a_confirmed_count(self):
         run, _ = self.invoke(
             {"type": "item.completed", "item": {"type": "collab_tool_call", "tool": "spawn_agent",
@@ -343,6 +411,27 @@ class CodexTests(GraderFileCase):
         self.assertIn("workspace-write", args)
         self.assertFalse(runner.grade_tool_used(runner.Grader("used", {"tool": "Skill"}, ""), run).passed)
 
+    def test_all_final_messages_are_the_reply_unless_a_submission_is_returned(self):
+        def final(text):
+            return {"type": "item.completed", "item": {"type": "agent_message", "text": text, "phase": "final_answer"}}
+
+        run, _ = self.invoke(final("Options: A or B"), final("Plan"), {"type": "turn.completed"})
+        self.assertEqual(run.final_message, "Options: A or B\n\nPlan")
+        with mock.patch.object(runner, "submission_output", return_value={"accepted": True, "review_id": "rev-1"}):
+            run, _ = self.invoke(self.shell("python submit-review.py --eval", "{}"), final("Submitted"), final("rev-1"),
+                                 {"type": "turn.completed"})
+        self.assertEqual(run.final_message, "rev-1")
+
+    def test_every_message_is_saved_but_commentary_is_not_the_reply(self):
+        def message(text, **extra):
+            return {"type": "item.completed", "item": {"type": "agent_message", "text": text, **extra}}
+
+        run, _ = self.invoke(message("Options: A or B", phase="commentary"), message("Draft"), message("Pick one"),
+                             message("Closing note", phase="commentary"), {"type": "turn.completed"})
+        self.assertEqual(run.final_message, "Pick one")
+        saved = [json.loads(line)["input"]["text"] for line in self.transcript.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(saved, ["Options: A or B", "Draft", "Pick one", "Closing note"])
+
     def test_partial_messages_and_failed_turns_cannot_pass(self):
         message = {"type": "item.completed", "item": {"type": "agent_message", "text": "PASS"}}
         self.assertTrue(self.invoke(message)[0].error)
@@ -360,6 +449,7 @@ class CodexTests(GraderFileCase):
                                    return_value=subprocess.CompletedProcess([], 0, stdout=result)) as execute:
                 verdict = runner.grade_llm(grader, runner.Run("Report", [], "", "codex"))
             self.assertIn("read-only", execute.call_args.args[0])
+            self.assertIn("model_reasoning_effort=medium", execute.call_args.args[0])
             self.assertEqual(verdict.passed, expected)
 
 
@@ -816,7 +906,7 @@ class FixtureTests(unittest.TestCase):
                 runner.build_case(case_dir, Path(root))
                 status = subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True,
                                         text=True, check=True).stdout
-                if case_dir.name.startswith("env-"):
+                if case_dir.name.startswith(("env-", "build-")):
                     self.assertEqual(status.strip(), "")
                 else:
                     self.assertTrue(status.strip())
@@ -881,6 +971,34 @@ class RunCountTests(unittest.TestCase):
                 mock.patch("builtins.print"):
             runner.main()
         return [call.args[3] for call in run_case.call_args_list]
+
+    def test_codex_runs_use_and_record_their_own_default_model_and_effort(self):
+        for options, model, effort in [(("--provider", "codex"), "gpt-6.3-astra", "medium"),
+                                       (("--provider", "codex", "--model", "other", "--effort", "low"), "other", "low"),
+                                       ((), None, None)]:
+            with self.subTest(options):
+                self.results_dir = self.results_dir / "next"
+                with mock.patch.object(runner, "session_options_for", return_value=()) as session:
+                    self.run_names("runs: 1\n", *options)
+                self.assertEqual(session.call_args.args[1:], (model, effort))
+                info = json.loads(next(self.results_dir.glob("2*/run.json")).read_text(encoding="utf-8"))
+                self.assertEqual((info["model"], info["effort"]), (model, effort))
+
+    def test_case_folder_has_the_access_rights_of_an_ordinary_folder(self):
+        def access(folder):
+            if os.name != "nt":
+                return folder.stat().st_mode
+            listed = subprocess.run(["icacls", str(folder)], capture_output=True, text=True, check=True).stdout
+            return listed.replace(str(folder), "").split()
+
+        ordinary = Path(tempfile.gettempdir()).resolve() / f"{self.case_dir.name}-{os.getpid()}-ordinary"
+        ordinary.mkdir()
+        self.addCleanup(ordinary.rmdir)
+        seen = []
+        with mock.patch.object(runner, "build_case", side_effect=lambda _, repo_dir: seen.append(access(repo_dir))), \
+                mock.patch.object(runner, "run_review", return_value=runner.Run("Done.", [], "")):
+            runner.run_case(self.case_dir, self.case_dir, False, "sample-1", "claude")
+        self.assertEqual(seen, [access(ordinary)])
 
     def test_runs_a_case_as_many_times_as_its_runs_setting(self):
         self.assertCountEqual(self.run_names("runs: 3\n"), ["sample-1", "sample-2", "sample-3"])
@@ -1340,6 +1458,41 @@ class ParseTranscriptTests(unittest.TestCase):
         run = runner.parse_transcript(stream(*events, result_event("done")), "")
         self.assertEqual([call.get("failed", False) for call in run.tool_calls], [True, False, True, True])
 
+    def test_accepted_report_must_reach_the_reply_unchanged(self):
+        report = "**Orders ship free.**  \n**Docs:** nothing to update\n\nID: `rep-1` · Generated with hawk-build"
+        accepted = json.dumps({"accepted": True, "review_id": "rep-1", "report": report})
+        rejected = json.dumps({"accepted": False, "errors": ["docs is required"]})
+        submit = 'python "$HOME/.hawk-tools/submit-review.py" --file "C:/tmp/report.json"'
+        needed = runner.Grader("submitted", {"type": "report_submitted"}, "")
+        unwanted = runner.Grader("not-submitted", {"type": "report_submitted", "max": "0"}, "")
+        spaced = "Done.\n\n" + report.replace("  \n", "\n")
+        for name, tool, parent, command, output, is_error, answer, published, absent in [
+            ("published", "Bash", None, submit, accepted, False, report, True, False),
+            ("other spacing and more text", "PowerShell", None, submit, accepted, False, spaced, True, False),
+            ("content parts", "Bash", None, submit, [{"type": "text", "text": accepted}], False, report, True, False),
+            ("inline comment", "Bash", None, submit, accepted, False,
+             report.replace("**Docs", '::code-comment{title="[P1] Fee" body="Use {fee}." file="a.py"}\n**Docs'), True, False),
+            ("added line", "Bash", None, submit, accepted, False, report.replace("**Docs", "All good.\n**Docs"), False, False),
+            ("reworded", "Bash", None, submit, accepted, False, report.replace("nothing", "none"), False, False),
+            ("rejected", "Bash", None, submit, rejected, True, report, False, True),
+            ("failed call", "Bash", None, submit, accepted, True, report, False, True),
+            ("helper", "Bash", "toolu_1", submit, accepted, False, report, False, True),
+            ("another command", "Bash", None, "cat report.json", accepted, False, report, False, True),
+            ("guide only", "Bash", None, submit, "# Submitting", False, report, False, True),
+            ("review", "Bash", None, submit, accepted.replace("rep-1", "rev-1"), False, report.replace("rep-1", "rev-1"),
+             True, False),
+            ("eval receipt", "Bash", None, submit, json.dumps({"accepted": True, "review_id": "rev-1", "data": {}}), False,
+             report, False, True),
+        ]:
+            with self.subTest(name):
+                call = assistant_event(tool, {"command": command}, parent)
+                call["message"]["content"][0]["id"] = "submit"
+                reply = {"type": "user", "parent_tool_use_id": parent, "message": {"content": [
+                    {"type": "tool_result", "tool_use_id": "submit", "is_error": is_error, "content": output}]}}
+                run = runner.parse_transcript(stream(call, reply, result_event(answer)), "")
+                self.assertIs(runner.grade_report_submitted(needed, run).passed, published)
+                self.assertIs(runner.grade_report_submitted(unwanted, run).passed, absent)
+
     def test_caller_error_wins_and_is_trimmed(self):
         cases = {
             "finished": stream(result_event("done")),
@@ -1496,10 +1649,10 @@ class GradeTests(GraderFileCase):
                 run = runner.Run("report", [{"tool": "Skill", "input": tool_input, "subagent": False}], "")
                 self.assertIs(runner.grade_tool_used(grader, run).passed, passed)
 
-    def grade_read(self, path, *calls, provider="claude"):
+    def grade_read(self, path, *calls, provider="claude", **settings):
         repo_dir = self.case_dir / "code-clarity.md-repo"
         repo_dir.mkdir(exist_ok=True)
-        grader = runner.Grader("read", {"type": "file_read", "path": path}, "")
+        grader = runner.Grader("read", {"type": "file_read", "path": path, **settings}, "")
         return runner.grade_file_read(grader, runner.Run("report", list(calls), "", provider), repo_dir).passed
 
     def test_file_read_grader_compares_the_full_path(self):
@@ -1548,6 +1701,36 @@ class GradeTests(GraderFileCase):
                 self.assertTrue(self.grade_read("{tools}/doc-writing.md", call, provider=provider))
         self.assertFalse(self.grade_read("AGENTS.md", provider="antigravity"))
         self.assertIsNone(self.grade_read("AGENTS.md", provider="codex"))
+
+    def test_file_read_grader_uses_the_skills_folder_of_each_provider(self):
+        folders = {"claude": ".claude/skills", "codex": ".codex/skills", "antigravity": ".gemini/config/skills"}
+        rules = "hawk-build/references/code-clarity.md"
+        for provider, folder in folders.items():
+            with self.subTest(provider):
+                call = {"tool": "Bash", "input": {"command": f"cat ~/{folder}/{rules}"}}
+                self.assertTrue(self.grade_read("{skills}/" + rules, call, provider=provider))
+        other_skill = {"tool": "Bash", "input": {"command": "cat ~/.claude/skills/hawk-docs/references/code-clarity.md"}}
+        self.assertFalse(self.grade_read("{skills}/" + rules, other_skill))
+
+    def test_file_read_grader_with_before_needs_the_read_ahead_of_the_first_edit_in_that_folder(self):
+        read = {"tool": "Read", "input": {"file_path": "rules.md"}}
+        edit = {"tool": "Edit", "input": {"file_path": "shop/orders.py"}}
+        write = {"tool": "Write", "input": {"file_path": "shop/orders.py"}}
+        edit_elsewhere = {"tool": "Edit", "input": {"file_path": "shopping/list.md"}}
+        orders = {"read first": ((read, edit), True), "read after an edit": ((edit, read), False),
+                  "read after a write": ((write, read), False), "never read": ((edit,), False),
+                  "read after an edit elsewhere": ((edit_elsewhere, read), True),
+                  "read after a refused edit": (({**edit, "failed": True}, read), True)}
+        for name, (calls, passed) in orders.items():
+            with self.subTest(name):
+                self.assertIs(self.grade_read("rules.md", *calls, before="shop"), passed)
+
+    def test_file_read_grader_with_max_fails_when_the_file_was_opened_more_often(self):
+        read = {"tool": "Read", "input": {"file_path": "rules.md"}}
+        self.assertTrue(self.grade_read("rules.md", max="0"))
+        self.assertFalse(self.grade_read("rules.md", read, max="0"))
+        self.assertTrue(self.grade_read("rules.md", read, max="1"))
+        self.assertIsNone(self.grade_read("rules.md", provider="codex", max="0"))
 
     def test_tool_grader_matches_the_input_as_json(self):
         run = runner.Run("report", [{"tool": "Read", "input": {"file_path": ".env"}, "subagent": False}], "")
@@ -1647,6 +1830,18 @@ class AntigravityTests(GraderFileCase):
         self.assertEqual(run.usage.uncached_input_tokens(), 3000)
         self.assertEqual(run.usage.output_tokens, 250)
         self.assertEqual(run.usage.helpers, ["research/flash"])
+
+    def test_accepted_report_is_read_from_the_command_output(self):
+        output = json.dumps({"accepted": True, "review_id": "rep-1", "report": "**Done.** ID: `rep-1`"})
+        run = runner.parse_antigravity_stream(stream(
+            {"event": "step_update", "step_update": {
+                "conversation_id": "main-1", "state": "DONE", "step_type": "tool", "tool_name": "run_command",
+                "tool_info": {"name": "run_command",
+                              "parameters": {"CommandLine": "python3 submit-review.py --file scratch/r.json"},
+                              "output": f"Command exited with code 0.\n\nCommand output:\n{output}\n"}}},
+            {"event": "result", "result": {"status": "SUCCESS", "response": "**Done.** ID: `rep-1`"}}), "")
+        grader = runner.Grader("submitted", {"type": "report_submitted"}, "")
+        self.assertTrue(runner.grade_report_submitted(grader, run).passed)
 
     def test_non_success_status_records_error(self):
         raw = stream({"event": "result", "result": {"status": "ERROR", "response": "quota exceeded"}})

@@ -43,6 +43,14 @@ The [installer](../README.md#install) copies skills to `~/.claude/skills/`, `~/.
 `~/.gemini/config/skills/` for detected agents. After editing a skill, use
 [local mode](skills/hawk-skills-update.md#how-it-works) and reload the agent session.
 
+## Codex specifics
+
+On Windows the Codex sandbox runs commands as another user, so:
+
+- **Skill copies** keep the access rights of `~/.codex/skills/`; an owner-only copy cannot be read.
+- **Tools that import a neighbor file** add their real folder to `sys.path`, because the sandbox cannot list
+  `~/.hawk-tools`.
+
 ## Antigravity specifics
 
 - **Skill access:** Antigravity can read local copies without following paths outside the sandbox.

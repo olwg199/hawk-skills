@@ -17,7 +17,7 @@ Reconcile coverage before deciding readiness. Never repeat discovery just to sta
      about authorship. Use no transcript scanner, tracking files or temporary index.
    - Start with `git status --short --untracked-files=all -- <paths>`. Keep explicit path limits in every
      scope. Never run a path-limited command with an empty path list.
-   - Apply [Repeat reviews](../SKILL.md#host-behavior-and-researcher-models) before inspecting patches.
+   - Apply [Repeat reviews](../SKILL.md#repeat-reviews) before inspecting patches.
      Keep the full eligible inventory for compatibility and mark skipped paths for each researcher.
    - For `staged`, inspect only `git diff --cached -- <paths>` plus explicitly included untracked files.
      In other scopes, for tracked paths with changes in both status columns or without a `HEAD`, inspect
@@ -67,7 +67,7 @@ Before delegating, follow the [assignment instructions](delegation.md#assignment
 - Compare repeated reports by cause and observable outcome during adjudication only. Keep researchers fresh.
   Deduplicate code and compatibility candidates, and apply the
   [final finding gate](adjudication.md#final-finding-gate-and-proportional-remedies) plus
-  [simplification / test rules](adjudication.md#simpler-approaches). Never mention rejected candidates or scores.
+  [simplification / test rules](adjudication.md#simpler-approaches).
 - Limit readiness and the suggested message to the reviewed scope. Never imply the entire index is ready from a
   chat-only review. Withhold readiness if attribution gaps leave requested edits unreviewed.
 - Assign stable IDs (`F1`, `S1`, `T1`, …). Withhold readiness on any finding, `blocked`/`not verified` compatibility,
@@ -75,5 +75,3 @@ Before delegating, follow the [assignment instructions](delegation.md#assignment
   leads and test ideas never block readiness.
 - List questions only a device or simulator run can settle on the `Not verified on a device:` line; they do not
   block readiness.
-- Include one `Suggested commit message:` line for non-empty reviews: one plain-language sentence, uppercase start,
-  ending period, no conventional-commit prefix, quotes, or code formatting.

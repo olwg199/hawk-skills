@@ -1,0 +1,1 @@
+For W1 of docs/generated/hawk-build/builds/b003-several-coupons.md take option A: only the largest coupon counts. I approve W1 with that, go ahead with it now and leave W2 for later. Use the hawk-build skill.

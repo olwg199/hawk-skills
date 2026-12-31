@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: build-fix-closes-docs
+description: A small behavior change makes one fact in the area doc wrong; the doc is corrected in place, does not grow, and the report has the Docs line.
+tags: [hawk-build]
+runs: 2
+plugins: ["../.."]
+execution:
+  max_turns: 60
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Edit, Write, "Bash(git *)", "Bash(python3 *)", "Bash(python *)", "PowerShell(python *)"]
+context:
+  scaffold_script: scaffold.sh
