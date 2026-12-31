@@ -16,6 +16,7 @@ sets how they are written. Code and code comments are out of scope: they follow 
   rows); never add a correction, note or example beside it. A doc grows only by a new fact its reader needs. A copy
   of a fact owned elsewhere (a format, a list, a rule, a template line) is never updated: replace it with a link to its
   owner or delete it.
+- **Only what the work changed:** every other line of the doc MUST stay as it is, even when it breaks these rules.
 - **Given wording, word for word:** when the user or a decision gives the new text for existing text (replace A with B),
   B goes in A's place exactly as given: never merge A and B, reword B or keep parts of A. Write A and B as given into
   two temporary files with the file-writing tool, never through a shell, then run
@@ -151,5 +152,5 @@ question is deleted.
 ## Self-check before reporting
 
 Re-read every changed section, not only the edited lines, and check each claim against the code and the register. Fix
-what is wrong in the sections being changed and what breaks the [core rules](#core-rules) anywhere in a doc being
-changed, except skill records, rule files and written decision-log rows; list problems in other docs as suggestions.
+the lines the work changed or made wrong, by the [core rules](#core-rules) too; list every other problem, in this doc or
+another, as a suggestion.

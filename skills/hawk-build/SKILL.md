@@ -114,7 +114,7 @@ instead of copying its statuses. Open these only when they apply:
 - [Project knowledge and history](references/knowledge.md): planning or completing knowledge maintenance, maintaining
   the full-build history index, or resolving whether a note is current.
 - [Git and finalization](references/finalization.md): finalizing a full build, or preparing a commit the user authorized
-  on either path.
+  on either path. You MUST NOT open it while work items stay for later, unless the user authorized a commit.
 
 You MUST NOT reread unchanged references already in context.
 

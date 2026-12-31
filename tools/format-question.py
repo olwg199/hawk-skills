@@ -8,6 +8,9 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from review_report import add_input_arguments, decode, read_input, text
 
+ASK = ("Ask now: use the host's question tool, or if it has none, put `report` in your final reply exactly as it is, "
+       "with every option. An earlier message does not count.")
+
 
 def validate(data):
     if not isinstance(data, dict):
@@ -77,7 +80,8 @@ def main():
     except (ValueError, OSError, RecursionError) as error:
         errors = [str(error)]
     result = {"accepted": False, "errors": errors} if errors else {
-        "accepted": True, "report": render(data), "options": [option["label"] for option in data["options"]]}
+        "accepted": True, "report": render(data), "options": [option["label"] for option in data["options"]],
+        "next": ASK}
     sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False) + "\n").encode("utf-8"))
     return 1 if errors else 0
 

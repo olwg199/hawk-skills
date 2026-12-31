@@ -21,6 +21,9 @@ REVIEW_RULES = tuple(REPOSITORY / "skills" / "hawk-quick-review" / "references" 
 PUBLISH = ("Reply to the user with `report` exactly as it is: the same words, punctuation and layout. "
            "To change anything, correct the JSON and submit it again.")
 
+NOT_SAVED = {"en": "This review could not be saved, so its ID cannot be loaded later: give the fix the whole report.",
+             "ru": "Ревью не удалось сохранить, поэтому загрузить его по ID нельзя: для исправления передайте отчёт целиком."}
+
 
 def storage(review_id):
     if not isinstance(review_id, str) or not re.fullmatch(r"(?:rev|fix)-[0-9a-f]{32}", review_id):
@@ -113,14 +116,24 @@ def submit(args):
         if source_ids is not None:
             result["source_ids"] = source_ids
         return result
-    accepted = {"accepted": True, "review_id": review_id, "report": render(data, review_id), "next": PUBLISH}
-    if data["type"] == "report":
-        return accepted
+    report = render(data, review_id)
+    if data["type"] != "report":
+        try:
+            save(review_id, data)
+        except OSError:
+            if data["type"] == "review":
+                report += "\n\n" + NOT_SAVED[data["language"]]
+    return {"accepted": True, "review_id": review_id, "report": report, "next": PUBLISH}
+
+
+def save(review_id, data):
     directory = storage(review_id)
-    directory.mkdir(mode=0o700)
+    if os.name == "nt":
+        directory.mkdir()
+    else:
+        directory.mkdir(mode=0o700)
     record = {"review_id": review_id, "project": str(Path.cwd()), "data": data}
     (directory / "report.json").write_bytes(json.dumps(record, ensure_ascii=False, indent=2).encode("utf-8"))
-    return accepted
 
 
 def main():

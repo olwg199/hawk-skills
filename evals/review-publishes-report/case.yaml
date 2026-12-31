@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: review-publishes-report
+description: A review asked for without any hint about the script; the reply must be the report the script accepted.
+tags: [hawk-quick-review]
+runs: 3
+plugins: ["../.."]
+execution:
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Skill, Agent, Edit, Write, "Bash(git *)", "Bash(python *diff-size.py*)", "Bash(python3 *diff-size.py*)", "Bash(python *submit-review.py*)", "Bash(python3 *submit-review.py*)"]
+context:
+  scaffold_script: scaffold.sh

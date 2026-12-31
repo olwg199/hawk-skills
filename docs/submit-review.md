@@ -139,4 +139,7 @@ Review and Fix submissions create a private directory named `hawk-<ID>` in the o
 directory, containing `report.json`. Each submission has a fresh ID. Use the same temporary directory
 and project root for handoff. The OS may clear temporary files. No network, repository file, index,
 shared latest pointer or background process is needed. The eval runner stores its own copies in its results folder.
+When the directory cannot be written, as in a read-only sandbox, the report is still accepted, and a review says in its
+last line that its ID cannot be loaded. On Windows the directory keeps the access rights of the temporary directory, so
+a review saved in the Codex sandbox opens outside it too.
 A general report is not stored: its ID only shows that the tool accepted it.

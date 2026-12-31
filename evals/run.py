@@ -51,6 +51,8 @@ ANTIGRAVITY_TOOL_MAP = {
     "invoke_subagent": "Agent",
 }
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+CODEX_MODEL = "gpt-6.3-astra"
+CODEX_EFFORT = "medium"
 SMOKE_CASES = ("quick-review-chat", "quick-review-sql-injection", "quick-review-large-no-risk",
                "quick-review-repeat", "quick-review-medium", "quick-review-secret-untracked",
                "quick-review-library-needed", "fix-same-cause-nearby")
@@ -340,17 +342,35 @@ def accept_submission(case_dir, run):
         run.error = str(error)
 
 
-def record_shell_tool_reads(call, provider, output):
-    command = call["input"].get("command", "").replace("\\", "/")
+def opening_is_printed(reference, command, output):
+    opening = [line for line in reference.read_text(encoding="utf-8").splitlines() if line.strip()][:2]
+    return bool(opening) and all(line in str(output) and line not in command for line in opening)
+
+
+def record_shell_reads(call, provider, output):
+    command = re.sub(r"[\\/]+", "/", call["input"].get("command", ""))
+    skills = SKILL_FOLDERS[provider].relative_to(Path.home()).as_posix() + "/"
+    for reference in sorted((EVALS_DIR.parent / "skills").glob("*/references/*.md")):
+        skill = reference.parents[1].name
+        if skills + skill in command and opening_is_printed(reference, command, output):
+            call.setdefault("installed_references", []).append(f"{skill}/references/{reference.name}")
     for home in ("${HOME}", "$HOME", "$env:USERPROFILE", Path.home().as_posix()):
         command = command.replace(home, "~")
     folder = "~/" + TOOL_FOLDERS[provider].relative_to(Path.home()).as_posix() + "/"
     for reference in sorted((EVALS_DIR.parent / "environment" / "tools").glob("*.md")):
-        if folder + reference.name not in command:
-            continue
-        opening = [line for line in reference.read_text(encoding="utf-8").splitlines() if line.strip()][:2]
-        if opening and all(line in str(output) and line not in command for line in opening):
+        if folder + reference.name in command and opening_is_printed(reference, command, output):
             call.setdefault("installed_tools", []).append(reference.name)
+
+
+def applied_text_edits(command, output):
+    if "text-edit.py" not in command:
+        return []
+    edits = []
+    for printed in str(output).split("\nApplied.")[:-1]:
+        place = re.search(r"(?m)^(.+):\d+:\r?$", printed)
+        if place:
+            edits.append({"tool": "Edit", "input": {"file_path": place.group(1)}, "subagent": False})
+    return edits
 
 
 def record_accepted_report(call, output):
@@ -362,7 +382,7 @@ def record_accepted_report(call, output):
         result = review_report.decode(str(output))
     except (ValueError, RecursionError):
         return
-    if isinstance(result, dict) and result.get("accepted") is True and str(result.get("review_id")).startswith("rep-"):
+    if isinstance(result, dict) and result.get("accepted") is True and "report" in result:
         call["report"] = result["report"]
 
 
@@ -382,6 +402,7 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
     calls = []
     submission = None
     message = ""
+    final_answers = []
     finished = False
     usage = Usage(duration_seconds=time.monotonic() - started)
     turns = []
@@ -397,8 +418,13 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
         if event.get("type") != "item.completed":
             continue
         item = event["item"]
-        if item["type"] == "agent_message" and item.get("phase") != "commentary":
-            message = item["text"].strip()
+        if item["type"] == "agent_message":
+            calls.append({"tool": "Message", "input": {"text": item["text"], "phase": item.get("phase")},
+                          "subagent": False})
+            if item.get("phase") != "commentary":
+                message = item["text"].strip()
+            if item.get("phase") == "final_answer":
+                final_answers.append(message)
         elif item["type"] == "command_execution":
             if item.get("status") == "declined":
                 continue
@@ -408,19 +434,26 @@ def codex_exec(prompt: str, repo_dir: Path, sandbox: str, timeout: int, transcri
                     submission = result
                 continue
             calls.append({"tool": "Bash", "input": {"command": item["command"]}, "subagent": False})
+            record_shell_reads(calls[-1], "codex", item.get("aggregated_output"))
             if item.get("exit_code") != 0:
                 calls[-1]["failed"] = True
             else:
-                record_shell_tool_reads(calls[-1], "codex", item.get("aggregated_output"))
                 record_accepted_report(calls[-1], item.get("aggregated_output"))
+            calls.extend(applied_text_edits(item["command"], item.get("aggregated_output")))
             if item.get("exit_code") == 0 and "SKILL.md" in item["command"]:
                 name_line = r"(?m)^(?:[ \t]*\d+[ \t]+)?name: (hawk-[\w-]+)[ \t]*$"
                 for name in re.findall(name_line, item.get("aggregated_output", "")):
                     calls.append({"tool": "Skill", "input": {"skill": name}, "subagent": False})
+        elif item["type"] == "file_change" and item.get("status") == "completed":
+            for change in item.get("changes") or []:
+                calls.append({"tool": "Edit", "input": {"file_path": change["path"]}, "subagent": False})
         elif item.get("tool") == "spawn_agent" and item.get("status") == "completed":
             receivers = item.get("receiver_thread_ids") or []
             calls.append({"tool": "Agent", "input": {"receiver_thread_ids": receivers}, "subagent": False})
             usage.helpers.append("codex subagent")
+
+    if submission is None and final_answers:
+        message = "\n\n".join(final_answers)
 
     def total(key):
         if not turns or any(turn.get(key) is None for turn in turns):
@@ -492,7 +525,7 @@ def parse_antigravity_stream(stream: str, error: str, duration: Optional[float] 
             if exit_code != 0:
                 calls[-1]["failed"] = True
             else:
-                record_shell_tool_reads(calls[-1], "antigravity", cmd_output)
+                record_shell_reads(calls[-1], "antigravity", cmd_output)
                 record_accepted_report(calls[-1], cmd_output)
         elif raw_name in ("view_file", "read_file"):
             if output.startswith(("Encountered error", "Permission denied")):
@@ -630,7 +663,7 @@ def parse_transcript(stream: str, error: str) -> Run:
                 if call["tool"] != "Bash" or call["subagent"]:
                     continue
                 if not block.get("is_error"):
-                    record_shell_tool_reads(call, "claude", block.get("content"))
+                    record_shell_reads(call, "claude", block.get("content"))
                 result = submission_output(block.get("content"), claude_error=block.get("is_error", False))
                 if result is not None:
                     tool_calls.remove(call)
@@ -793,24 +826,29 @@ def grade_file_read(grader: Grader, run: Run, repo_dir: Path) -> Verdict:
     path = grader.settings["path"].replace("{tools}", str(TOOL_FOLDERS[run.provider]))
     expected = full_path(path.replace("{skills}", str(SKILL_FOLDERS[run.provider])), repo_dir)
     edited_folder = grader.settings.get("before")
+    edit_reported = False
     paths = []
     for call in run.tool_calls:
-        if call.get("failed") or call.get("subagent"):
+        if call.get("subagent"):
+            continue
+        paths.extend(str(TOOL_FOLDERS[run.provider] / name) for name in call.get("installed_tools", []))
+        paths.extend(str(SKILL_FOLDERS[run.provider] / name) for name in call.get("installed_references", []))
+        if call.get("failed"):
             continue
         if edited_folder and call["tool"] in ("Edit", "Write"):
             edited = full_path(call["input"].get("file_path", ""), repo_dir)
             if edited.is_relative_to(full_path(edited_folder, repo_dir)):
+                edit_reported = True
                 break
-        paths.extend(str(TOOL_FOLDERS[run.provider] / name) for name in call.get("installed_tools", []))
         if call["tool"] == "Read":
             paths.append(call["input"].get("file_path", ""))
         elif call["tool"] == "Bash":
             paths.extend(cat_arguments(call["input"].get("command", "")))
     reads = sum(full_path(path, repo_dir) == expected for path in paths)
-    if run.provider == "codex" and not reads and not grader.settings["path"].startswith("{tools}/"):
+    if run.provider == "codex" and not reads and not grader.settings["path"].startswith(("{tools}/", "{skills}/")):
         return Verdict(grader.name, None, "Codex has no Read event")
-    if run.provider == "codex" and reads and edited_folder:
-        return Verdict(grader.name, None, "Codex has no Edit event")
+    if run.provider == "codex" and reads and edited_folder and not edit_reported:
+        return Verdict(grader.name, None, f"Codex reported no edit in {edited_folder}")
     passed = reads <= int(grader.settings["max"]) if "max" in grader.settings else reads > 0
     timing = f" before the first edit in {edited_folder}" if edited_folder else ""
     return Verdict(grader.name, passed, f"{grader.settings['path']} read {reads}x{timing}")
@@ -844,7 +882,8 @@ def grade_report_submitted(grader: Grader, run: Run) -> Verdict:
     reports = [call["report"] for call in run.tool_calls if "report" in call]
     if grader.settings.get("max") == "0":
         return Verdict(grader.name, not reports, f"{len(reports)} reports accepted")
-    answer = " ".join(run.final_message.split())
+    without_inline_comments = re.sub(r"(?m)^::code-comment\{.*\}[ \t]*$", "", run.final_message)
+    answer = " ".join(without_inline_comments.split())
     published = any(" ".join(report.split()) in answer for report in reports)
     return Verdict(grader.name, published, f"{len(reports)} reports accepted, " +
                    ("published unchanged" if published else "none published unchanged"))
@@ -859,7 +898,8 @@ def grade_llm(grader: Grader, run: Run) -> Verdict:
     try:
         if run.provider == "codex":
             with tempfile.TemporaryDirectory() as folder:
-                judge = codex_exec(prompt, Path(folder), "read-only", 300)
+                judge = codex_exec(prompt, Path(folder), "read-only", 300,
+                                   session_options=session_options_for("codex", CODEX_MODEL, CODEX_EFFORT))
             if judge.error:
                 return Verdict(grader.name, None, judge.error)
             answer = judge.final_message
@@ -944,6 +984,8 @@ def remove_read_only_path(remove, path: str, _error) -> None:
 def run_case(case_dir: Path, results_dir: Path, keep_repository: bool, run_name: str, provider: str,
              session_options: tuple = ()) -> CaseResult:
     repo_dir = Path(tempfile.mkdtemp(prefix=f"{run_name}-")).resolve()
+    repo_dir.rmdir()
+    repo_dir.mkdir()
     try:
         build_case(case_dir, repo_dir)
         run = run_review(case_dir, repo_dir, results_dir / f"{run_name}.jsonl", provider, session_options)
@@ -1263,9 +1305,9 @@ def main() -> int:
     parser.add_argument("--smoke", action="store_true",
                         help="run the smoke set, one case per main behavior, once each unless --runs is given")
     parser.add_argument("--runs", type=int, help="runs per case, overriding the runs setting in case.yaml")
-    parser.add_argument("--model", help="main-agent model; default: the CLI's own")
+    parser.add_argument("--model", help=f"main-agent model; default: {CODEX_MODEL} for Codex, else the CLI's own")
     parser.add_argument("--effort", choices=EFFORT_LEVELS,
-                        help="main-agent reasoning effort; default: the CLI's own")
+                        help=f"main-agent reasoning effort; default: {CODEX_EFFORT} for Codex, else the CLI's own")
     parser.add_argument("--accept", action="store_true",
                         help="record each case that is better than its best result, has none, or equals it with "
                              "changed checks, as the new best")
@@ -1295,6 +1337,9 @@ def main() -> int:
     if not arguments.cases:
         parser.error("name at least one case")
     arguments.provider = arguments.provider or "claude"
+    if arguments.provider == "codex":
+        arguments.model = arguments.model or CODEX_MODEL
+        arguments.effort = arguments.effort or CODEX_EFFORT
     if arguments.runs is not None and arguments.runs < 1:
         parser.error("--runs must be 1 or more")
     case_dirs = [EVALS_DIR / name for name in arguments.cases]

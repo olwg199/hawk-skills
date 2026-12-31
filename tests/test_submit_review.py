@@ -317,6 +317,38 @@ class SubmitTests(unittest.TestCase):
         self.assertNotIn("next", self.submit(review(), "--eval"))
         self.assertNotIn("next", self.submit(dict(report(), docs="x"), ok=False))
 
+    def test_review_and_fix_are_accepted_where_nothing_can_be_saved(self):
+        fix = dict(version=1, type="fix", language="en", source="legacy", source_ids=["F1"],
+                   items=[dict(id="F1", file="x", line=1, status="fixed", summary="Fixed")],
+                   verification=["Passed"], docs=["No update needed"])
+        self.assertNotIn("could not be saved", self.submit(review())["report"])
+        missing = str(self.root / "missing")
+        blocked = ("import runpy, sys, tempfile; folder = sys.argv[1]; tempfile.gettempdir = lambda: folder; "
+                   "del sys.argv[:2]; runpy.run_path(sys.argv[0], run_name='__main__')")
+        for data, note in [(review(), "could not be saved"), (dict(review(), language="ru"), "не удалось сохранить"),
+                           (fix, None)]:
+            with self.subTest(type=data["type"], language=data["language"]):
+                proc = subprocess.run([sys.executable, "-c", blocked, missing, str(TOOL), "--start-number",
+                                       self.start_number()], cwd=self.project, env=self.env,
+                                      input=json.dumps(data), capture_output=True, encoding="utf-8")
+                result = json.loads(proc.stdout)
+                self.assertTrue(result["accepted"], proc.stdout)
+                if note:
+                    self.assertIn(note, result["report"].splitlines()[-1])
+                else:
+                    self.assertNotIn("could not be saved", result["report"])
+
+    @unittest.skipUnless(os.name == "nt", "Windows access rights")
+    def test_saved_review_keeps_the_access_rights_of_the_temporary_folder(self):
+        folder = self.root / "shared"
+        folder.mkdir()
+        subprocess.run(["icacls", str(folder), "/grant", "*S-1-5-32-545:(OI)(CI)(R)"], check=True, capture_output=True)
+        self.env.update(TMPDIR=str(folder), TEMP=str(folder), TMP=str(folder))
+        self.submit(review())
+        saved = next(folder.glob("hawk-rev-*/report.json"))
+        rights = subprocess.run(["icacls", str(saved)], check=True, capture_output=True, text=True).stdout
+        self.assertIn("BUILTIN\\Users:(I)(R)", rights)
+
     def test_eval_mode_never_writes(self):
         result = self.submit(review(), "--eval")
         self.assertEqual(result["data"], review())

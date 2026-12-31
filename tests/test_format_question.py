@@ -27,6 +27,8 @@ class FormatQuestionTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertTrue(result["accepted"])
             self.assertEqual(result["options"], ["First", "Second"])
+            self.assertEqual(list(result)[-1], "next")
+            self.assertIn("with every option", result["next"])
             self.assertIn(f"**{heading}** — First. It helps", result["report"])
             for field in ("Description", "Good", "Bad", "Cost"):
                 self.assertEqual(result["report"].count("— " + field), 2)
@@ -61,6 +63,7 @@ class FormatQuestionTests(unittest.TestCase):
         code, result = self.run_cli(json.dumps(data).encode())
         self.assertEqual(code, 1)
         self.assertIn("options[1].cost", " ".join(result["errors"]))
+        self.assertNotIn("next", result)
 
     def test_invalid_inputs(self):
         cases = []
