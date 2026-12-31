@@ -58,17 +58,17 @@ export function request(name, args, signal, label) {
         close();
       }
     };
-    const cancelRequest = error => {
+    const cancelRequest = (error, reason) => {
       try {
         if (socket.connecting) socket.off('connect', dispatch);
-        else send(socket, { event: 'cancel', id });
+        else send(socket, { event: 'cancel', id, ...(reason && { reason }) });
         finish({ error });
       } catch {
         close();
       }
     };
     const cancel = () => cancelRequest('Action cancelled.');
-    const timeout = () => cancelRequest('Action timed out. Check the tab before retrying.');
+    const timeout = () => cancelRequest('Action timed out. Check the tab before retrying.', 'timeout');
     const isSlow = ['hidden', 'json', 'request_access', 'upload', 'download'].includes(name);
     const timer = setTimeout(timeout, isSlow ? 45000 : 30000);
     pending = { id, resolve, signal, cancel, timer };

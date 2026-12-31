@@ -168,6 +168,46 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
   return { open, call, chrome, panel, tabs, groups, windows, downloads, advance, get port() { return port; } };
 }
 
+test('cleanup after an error bypasses the action delay and verifies ownership', async t => {
+  const { open, call, tabs } = await fixture(t);
+  const tabId = await open('A', 'https://alpha.test');
+  assert.ok((await call('A', 'click', { tabId, selector: 'button' })).error);
+  assert.ok((await call('B', 'close_tab', { tabId })).error);
+  assert.ok(tabs.has(tabId));
+  assert.equal((await call('A', 'close_tab', { tabId })).text, 'Tab closed');
+  assert.equal(tabs.has(tabId), false);
+  assert.equal((await call('A', 'tabs')).text, '[]');
+});
+
+test('leaving closes only owned stable tabs and reports individual failures', async t => {
+  const { open, advance, tabs, panel, port, chrome } = await fixture(t);
+  const ids = [];
+  for (const path of ['failed', 'done', 'released', 'pinned', 'pending', 'moved', 'changed']) {
+    ids.push(await open('A', 'https://alpha.test/' + path));
+    advance(1000);
+  }
+  const [failed, done, released, pinned, pending, moved, changed] = ids;
+  const other = await open('B', 'https://alpha.test');
+  await panel('release', { tabId: released });
+  tabs.get(pinned).pinned = true;
+  tabs.get(pending).pendingUrl = 'https://beta.test';
+  tabs.get(moved).windowId++;
+  tabs.get(changed).url = 'https://beta.test';
+  const remove = chrome.tabs.remove;
+  chrome.tabs.remove = id => {
+    if (id === failed) throw Error('Tab unavailable');
+    return remove(id);
+  };
+  const results = new Map();
+  port.postMessage = message => results.set(message.tabId, message.result);
+  await port.onMessage.emit({ event: 'leave', session: 'A' });
+  assert.equal(tabs.has(done), false);
+  assert.equal(results.get(done), 'closed');
+  assert.equal(results.get(failed), 'failed');
+  for (const id of [pinned, pending, moved, changed]) assert.equal(results.get(id), 'skipped');
+  for (const id of [failed, released, pinned, pending, moved, changed, other]) assert.ok(tabs.has(id));
+});
+
 test('screenshots target only the session tab without activating it or focusing the window', async t => {
   const { chrome, windows, tabs, call, open } = await fixture(t);
   const first = await open('A', 'https://alpha.test');
@@ -186,12 +226,61 @@ test('screenshots target only the session tab without activating it or focusing 
   assert.equal(b.image?.length, image.length);
   assert.equal(b.mimeType, 'image/jpeg');
   assert.deepEqual(b.diagnostics, { active: false, focused: false, detached: true });
+  assert.deepEqual(b.audit, { domain: 'beta.test', stage: 'complete', fullPage: false, ...b.diagnostics });
   assert.equal(a.image, 'AAAA');
   assert.deepEqual(commands, []);
   assert.ok(tabs.get(first).active);
   assert.equal(windows[0].focused, false);
   assert.equal(chrome.debugger.attached.size, 0);
 });
+
+test('a reload discards the old frame and retries once after the same page settles', async t => {
+  const { open, call, chrome, tabs } = await fixture(t);
+  const tabId = await open('A', 'https://alpha.test');
+  const tab = tabs.get(tabId);
+  const send = chrome.debugger.sendCommand;
+  chrome.debugger.sendCommand = async () => {
+    chrome.debugger.sendCommand = send;
+    tab.status = 'loading';
+    chrome.tabs.onUpdated.emit(tabId, { status: 'loading' }, tab);
+    queueMicrotask(() => { tab.status = 'complete'; });
+    return { data: 'stale' };
+  };
+  const reply = await call('A', 'screenshot', { tabId });
+  assert.equal(reply.image, 'AAAA');
+  assert.equal(reply.audit.retried, true);
+  assert.equal(reply.audit.detached, true);
+  assert.equal(chrome.debugger.attached.size, 0);
+});
+
+for (const outcome of ['complete', 'redirect', 'revoked', 'timeout']) {
+  test('waiting for an initially loading screenshot target: ' + outcome, async t => {
+    const { open, call, chrome, tabs, advance } = await fixture(t);
+    const tabId = await open('A', 'https://alpha.test/a');
+    advance(1000);
+    const tab = tabs.get(tabId);
+    tab.status = 'loading';
+    const get = chrome.tabs.get;
+    const start = performance.now();
+    chrome.tabs.get = async id => {
+      if (performance.now() > start && outcome !== 'timeout') {
+        tab.status = 'complete';
+        if (outcome === 'redirect') tab.url = 'https://alpha.test/b';
+        if (outcome === 'revoked') chrome.permissions.contains = async () => false;
+      }
+      return get(id);
+    };
+    const reply = await call('A', 'screenshot', { tabId });
+    if (outcome === 'complete') {
+      assert.equal(reply.image, 'AAAA');
+      assert.ok(performance.now() - start >= 500);
+    } else {
+      assert.equal(reply.image, undefined);
+      assert.match(reply.error, { redirect: /URL changed/, revoked: /access ended/, timeout: /did not settle/ }[outcome]);
+    }
+    assert.equal(chrome.debugger.attached.size, 0);
+  });
+}
 
 test('a timed out capture detaches before the next screenshot', { timeout: 2000 }, async t => {
   const { chrome, call, open } = await fixture(t);
@@ -203,7 +292,11 @@ test('a timed out capture detaches before the next screenshot', { timeout: 2000 
     controller.abort();
     return new Promise(() => {});
   };
-  assert.match((await call('A', 'screenshot', { tabId })).error, /timed out/);
+  const failure = await call('A', 'screenshot', { tabId });
+  assert.match(failure.error, /timed out/);
+  assert.equal(failure.audit.stage, 'Page.enable');
+  assert.equal(failure.audit.interruption, 'timeout');
+  assert.equal(failure.audit.detached, true);
   assert.equal(chrome.debugger.attached.size, 0);
   chrome.debugger.sendCommand = send;
   timeout.mock.restore();
@@ -305,12 +398,18 @@ for (const interruption of ['release', 'capture error', 'navigation', 'pending U
     assert.equal(chrome.debugger.attached.size, 0);
     if (['stop', 'cancel', 'disconnect'].includes(interruption)) assert.equal(reply, undefined);
     else assert.ok(reply.error);
+    if (interruption === 'navigation') {
+      assert.equal(reply.audit.retried, true);
+      assert.match(reply.error, /page loading/);
+    }
+    if (interruption === 'detach') assert.match(reply.error, /debugger disconnected/);
     if (interruption === 'capture error') {
       assert.match(reply.error, /capture.*access denied/);
       assert.doesNotMatch(reply.error, /beta|private/);
     }
     assert.equal(reply?.image, undefined);
-    assert.ok(tabs.get(first).active);
+    if (interruption === 'disconnect') assert.equal(tabs.has(first), false);
+    else assert.ok(tabs.get(first).active);
   });
 }
 
@@ -541,6 +640,29 @@ test('concurrent agents share one unfocused window with optional groups, detache
   advance(1000);
   assert.ok((await call('Codex', 'read', { tabId: a })).error);
   assert.match((await call('Codex', 'read', { tabId: second })).text, /\nok$/);
+});
+
+test('a blank tab that times out during preparation is closed', async t => {
+  const { call, chrome, tabs } = await fixture(t);
+  const get = chrome.tabs.get;
+  chrome.tabs.get = async id => ({ ...await get(id), status: 'loading' });
+  assert.match((await call('A', 'open', { url: 'https://alpha.test' })).error, /still loading/);
+  assert.equal(tabs.size, 0);
+});
+
+test('a rejected navigation cleans up only an unchanged blank tab', async t => {
+  const { call, chrome, tabs, advance } = await fixture(t);
+  const update = chrome.tabs.update;
+  chrome.tabs.update = async (id, props) => {
+    if (props.url === 'about:blank') return update(id, props);
+    if (props.url.endsWith('/changed')) tabs.get(id).url = 'https://owner.test/';
+    throw Error('Navigation failed');
+  };
+  assert.ok((await call('A', 'open', { url: 'https://alpha.test' })).error);
+  assert.equal(tabs.size, 0);
+  advance(1000);
+  assert.ok((await call('A', 'open', { url: 'https://alpha.test/changed' })).error);
+  assert.deepEqual([...tabs.values()].map(tab => tab.url), ['https://owner.test/']);
 });
 
 test('a late blank page completion cannot release a newly opened agent tab', async t => {

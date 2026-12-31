@@ -11,6 +11,7 @@
     "src/mcp-server.js",
     "src/rpc.js",
     "src/bridge.js",
+    "src/journal.js",
     "scripts/host-files.mjs",
     "scripts/install-host.mjs",
     "scripts/windows-host.mjs",
@@ -37,6 +38,6 @@
     "zod": "4.6.7"
   },
   "scripts": {
-    "test": "node --test test/local-content.test.js test/local-mcp.test.js test/local-workspace.test.js test/windows-host.test.js"
+    "test": "node --test test/journal.test.js test/local-content.test.js test/local-mcp.test.js test/local-workspace.test.js test/windows-host.test.js"
   }
 }

@@ -13,6 +13,25 @@ let port;
 let status = 'Off';
 let retryTimer;
 let retryDelay = 1000;
+const cleanupResults = [];
+
+function flushCleanup() {
+  while (port && status === 'Connected' && cleanupResults.length) {
+    try {
+      port.postMessage(cleanupResults[0]);
+      cleanupResults.shift();
+    } catch {
+      reconnect('Disconnected');
+      return;
+    }
+  }
+}
+
+function reportCleanup(session, entry) {
+  cleanupResults.push({ event: 'cleanup', session, ...entry, occurredAt: Date.now() });
+  if (cleanupResults.length > 1000) cleanupResults.shift();
+  flushCleanup();
+}
 
 function stop(reason) {
   clearTimeout(retryTimer);
@@ -25,6 +44,9 @@ function stop(reason) {
 }
 
 function reconnect(reason) {
+  for (const [session, client] of clients) {
+    void workspace.closeSession(client, entry => reportCleanup(session, entry));
+  }
   stop(reason);
   retryTimer = setTimeout(start, retryDelay);
   retryDelay = Math.min(20000, retryDelay * 2);
@@ -53,11 +75,15 @@ function start() {
     if (event === 'ready') {
       retryDelay = 1000;
       status = 'Connected';
+      flushCleanup();
       return;
     }
     if (event === 'leave') {
-      clients.get(session)?.pending?.cancel();
+      const client = clients.get(session);
+      if (!client) return;
+      client.pending?.cancel();
       clients.delete(session);
+      await workspace.closeSession(client, entry => reportCleanup(session, entry));
       return;
     }
     if (event === 'cancel') {
@@ -72,7 +98,7 @@ function start() {
     if (!reply || connection !== port) return;
     const limit = message.name === 'screenshot' ? maxReplyBytes : maxMessageBytes;
     if (new TextEncoder().encode(JSON.stringify(reply)).byteLength > limit) {
-      reply.response = { error: 'Response exceeds the local message limit.' };
+      reply.response = { error: 'Response exceeds the local message limit.', audit: reply.response.audit };
     }
     connection.postMessage(reply);
   });
@@ -108,6 +134,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   }
   if (message.action === 'start') start();
   if (message.action === 'stop') {
+    workspace.stopCleanup();
     stop('Off');
     retryDelay = 1000;
   }

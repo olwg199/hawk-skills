@@ -21,9 +21,20 @@ HawkBrowser lets local MCP clients work in dedicated tabs in your Chrome profile
 3. The first `open` creates a shared 1280×800 Chrome window with `focused: false` and waits for the initial `about:blank` tab to load. Sessions track their own tabs by ID. The `useTabGroups` flag in `extension/workspace.js` optionally creates a colored group per session. Commands target a `tabId`. Additional tabs open in the background without changing the selected tab.
 4. The popup lists connected agents and their tabs by domain. Hover over a row for the tab ID. Click **Take back tab** to release it. Tabs also leave the session when they change groups or leave the agent window or navigate to a blocked site. Agents cannot access your personal tabs.
 5. Blocking releases matching tabs from every session without closing them. Click **×** to remove a block. Separate blocks on subdomains remain in effect. Released tabs stay yours.
-6. Closing a client ends its session. **Stop all** disconnects every client and pauses retries until you restart Chrome, reload or update HawkBrowser, or click **Start**. Tabs stay open. Blocks survive these actions.
+6. Close temporary tabs when work ends, including after errors. When a client exits or the host disconnects, HawkBrowser tries to close remaining session tabs. It leaves released, pinned or moved tabs alone and skips unresolved navigation. Use **Take back tab** before disconnecting to keep a tab.
+7. **Stop all** disconnects every client without closing tabs and pauses retries until you restart Chrome, reload or update HawkBrowser, or click **Start**. Blocks survive these actions.
 
 If the host disconnects unexpectedly, HawkBrowser retries after 1 second and doubles the delay up to 20 seconds. After reconnection, call `tabs` again. Check the page before continuing an interrupted action.
+
+## Local event journal
+
+The native host keeps the latest 1,000 events in `~/.hawkbrowser/events.jsonl`. Filter by time, session or tab to trace commands, refusals, cancellations and cleanup. Screenshot events include the last capture step and debugger status when available. Requests rejected before reaching the host are outside this journal.
+
+When a link opens a new tab, the event keeps the source tab and domain. Look under `opened` for the destination. During a host outage the extension keeps up to 1,000 cleanup results in memory and sends them with their original timestamps on reconnection. Restarting the extension clears unsent results.
+
+When a page reload interrupts capture, HawkBrowser waits up to five seconds for two complete observations 250 ms apart. It retries once only if the same tab, URL and access remain valid. The journal marks the retry with `retried`.
+
+Entries can identify the agent and domain. They exclude page content, images, URL paths, query strings, entered text and file names. Unknown errors get a generic reason.
 
 ## Tools
 
@@ -44,7 +55,7 @@ If the host disconnects unexpectedly, HawkBrowser retries after 1 second and dou
 
 - `tabs` and the first line of `read` return the origin, URL without query or fragment, and page title. HTTPS links with `target="_blank"` or a different unblocked domain open in a new tab in the same session.
 - Short `@` selectors from `read`, `snapshot`, and `find` persist across reads. Before acting, the extension checks the DOM node, tree position, role, name, and `href`. Arbitrary CSS selectors skip this check.
-- After `open`, `click`, `type`, `select`, `press`, `scroll`, `upload`, `download`, or `history`, a one-second delay applies to that client. During the delay, `tabs` and `request_access` start immediately, `read`, `screenshot` and `wait` wait, and other commands are rejected.
+- After `open`, `click`, `type`, `select`, `press`, `scroll`, `upload`, `download`, or `history`, a one-second delay applies to that client. During the delay, `tabs`, `close_tab` and `request_access` start immediately, `read`, `screenshot` and `wait` wait, and other commands are rejected.
 - The MCP client waits up to 45 seconds for `request_access`, `hidden`, `json`, `upload` and `download` and 30 seconds for other commands. A timeout cancels only the request. The browser may already have performed the action. The client never retries automatically.
 
 ## Saved read decisions

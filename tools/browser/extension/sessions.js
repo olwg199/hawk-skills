@@ -30,10 +30,10 @@ export function createSessions(clients, { listTabs, openTab, pageCommand }, acce
     if (name === 'tabs') return listTabs(client, live);
     if (name === 'request_access') return access.requestAccess(client, args.domain, live);
     const delay = client.next - Date.now();
-    if (client.busy || (delay > 0 && name !== 'read' && name !== 'wait' && name !== 'screenshot')) {
+    if (client.busy || (delay > 0 && !['read', 'wait', 'screenshot', 'close_tab'].includes(name))) {
       return { error: 'Wait for the page to settle before the next action.' };
     }
-    if (delay > 0) await pause(delay);
+    if (delay > 0 && name !== 'close_tab') await pause(delay);
     if (!live()) return { error: 'Cancelled' };
     if (name === 'open') {
       if (!approvedUrl(client, args.url)) return { error: 'Site or URL not allowed.' };
@@ -71,7 +71,10 @@ export function createSessions(clients, { listTabs, openTab, pageCommand }, acce
   async function dispatch({ session, id, name, args, label }) {
     if (!clients.has(session)) clients.set(session, newClient(session, label));
     const client = clients.get(session);
-    const pending = { id };
+    const origin = client.tabs.get(args.tabId);
+    const audit = origin ? { domain: new URL(origin).hostname } : {};
+    if (name === 'screenshot') Object.assign(audit, { stage: 'check tab', fullPage: !!args.fullPage });
+    const pending = { id, audit };
     pending.cancelled = new Promise(resolve => { pending.cancel = resolve; });
     client.pending = pending;
     const live = () => clients.get(session) === client && client.pending === pending;
@@ -81,7 +84,11 @@ export function createSessions(clients, { listTabs, openTab, pageCommand }, acce
     } catch {
       response = { error: 'Operation interrupted. Check the page before retrying.' };
     }
-    if (!live()) return;
+    if (!live()) {
+      if (name === 'screenshot') return { session, id, event: 'capture', audit };
+      return;
+    }
+    response.audit = audit;
     pending.cancel();
     client.pending = undefined;
     return { session, id, response };

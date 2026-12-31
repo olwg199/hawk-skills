@@ -36,7 +36,7 @@ function tool(name, description, inputSchema) {
   });
 }
 
-tool('open', 'Open a URL in a new tab.', z.strictObject({ url: string }));
+tool('open', 'Open a temporary tab. Close it with close_tab as soon as work ends, including after errors or cancellation. Verify with tabs.', z.strictObject({ url: string }));
 tool('tabs', 'Call first to list this session’s tabs. A new session returns [] without approval.', z.strictObject({}));
 tool('request_access', 'HTTPS access is enabled by default. Only at the owner’s explicit request, ask for missing Chrome permission for an exact domain. A blocked domain and its subdomains cannot be requested.', z.strictObject({
   domain: string.refine(siteOrigin, 'Provide a bare domain without scheme, port or path'),

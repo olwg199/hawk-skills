@@ -4,6 +4,7 @@ import { createConnection, createServer } from 'node:net';
 import { lstatSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pipeFile, receive, recordedPipe, send, socketPath } from './channel.js';
+import { createJournal, startRequest } from './journal.js';
 import { maxReplyBytes } from '../extension/protocol.js';
 
 if (!/^chrome-extension:\/\/[a-p]{32}\/$/.test(process.argv[2] || '')) process.exit(1);
@@ -44,6 +45,7 @@ async function claimPipe() {
 
 const path = windows ? await claimPipe() : await claimSocket();
 const sessions = new Map();
+const journal = createJournal();
 let stopping = false;
 const server = createServer(socket => {
   const session = randomUUID();
@@ -52,18 +54,21 @@ const server = createServer(socket => {
   socket.on('error', () => socket.destroy());
   socket.on('close', () => {
     sessions.delete(session);
+    if (!stopping && state.agent) journal.disconnect(session, state.agent, state.pending, false);
     if (!stopping) send(process.stdout, { session, event: 'leave' });
   });
-  receive(socket, ({ event, id, name, args, label }) => {
+  receive(socket, ({ event, id, name, args, label, reason }) => {
     if (typeof id !== 'string' || id.length !== 36) return socket.destroy();
     if (event === 'cancel') {
-      if (state.pending !== id) return;
+      if (state.pending?.id !== id) return;
+      journal.cancel(session, state.agent, state.pending, reason);
       state.pending = null;
       send(process.stdout, { event, session, id });
       return;
     }
     if (event !== undefined || state.pending) return socket.destroy();
-    state.pending = id;
+    state.agent ??= ['Codex', 'Claude Code', 'Antigravity'].includes(label) ? label : 'MCP';
+    state.pending = startRequest(id, name, args);
     send(process.stdout, { session, id, name, args, label });
   });
 });
@@ -72,16 +77,28 @@ const stop = () => {
   if (stopping) return;
   stopping = true;
   if (windows && recordedPipe() === path) rmSync(pipeFile, { force: true });
-  for (const { socket } of sessions.values()) socket.destroy();
+  for (const [session, state] of sessions) {
+    if (state.agent) journal.disconnect(session, state.agent, state.pending, true);
+    state.socket.destroy();
+  }
   server.close(() => process.exit(0));
 };
 process.stdin.on('end', stop);
 process.stdin.on('error', stop);
 process.stdout.on('error', stop);
 process.on('SIGTERM', stop);
-receive(process.stdin, ({ session, id, response }) => {
+receive(process.stdin, message => {
+  if (message.event === 'cleanup') return journal.cleanup(message);
+  if (message.event === 'capture') return journal.capture(message);
+  const { session, id, response } = message;
   const state = sessions.get(session);
-  if (!state || !id || state.pending !== id) return;
+  if (!state || !id || state.pending?.id !== id) {
+    if (response?.audit && typeof response.audit === 'object') journal.capture({ session, id, audit: response.audit });
+    return;
+  }
+  if (!response || typeof response !== 'object') return state.socket.destroy();
+  journal.reply(session, state.agent, state.pending, response);
+  delete response.audit;
   state.pending = null;
   try {
     send(state.socket, { id, response }, maxReplyBytes);
