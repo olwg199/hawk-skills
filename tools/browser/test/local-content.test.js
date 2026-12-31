@@ -162,14 +162,35 @@ for (const event of ['keydown', 'mouseover', 'mouseup']) {
   });
 }
 
-test('a link with the same caption and a new destination is not clicked', async t => {
-  const { field, events, run } = actionPage(t);
+function linkPage(t, href) {
+  const client = actionPage(t);
+  const { field } = client;
   document.baseURI = location.href;
   document.querySelector = () => null;
-  field.href = location.href + 'first';
+  field.href = href;
   field.matches = selector => selector.split(', ').includes('a[href]');
   field.closest = selector => selector === 'a[href]' ? field : null;
   field.getAttribute = attr => ({ href: field.href, 'aria-label': field.caption })[attr] ?? null;
+  return client;
+}
+
+for (const [href, result] of [
+  ['https://alpha.test/report.pdf', { openUrl: 'https://alpha.test/report.pdf' }],
+  ['blob:https://alpha.test/1', { text: 'Clicked' }],
+  ['data:text/plain,hi', { text: 'Clicked' }],
+]) {
+  test('only download accepts a download link to ' + href, async t => {
+    const { field, events, run } = linkPage(t, href);
+    field.hasAttribute = attr => attr === 'download';
+    assert.ok((await run('click')).error);
+    assert.equal(events.includes('click'), false);
+    assert.deepEqual(await run('download'), result);
+    assert.equal(events.includes('click'), !result.openUrl);
+  });
+}
+
+test('a link with the same caption and a new destination is not clicked', async t => {
+  const { field, events, run } = linkPage(t, 'https://alpha.test/first');
   const dispatch = field.dispatchEvent.bind(field);
   field.dispatchEvent = event => {
     if (event.type === 'mouseover') field.href = location.href + 'second';
@@ -249,4 +270,33 @@ test('select excludes options in a hidden group until the group is shown', async
   assert.equal((await select()).text, 'Selected');
   assert.equal(field.selectedIndex, 1);
   assert.deepEqual(events, ['input', 'change']);
+});
+
+test('upload opens a hidden file field directly', async t => {
+  const { field } = actionPage(t, 'file');
+  let clicks = 0;
+  Object.assign(field, {
+    matches: selector => selector === 'input[type="file"]',
+    closest: () => null,
+    checkVisibility: () => false,
+    click() { clicks++; }
+  });
+  assert.deepEqual(await actOnPage('upload', { selector: '#file' }, location.origin), { text: 'Clicked' });
+  assert.equal(clicks, 1);
+  assert.ok((await actOnPage('click', { selector: '#file' }, location.origin)).error);
+  assert.equal(clicks, 1);
+});
+
+test('history moves only when this site has a page in that direction', async t => {
+  actionPage(t);
+  const moves = [];
+  const move = direction => () => {
+    moves.push(direction);
+    return { committed: Promise.resolve(), finished: Promise.reject(Error('Aborted')) };
+  };
+  globalThis.navigation = { canGoBack: true, canGoForward: false, back: move('back'), forward: move('forward') };
+  t.after(() => { delete globalThis.navigation; });
+  assert.ok((await actOnPage('history', { direction: 'back' }, location.origin)).text);
+  assert.ok((await actOnPage('history', { direction: 'forward' }, location.origin)).error);
+  assert.deepEqual(moves, ['back']);
 });

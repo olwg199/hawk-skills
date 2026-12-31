@@ -29,7 +29,7 @@ For development, run `npm ci --ignore-scripts --no-fund --no-audit` and `npm tes
 ## Chrome
 
 1. Open `chrome://extensions` and enable **Developer mode**. On the HawkBrowser card, click **Reload**. If the card is missing, click **Load unpacked** and select `~/.local/share/hawk-tools/browser/extension`. On macOS, press **⌘⇧G** to enter the path. On Windows, paste `%USERPROFILE%\.local\share\hawk-tools\browser\extension` into the **Folder** field.
-2. Confirm HTTPS access and the debugger permission for [screenshots](README.md#tools) if Chrome asks. Copy the ID from the card. Run this command in your own terminal, replacing `ID` with the copied value. On Windows, registration from an agent’s shell can land in that app’s private copy of the registry, which Chrome does not see.
+2. Confirm HTTPS access and the debugger and downloads permissions for [screenshots, uploads and downloads](README.md#tools) if Chrome asks. To let agents upload files, click **Details** on the card and turn on **Allow access to file URLs**. Copy the ID from the card. Run this command in your own terminal, replacing `ID` with the copied value. On Windows, registration from an agent’s shell can land in that app’s private copy of the registry, which Chrome does not see.
 
    ```sh
    node scripts/install-host.mjs ID

@@ -104,7 +104,7 @@ test('MCP exposes the local tools and forwards valid arguments with the agent la
   const { call, request, result, nextFrame, socket } = await startSession(t, '--agent', 'Fixture');
   const { tools } = await result(request('tools/list', {}));
   assert.deepEqual(tools.map(tool => tool.name).sort(), [
-    'click', 'close_tab', 'find', 'hidden', 'json', 'open', 'press', 'read', 'request_access', 'screenshot', 'scroll', 'select', 'snapshot', 'tabs', 'type', 'wait',
+    'click', 'close_tab', 'download', 'find', 'hidden', 'history', 'json', 'open', 'press', 'read', 'request_access', 'screenshot', 'scroll', 'select', 'snapshot', 'tabs', 'type', 'upload', 'wait',
   ]);
   for (const [name, args] of [
     ['request_access', { domain: 'alpha.test' }],
@@ -116,6 +116,9 @@ test('MCP exposes the local tools and forwards valid arguments with the agent la
     ['scroll', { tabId: 1, direction: 'down', pixels: 300 }],
     ['press', { tabId: 1, selector: 'input', key: 'Enter' }],
     ['press', { tabId: 1, key: 'Escape' }],
+    ['upload', { tabId: 1, selector: 'input', files: [import.meta.filename] }],
+    ['download', { tabId: 1, selector: 'a' }],
+    ['history', { tabId: 1, direction: 'back' }],
     ['type', { tabId: 1, selector: 'input', text: 'a'.repeat(12000) }],
   ]) {
     const id = call(name, args);
@@ -204,6 +207,16 @@ test('MCP rejects invalid arguments and oversized frames without losing the sess
     ['wait', { tabId: 1, text: 'Ready', timeoutMs: 10001 }],
     ['scroll', { tabId: 1, direction: 'down', pixels: 0 }],
     ['press', { tabId: 1, key: 'Enter' }],
+    ['history', { tabId: 1, direction: 'up' }],
+    ...[
+      [],
+      Array(11).fill(import.meta.filename),
+      [import.meta.dirname],
+      [import.meta.filename + '.missing'],
+      ['package.json'],
+      ['\\\\localhost\\c$\\Windows\\win.ini'],
+      ['//localhost/c$/Windows/win.ini'],
+    ].map(files => ['upload', { tabId: 1, selector: 'input', files }]),
     ['type', { tabId: 1, selector: 'input', text: 'a'.repeat(12001) }],
     ['json', { tabId: 1, index: 0, path: Array(8).fill('a'.repeat(16384)) }],
   ]) {

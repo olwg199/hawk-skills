@@ -326,8 +326,16 @@ export async function actOnPage(command, args = {}, expectedOrigin, approved = f
       const text = header + visibleText(root, Math.max(0, 12000 - header.length - footer.length)) + footer;
       return { text, url: location.origin + location.pathname, title: document.title.slice(0, 300) };
     }
-    if (!['click', 'type', 'select', 'scroll', 'press'].includes(command)) return fail('Unknown command');
+    const clicking = ['click', 'upload', 'download'].includes(command);
+    if (!clicking && !['type', 'select', 'scroll', 'press', 'history'].includes(command)) return fail('Unknown command');
     if (!await actionCurrent()) return fail('Tab released.');
+    if (command === 'history') {
+      const back = args.direction === 'back';
+      if (!(back ? navigation.canGoBack : navigation.canGoForward)) return fail('No page to go ' + (back ? 'back' : 'forward') + ' to on this site');
+      const { committed, finished } = back ? navigation.back() : navigation.forward();
+      Promise.allSettled([committed, finished]);
+      return { text: 'Navigation started. Check the page.' };
+    }
     if (!targetCurrent()) return fail(changed);
     if (command === 'press' && !['Enter', 'Escape'].includes(args.key)) return fail('Invalid key');
     if (command === 'press' && args.key === 'Enter' && !args.selector) return fail('Provide a selector for Enter');
@@ -381,6 +389,22 @@ export async function actOnPage(command, args = {}, expectedOrigin, approved = f
     };
     const unavailable = node => !visible(node) || node.matches(':disabled, [aria-disabled="true"]') || protectedTarget(node);
     const matches = resolved ? [resolved] : args.selector ? document.querySelectorAll(args.selector) : [defaultScroller()];
+    if (command === 'upload') {
+      const fileField = 'input[type="file"]';
+      const fileFields = [...new Set([...matches].flatMap(node => node.matches(fileField) ? [node] :
+        [node.closest('label')?.control, ...node.querySelectorAll(fileField)].filter(field => field?.matches(fileField))))];
+      if (fileFields.length > 1) {
+        const choices = fileFields.slice(0, 10).map(field => ({
+          label: normalize(field.getAttribute('aria-label') || [...field.labels].map(label => label.textContent).join(' ')).slice(0, 120),
+          id: field.id.slice(0, 120), name: field.name.slice(0, 120), accept: field.accept.slice(0, 120)
+        }));
+        return fail('Several file fields match. Select one: ' + JSON.stringify(choices));
+      }
+      if (fileFields.length === 1) {
+        fileFields[0].click();
+        return { text: 'Clicked' };
+      }
+    }
     if (matches.length !== 1 || !matches[0]) return fail('Select one unique target');
     const element = matches[0];
     if (unavailable(element)) return fail('Target is unavailable or sensitive');
@@ -437,7 +461,7 @@ export async function actOnPage(command, args = {}, expectedOrigin, approved = f
         const dispatched = perform();
         if (blocked) return fail('External form destination');
         if (dispatched === false) return { text: 'Click dispatched. Default action prevented. Check the page.' };
-        return { text: command === 'click' ? 'Clicked' : 'Pressed Enter' };
+        return { text: clicking ? 'Clicked' : 'Pressed Enter' };
       } finally {
         window.removeEventListener('submit', checkSubmission, true);
         window.removeEventListener('submit', checkSubmission);
@@ -447,9 +471,15 @@ export async function actOnPage(command, args = {}, expectedOrigin, approved = f
       const link = node.closest('a[href]');
       if (!link) return null;
       const url = new URL(link.getAttribute('href') || '', document.baseURI);
-      if (url.protocol !== 'https:' || url.username || url.password || link.hasAttribute('download') ||
+      const downloading = command === 'download';
+      if (downloading && ['blob:', 'data:'].includes(url.protocol)) return null;
+      if (url.protocol !== 'https:' || url.username || url.password || (link.hasAttribute('download') && !downloading) ||
           restricted(decodeURIComponent(url.pathname))) {
         return fail('Link is not allowed');
+      }
+      if (downloading) {
+        const pointsToThisPage = url.href.split('#')[0] === location.href.split('#')[0];
+        return pointsToThisPage ? null : { openUrl: url.href };
       }
       const linkTarget = link.getAttribute('target') ?? document.querySelector('base[target]')?.target;
       if (linkTarget?.toLowerCase() === '_blank' || url.origin !== expectedOrigin) return { openUrl: url.href };
@@ -507,7 +537,7 @@ export async function actOnPage(command, args = {}, expectedOrigin, approved = f
       element.dispatchEvent(new Event('change', { bubbles: true }));
       return { text: 'Selected' };
     }
-    if (command === 'click') {
+    if (clicking) {
       const randomBetween = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
       const clampInside = (value, start, size) => size <= 3
         ? Math.round(start + size / 2)

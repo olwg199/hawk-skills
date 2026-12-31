@@ -2,7 +2,7 @@ import { agentLabel } from './protocol.js';
 import { approvedUrl } from './permissions.js';
 
 const palette = ['green', 'purple', 'blue', 'orange', 'cyan', 'pink', 'yellow', 'red', 'grey'];
-const actions = new Set(['click', 'type', 'select', 'scroll', 'press']);
+const actions = new Set(['click', 'type', 'select', 'scroll', 'press', 'upload', 'download', 'history']);
 const observations = new Set(['read', 'screenshot', 'hidden', 'json', 'snapshot', 'find', 'wait']);
 
 async function changePage(client, perform) {

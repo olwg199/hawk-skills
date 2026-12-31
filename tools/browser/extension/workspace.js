@@ -2,6 +2,7 @@ import { actOnPage } from './content.js';
 import { approvedUrl, pathRules, permitted } from './permissions.js';
 
 export const useTabGroups = false;
+const maxCaptureHeight = 8000;
 
 function screenshotFailure(error) {
   const message = error?.message ?? '';
@@ -11,6 +12,33 @@ function screenshotFailure(error) {
   if (/No (tab|window) with id/i.test(message)) return 'tab or window closed';
   if (/cannot be edited|dragging/i.test(message)) return 'tab unavailable';
   return 'Chrome API error';
+}
+
+async function releaseDebugger(target) {
+  try {
+    await chrome.debugger.detach(target);
+    return true;
+  } catch (error) {
+    if (!/not attached|No tab with id/i.test(error.message)) await chrome.debugger.detach(target);
+    return false;
+  }
+}
+
+function downloadedFrom(item, origin) {
+  if (item.byExtensionId) return false;
+  const source = item.url.startsWith('blob:') ? item.url : item.referrer;
+  return !source || new URL(source).origin === origin;
+}
+
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function createQueue() {
+  let last = Promise.resolve();
+  return task => {
+    const result = last.then(task);
+    last = result.then(() => undefined, () => undefined);
+    return result;
+  };
 }
 
 function untouchedBlank(tab, destination, fresh = false) {
@@ -26,7 +54,8 @@ export function createWorkspace(clients, decisions) {
   let windowId;
   let creatingWindow;
   let spareTab;
-  let captures = Promise.resolve();
+  const withDebugger = createQueue();
+  const withDownloads = createQueue();
   let capture;
   const preparing = new Map();
 
@@ -165,7 +194,109 @@ export function createWorkspace(clients, decisions) {
     }
   });
 
-  async function screenshot(client, tab, origin, live) {
+  async function captureTab(target, fullPage = false) {
+    const send = (command, options) => chrome.debugger.sendCommand(target, command, options);
+    await send('Page.enable');
+    await send('Page.startScreencast', { format: 'jpeg', quality: 1, maxWidth: 50, maxHeight: 50 });
+    const options = { format: 'jpeg', quality: 85, fromSurface: true, captureBeyondViewport: fullPage };
+    if (fullPage) {
+      const { cssContentSize: { width, height } } = await send('Page.getLayoutMetrics');
+      options.clip = { x: 0, y: 0, width, height: Math.min(height, maxCaptureHeight), scale: 1 };
+    }
+    return send('Page.captureScreenshot', options);
+  }
+
+  async function upload(client, tab, origin, live, files, click, cancelled) {
+    if (!await chrome.extension.isAllowedFileSchemeAccess()) {
+      return { error: 'Ask the owner to turn on "Allow access to file URLs" for HawkBrowser in chrome://extensions.' };
+    }
+    const timeout = AbortSignal.timeout(15000);
+    const expired = new Promise(resolve => {
+      timeout.onabort = () => resolve({ error: 'Upload timed out. Check the page.' });
+    });
+    const current = () => !timeout.aborted && live() && client.tabs.get(tab.id) === origin && !client.isBlocked(origin);
+    if (!current()) return { error: 'Tab released.' };
+    const target = { tabId: tab.id };
+    const send = (command, options) => chrome.debugger.sendCommand(target, command, options);
+    let onEvent;
+    const opened = new Promise(resolve => {
+      onEvent = (source, event, chooser) => {
+        if (source.tabId === tab.id && event === 'Page.fileChooserOpened') resolve(chooser);
+      };
+    });
+    async function attachFiles() {
+      await send('Page.enable');
+      await send('Page.setInterceptFileChooserDialog', { enabled: true });
+      await send('Runtime.evaluate', { expression: '0', userGesture: true });
+      const clicked = await click();
+      if (!clicked || clicked.error) return clicked ?? { error: 'Page did not respond.' };
+      if (clicked.openUrl) return { error: 'The target is a link, not a file picker.' };
+      const chooser = await Promise.race([opened, pause(5000)]);
+      if (!chooser) return { error: 'No file picker opened. Check the page.' };
+      const { frameTree } = await send('Page.getFrameTree');
+      if (chooser.backendNodeId === undefined || chooser.frameId !== frameTree.frame.id) {
+        return { error: 'This file picker is not supported.' };
+      }
+      if (files.length > 1 && chooser.mode === 'selectSingle') return { error: 'This field accepts one file.' };
+      if (!current()) return { error: 'Tab released.' };
+      await send('DOM.setFileInputFiles', { files, backendNodeId: chooser.backendNodeId });
+      return { text: 'Files attached: ' + files.length + '. Check the page.' };
+    }
+    await chrome.debugger.attach(target, '1.3');
+    try {
+      chrome.debugger.onEvent.addListener(onEvent);
+      return await Promise.race([attachFiles(), expired, cancelled]);
+    } finally {
+      timeout.onabort = null;
+      chrome.debugger.onEvent.removeListener(onEvent);
+      await releaseDebugger(target);
+    }
+  }
+
+  async function startDownload(client, origin, current, click, cancelled) {
+    let onCreated;
+    const created = new Promise(resolve => {
+      onCreated = item => { if (current() && downloadedFrom(item, origin)) resolve(item.id); };
+    });
+    chrome.downloads.onCreated.addListener(onCreated);
+    try {
+      const clicked = await click();
+      if (!clicked || clicked.error) return clicked ?? { error: 'Page did not respond.' };
+      if (clicked.openUrl) {
+        const url = approvedUrl(client, clicked.openUrl);
+        if (!url || !await permitted(client, url.origin, current)) return { error: 'Site or URL not allowed.' };
+      }
+      const started = clicked.openUrl ? chrome.downloads.download({ url: clicked.openUrl }) : created;
+      const id = await Promise.race([started, cancelled, pause(15000)]);
+      if (!current()) return { error: 'Tab released.' };
+      if (id === undefined) return { error: 'No download started. Check the page. Chrome may be waiting for the owner to allow several downloads from this site.' };
+      return { id };
+    } finally {
+      chrome.downloads.onCreated.removeListener(onCreated);
+    }
+  }
+
+  async function download(client, tab, origin, live, click, cancelled) {
+    const current = () => live() && client.tabs.has(tab.id);
+    const { id, error } = await withDownloads(() => startDownload(client, origin, current, click, cancelled));
+    if (error) return { error };
+    const deadline = performance.now() + 15000;
+    while (true) {
+      const [item] = await chrome.downloads.search({ id });
+      if (!current()) return { error: 'Tab released.' };
+      if (!item) return { error: 'The download was removed.' };
+      if (item.state === 'interrupted') return { error: 'Download failed: ' + item.error };
+      if (item.state === 'complete' || performance.now() >= deadline) {
+        const held = !['safe', 'accepted'].includes(item.danger);
+        return { text: JSON.stringify({
+          state: item.state, file: item.filename, bytes: item.bytesReceived, ...(held && { danger: item.danger })
+        }) };
+      }
+      await pause(250);
+    }
+  }
+
+  async function screenshot(client, tab, origin, live, fullPage) {
     if (!live()) return { error: 'Session ended' };
     const target = { tabId: tab.id };
     const controller = new AbortController();
@@ -197,23 +328,14 @@ export function createWorkspace(clients, decisions) {
         if (!await Promise.race([ready(), cancelled]) || !current()) return interrupted();
         stage = 'capture';
         result = await Promise.race([
-          chrome.debugger.sendCommand(target, 'Page.captureScreenshot', {
-            format: 'jpeg', quality: 85, fromSurface: true, captureBeyondViewport: false
-          }),
+          captureTab(target, fullPage),
           cancelled
         ]);
       } finally {
         if (!state.detached) {
           const prior = stage;
           stage = 'detach';
-          try {
-            await chrome.debugger.detach(target);
-          } catch (error) {
-            if (!state.detached && !/not attached|No tab with id/i.test(error.message)) {
-              await chrome.debugger.detach(target);
-            }
-            cancel();
-          }
+          if (!await releaseDebugger(target)) cancel();
           stage = prior;
         }
       }
@@ -249,20 +371,21 @@ export function createWorkspace(clients, decisions) {
       return name === 'wait' ? { pending: true } : { error: 'Page is loading.' };
     }
     if (name === 'screenshot') {
-      const result = captures.then(() => screenshot(client, tab, url.origin, live));
-      captures = result.then(() => undefined, () => undefined);
-      return result;
+      return withDebugger(() => screenshot(client, tab, url.origin, live, args.fullPage));
     }
     const cancelled = client.pending.cancelled;
     const action = { session: client.id, token: crypto.randomUUID() };
     client.pending.action = { token: action.token, tabId: id, origin: url.origin };
-    const script = chrome.scripting.executeScript({
+    const act = () => Promise.race([chrome.scripting.executeScript({
       target: { tabId: id, frameIds: [0] },
       world: 'ISOLATED',
       func: actOnPage,
       args: [name, args, url.origin, false, pathRules, action]
-    });
-    const output = await Promise.race([script, cancelled]);
+    }), cancelled]);
+    const click = async () => (await act())?.[0]?.result;
+    if (name === 'upload') return withDebugger(() => upload(client, tab, url.origin, live, args.files, click, cancelled));
+    if (name === 'download') return download(client, tab, url.origin, live, click, cancelled);
+    const output = await act();
     if (!live() || client.tabs.get(id) !== url.origin) return { error: 'Tab released.' };
     const result = output?.[0]?.result;
     if (name === 'hidden' || name === 'json') {

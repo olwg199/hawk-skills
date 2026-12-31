@@ -7,6 +7,7 @@ function event() {
   const listeners = [];
   return {
     addListener(listener) { listeners.push(listener); },
+    removeListener(listener) { listeners.splice(listeners.indexOf(listener), 1); },
     emit(...args) { return listeners.map(listener => listener(...args)).at(-1); }
   };
 }
@@ -46,10 +47,22 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
       permissions.onRemoved.emit({ origins });
     }
   };
+  const downloads = new Map();
   const chrome = {
     runtime, permissions,
+    extension: { async isAllowedFileSchemeAccess() { return true; } },
+    downloads: {
+      onCreated: event(),
+      async search({ id }) { return downloads.has(id) ? [downloads.get(id)] : []; },
+      async download({ url }) {
+        const item = { id: 900, url, byExtensionId: 'local', state: 'complete', danger: 'safe', filename: 'C:\\Downloads\\linked', bytesReceived: 9 };
+        downloads.set(item.id, item);
+        return item.id;
+      }
+    },
     debugger: {
       onDetach: event(),
+      onEvent: event(),
       attached: new Set(),
       async attach({ tabId }) {
         if (this.attached.has(tabId)) throw Error('Another debugger is already attached');
@@ -60,7 +73,8 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
       },
       async sendCommand({ tabId }, command, params) {
         assert.ok(this.attached.has(tabId));
-        assert.equal(command, 'Page.captureScreenshot');
+        if (command === 'Page.getFrameTree') return { frameTree: { frame: { id: 'main' } } };
+        if (command !== 'Page.captureScreenshot') return {};
         assert.equal(params.format, 'jpeg');
         assert.equal(params.fromSurface, true);
         assert.equal(params.captureBeyondViewport, false);
@@ -151,7 +165,7 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
   else await panel('start');
   assert.equal((await panel('refresh')).status, 'Connecting');
   await port.onMessage.emit({ event: 'ready' });
-  return { open, call, chrome, panel, tabs, groups, windows, advance, get port() { return port; } };
+  return { open, call, chrome, panel, tabs, groups, windows, downloads, advance, get port() { return port; } };
 }
 
 test('screenshots target only the session tab without activating it or focusing the window', async t => {
@@ -273,6 +287,131 @@ for (const interruption of ['focus', 'selection', 'release', 'capture error', 'n
     assert.ok(tabs.get(interruption === 'selection' ? third : first).active);
   });
 }
+
+test('a full-page screenshot covers the page down to the height cap', async t => {
+  const { chrome, call, open } = await fixture(t);
+  const tabId = await open('A', 'https://alpha.test');
+  let height = 3000;
+  let clip;
+  chrome.debugger.sendCommand = async (target, command, params) => {
+    if (command === 'Page.getLayoutMetrics') return { cssContentSize: { width: 1200, height } };
+    if (command === 'Page.captureScreenshot') ({ clip } = params);
+    return { data: 'AAAA' };
+  };
+  assert.equal((await call('A', 'screenshot', { tabId, fullPage: true })).image, 'AAAA');
+  assert.deepEqual(clip, { x: 0, y: 0, width: 1200, height: 3000, scale: 1 });
+  height = 50000;
+  await call('A', 'screenshot', { tabId, fullPage: true });
+  assert.equal(clip.height, 8000);
+  await call('A', 'screenshot', { tabId });
+  assert.equal(clip, undefined);
+});
+
+async function clickFixture(t, onClick) {
+  const client = await fixture(t);
+  const { chrome } = client;
+  const tabId = await client.open('A', 'https://alpha.test');
+  client.advance(2000);
+  chrome.scripting.executeScript = async () => [{ result: await onClick(client, tabId) ?? { text: 'Clicked' } }];
+  const attached = [];
+  const send = chrome.debugger.sendCommand.bind(chrome.debugger);
+  chrome.debugger.sendCommand = async (target, command, params) => {
+    if (command === 'DOM.setFileInputFiles') attached.push(params);
+    return send(target, command, params);
+  };
+  return { ...client, tabId, attached };
+}
+
+function uploadFixture(t, chooser) {
+  return clickFixture(t, ({ chrome }, tabId) => {
+    assert.ok(chrome.debugger.attached.has(tabId));
+    if (chooser) chrome.debugger.onEvent.emit({ tabId }, 'Page.fileChooserOpened', { frameId: 'main', backendNodeId: 7, ...chooser });
+  });
+}
+
+test('upload attaches every file to the picker opened by the click and detaches the debugger', async t => {
+  const { chrome, call, tabId, attached } = await uploadFixture(t, { mode: 'selectMultiple' });
+  const files = ['C:\\media\\one.mp4', 'C:\\media\\two.mp4'];
+  const reply = await call('A', 'upload', { tabId, selector: '#pick', files });
+  assert.match(reply.text, /attached: 2/);
+  assert.deepEqual(attached, [{ files, backendNodeId: 7 }]);
+  assert.equal(chrome.debugger.attached.size, 0);
+});
+
+for (const [reason, chooser, files] of [
+  ['two files for a single-file field', { mode: 'selectSingle' }, ['C:\\a', 'C:\\b']],
+  ['no picker', undefined, ['C:\\a']],
+  ['a picker without a file field', { mode: 'selectSingle', backendNodeId: undefined }, ['C:\\a']],
+  ['a picker in an embedded frame', { mode: 'selectSingle', frameId: 'embedded' }, ['C:\\a']],
+]) {
+  test('upload attaches nothing for ' + reason, async t => {
+    const { chrome, call, tabId, attached } = await uploadFixture(t, chooser);
+    assert.ok((await call('A', 'upload', { tabId, selector: '#pick', files })).error);
+    assert.deepEqual(attached, []);
+    assert.equal(chrome.debugger.attached.size, 0);
+  });
+}
+
+test('upload attaches nothing after the owner takes the tab back', async t => {
+  const { chrome, call, tabId, attached } = await clickFixture(t, async ({ chrome, panel }, tabId) => {
+    await panel('release', { tabId });
+    chrome.debugger.onEvent.emit({ tabId }, 'Page.fileChooserOpened', { frameId: 'main', backendNodeId: 7, mode: 'selectSingle' });
+  });
+  assert.match((await call('A', 'upload', { tabId, selector: '#pick', files: ['C:\\a'] })).error, /released/);
+  assert.deepEqual(attached, []);
+  assert.equal(chrome.debugger.attached.size, 0);
+});
+
+test('upload without file access names the Chrome setting and does not click', async t => {
+  let clicked = false;
+  const { chrome, call, tabId } = await clickFixture(t, () => { clicked = true; });
+  chrome.extension.isAllowedFileSchemeAccess = async () => false;
+  assert.match((await call('A', 'upload', { tabId, selector: '#pick', files: ['C:\\a'] })).error, /Allow access to file URLs/);
+  assert.equal(clicked, false);
+});
+
+const finished = { url: 'blob:https://alpha.test/1', referrer: '', state: 'complete', danger: 'safe', filename: 'C:\\Downloads\\stats.csv', bytesReceived: 3 };
+
+test('download waits for the file from this site and ignores other downloads', async t => {
+  const { call, tabId } = await clickFixture(t, ({ chrome, downloads }) => {
+    downloads.set(1, { ...finished, filename: 'C:\\Downloads\\personal.pdf' });
+    downloads.set(2, { ...finished, state: 'in_progress' });
+    chrome.downloads.onCreated.emit({ id: 1, url: 'https://beta.test/personal.pdf', referrer: 'https://beta.test/' });
+    chrome.downloads.onCreated.emit({ id: 2, url: finished.url, referrer: '' });
+    chrome.downloads.search = async ({ id }) => {
+      const item = downloads.get(id);
+      downloads.set(id, { ...item, state: 'complete' });
+      return [item];
+    };
+  });
+  const reply = await call('A', 'download', { tabId, selector: '#csv' });
+  assert.deepEqual(JSON.parse(reply.text), { state: 'complete', file: finished.filename, bytes: 3 });
+});
+
+test('download reports a failed file and a file held by Chrome', async t => {
+  let item = { ...finished, state: 'interrupted', error: 'NETWORK_FAILED' };
+  const { call, tabId, advance } = await clickFixture(t, ({ chrome, downloads }) => {
+    downloads.set(1, item);
+    chrome.downloads.onCreated.emit({ id: 1, ...item });
+  });
+  assert.match((await call('A', 'download', { tabId, selector: '#csv' })).error, /NETWORK_FAILED/);
+  item = { ...finished, danger: 'uncommon' };
+  advance(2000);
+  assert.equal(JSON.parse((await call('A', 'download', { tabId, selector: '#csv' })).text).danger, 'uncommon');
+});
+
+test('download reports when nothing starts', async t => {
+  const { call, tabId } = await clickFixture(t, () => {});
+  assert.match((await call('A', 'download', { tabId, selector: '#csv' })).error, /No download started/);
+});
+
+test('download saves a link to another site unless the owner blocked it', async t => {
+  const { call, panel, tabId, advance } = await clickFixture(t, () => ({ openUrl: 'https://files.test/report.pdf' }));
+  assert.equal(JSON.parse((await call('A', 'download', { tabId, selector: 'a' })).text).file, 'C:\\Downloads\\linked');
+  await panel('block', { origin: 'https://files.test' });
+  advance(2000);
+  assert.match((await call('A', 'download', { tabId, selector: 'a' })).error, /not allowed/);
+});
 
 test('reconnecting keeps approved sites but discards previous sessions', async t => {
   const client = await fixture(t, {}, true);
