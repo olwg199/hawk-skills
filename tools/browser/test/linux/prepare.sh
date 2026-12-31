@@ -7,7 +7,7 @@ cd "$lab"
 for n in build.py linux.swift start init vm.plist; do cp "$root/test/linux/$n" .; done
 cp -R "$root/test/linux/media" .
 mkdir -p media/extension/icons media/src media/test
-for n in extension/background.js extension/permissions.js extension/protocol.js extension/sessions.js extension/workspace.js extension/content.js extension/manifest.json extension/popup.html extension/popup.js extension/decisions.js extension/decision.html extension/decision.js extension/icons/icon16.png extension/icons/icon32.png extension/icons/icon48.png extension/icons/icon128.png src/bridge.js src/channel.js src/mcp-server.js src/rpc.js package.json package-lock.json LICENSE test/local-content.test.js test/local-mcp.test.js test/local-workspace.test.js; do
+for n in extension/background.js extension/permissions.js extension/protocol.js extension/sessions.js extension/workspace.js extension/content.js extension/manifest.json extension/popup.html extension/popup.js extension/decisions.js extension/decision.html extension/decision.js extension/icons/icon16.png extension/icons/icon32.png extension/icons/icon48.png extension/icons/icon128.png src/bridge.js src/channel.js src/journal.js src/mcp-server.js src/rpc.js package.json package-lock.json LICENSE test/journal.test.js test/local-content.test.js test/local-mcp.test.js test/local-workspace.test.js; do
   cp "$root/$n" "media/$n"
 done
 npm ci --prefix media --ignore-scripts --no-audit --no-fund --cache "$lab/npm-cache"

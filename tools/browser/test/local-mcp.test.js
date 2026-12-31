@@ -222,6 +222,12 @@ test('MCP rejects invalid arguments and oversized frames without losing the sess
   ]) {
     assert.equal((await result(call(name, args))).isError, true, name);
   }
+  const multibyte = '界'.repeat(16384);
+  const oversized = { tabId: 1, selector: multibyte, role: multibyte, name: multibyte };
+  assert.ok(Buffer.byteLength(JSON.stringify(oversized)) > maxMessageBytes);
+  const rejected = await result(call('find', oversized));
+  assert.equal(rejected.isError, true);
+  assert.equal(rejected.content[0].text, 'Message limit reached');
   const next = call('snapshot', { tabId: 1 });
   const frame = await nextFrame();
   assert.equal(frame.name, 'snapshot');

@@ -1,7 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { useTabGroups } from '../extension/workspace.js';
+import { createJournal, startRequest } from '../src/journal.js';
+
+function eventJournal(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'hawk-workspace-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'events.jsonl');
+  return { journal: createJournal(path), rows: () => readFileSync(path, 'utf8').trim().split('\n').map(JSON.parse) };
+}
 
 function event() {
   const listeners = [];
@@ -252,6 +264,46 @@ test('a reload discards the old frame and retries once after the same page settl
   assert.equal(reply.audit.detached, true);
   assert.equal(chrome.debugger.attached.size, 0);
 });
+
+for (const reloads of [1, 2]) {
+  test('initial navigation followed by ' + reloads + ' reloads allows exactly one screenshot retry', async t => {
+    const { open, call, chrome, tabs, advance } = await fixture(t);
+    const url = 'https://alpha.test/slow';
+    const tabId = await open('A', url);
+    advance(1000);
+    const tab = tabs.get(tabId);
+    Object.assign(tab, { url: 'about:blank', pendingUrl: url, status: 'loading' });
+    const start = performance.now();
+    const get = chrome.tabs.get;
+    chrome.tabs.get = async id => {
+      if (tab.pendingUrl && performance.now() > start) {
+        delete tab.pendingUrl;
+        Object.assign(tab, { url, status: 'complete' });
+      }
+      return get(id);
+    };
+    let frames = 0;
+    const send = chrome.debugger.sendCommand.bind(chrome.debugger);
+    chrome.debugger.sendCommand = async (target, command, params) => {
+      if (command !== 'Page.captureScreenshot') return send(target, command, params);
+      frames++;
+      if (frames > reloads) return { data: 'AAAA' };
+      tab.status = 'loading';
+      chrome.tabs.onUpdated.emit(tabId, { status: 'loading' }, tab);
+      queueMicrotask(() => { tab.status = 'complete'; });
+      return { data: 'stale' };
+    };
+    const reply = await call('A', 'screenshot', { tabId });
+    assert.equal(frames, 2);
+    assert.equal(reply.audit.retried, true);
+    assert.equal(chrome.debugger.attached.size, 0);
+    if (reloads === 1) assert.equal(reply.image, 'AAAA');
+    else {
+      assert.equal(reply.image, undefined);
+      assert.match(reply.error, /page loading/);
+    }
+  });
+}
 
 for (const outcome of ['complete', 'redirect', 'revoked', 'timeout']) {
   test('waiting for an initially loading screenshot target: ' + outcome, async t => {
@@ -536,6 +588,38 @@ test('download saves a link to another site unless the owner blocked it', async 
   await panel('block', { origin: 'https://files.test' });
   advance(2000);
   assert.match((await call('A', 'download', { tabId, selector: 'a' })).error, /not allowed/);
+});
+
+test('reconnection journals each offline cleanup once with its original session and time', async t => {
+  const client = await fixture(t, {}, true);
+  const { journal, rows } = eventJournal(t);
+  const session = randomUUID();
+  const closed = await client.open(session, 'https://alpha.test');
+  client.advance(1000);
+  const skipped = await client.open(session, 'https://beta.test');
+  client.tabs.get(skipped).pendingUrl = 'https://other.test';
+  const time = new Date(Date.now()).toISOString();
+  client.port.onDisconnect.emit();
+  await nextTurn();
+  assert.equal(client.tabs.has(closed), false);
+  assert.equal(client.tabs.has(skipped), true);
+  const reconnect = async () => {
+    client.advance(1000);
+    t.mock.timers.tick(1000);
+    client.port.postMessage = message => {
+      if (message.event === 'cleanup') journal.cleanup(message);
+    };
+    await client.port.onMessage.emit({ event: 'ready' });
+  };
+  await reconnect();
+  const delivered = rows();
+  assert.deepEqual([...delivered].sort((a, b) => a.tabId - b.tabId), [
+    { time, session, tool: 'cleanup', tabId: closed, domain: 'alpha.test', result: 'closed' },
+    { time, session, tool: 'cleanup', tabId: skipped, domain: 'beta.test', result: 'skipped', reason: 'Navigation pending' }
+  ]);
+  client.port.onDisconnect.emit();
+  await reconnect();
+  assert.deepEqual(rows(), delivered);
 });
 
 test('reconnecting keeps approved sites but discards previous sessions', async t => {
@@ -921,6 +1005,34 @@ test('cancelling a running script lets another agent read before the late reply'
   assert.equal(await first, undefined);
   assert.match((await call('B', 'read', { tabId: b })).text, /\nok$/);
 });
+
+for (const name of ['click', 'press']) {
+  test(name + ' journals the source after a redirect and the new tab separately', async t => {
+    const { open, call, chrome, tabs, advance } = await fixture(t);
+    const { journal, rows } = eventJournal(t);
+    const session = randomUUID();
+    const tabId = await open(session, 'https://initial.test');
+    advance(1000);
+    const args = { tabId, selector: 'a' };
+    if (name === 'press') args.key = 'Enter';
+    const id = randomUUID();
+    const request = startRequest(id, name, args);
+    const destination = 'https://beta.test/details?token=private-query';
+    chrome.scripting.executeScript = async () => [{ result: { openUrl: destination } }];
+    tabs.get(tabId).url = 'https://alpha.test/source';
+    const response = await call(session, name, args, id);
+    const child = JSON.parse(response.text).tabId;
+    assert.notEqual(child, tabId);
+    assert.equal(tabs.get(child).url, destination);
+    journal.reply(session, 'Codex', request, response);
+    const [row] = rows();
+    assert.equal(row.tool, name);
+    assert.equal(row.tabId, tabId);
+    assert.equal(row.domain, 'alpha.test');
+    assert.deepEqual(row.opened, { tabId: child, domain: 'beta.test' });
+    assert.doesNotMatch(JSON.stringify(row), /private-query|details|source/);
+  });
+}
 
 test('new-window links open only approved destinations in the same session', async t => {
   const { open, call, chrome, tabs, advance, panel } = await fixture(t);
