@@ -231,32 +231,58 @@ test('a transient detach error triggers cleanup and discards the screenshot', as
   assert.equal(chrome.debugger.attached.size, 0);
 });
 
-test('screenshots refuse a foreign tab, a foreground window and a revoked grant before attach', async t => {
+for (const scenario of ['focused', 'minimized', 'focus change', 'tab switch']) {
+  test('screenshot keeps its target during ' + scenario, async t => {
+    const { chrome, windows, call, open } = await fixture(t);
+    const tabId = await open('A', 'https://alpha.test');
+    const other = await open('B', 'https://beta.test');
+    const win = windows[0];
+    win.focused = scenario === 'focused';
+    if (scenario === 'minimized') win.state = 'minimized';
+    const get = chrome.tabs.get.bind(chrome.tabs);
+    chrome.tabs.get = async id => ({ ...await get(id) });
+    const send = chrome.debugger.sendCommand.bind(chrome.debugger);
+    chrome.debugger.sendCommand = async (target, command, params) => {
+      assert.equal(target.tabId, tabId);
+      if (command === 'Page.captureScreenshot') {
+        if (scenario === 'focus change') {
+          win.focused = true;
+          chrome.windows.onFocusChanged.emit(win.id);
+        }
+        if (scenario === 'tab switch') await chrome.tabs.update(other, { active: true });
+      }
+      return send(target, command, params);
+    };
+    const result = await call('A', 'screenshot', { tabId });
+    assert.equal(result.image, 'AAAA');
+    assert.deepEqual(result.diagnostics, { active: scenario !== 'tab switch', focused: win.focused, detached: true });
+    assert.equal(chrome.debugger.attached.size, 0);
+  });
+}
+
+test('screenshots refuse a foreign tab, an incognito window and a revoked grant before attach', async t => {
   const { chrome, windows, call, open } = await fixture(t);
   const tabId = await open('A', 'https://alpha.test');
   let attached = false;
   chrome.debugger.attach = async () => { attached = true; };
   assert.ok((await call('B', 'screenshot', { tabId })).error);
-  windows[0].focused = true;
+  windows[0].incognito = true;
   assert.ok((await call('A', 'screenshot', { tabId })).error);
-  windows[0].focused = false;
+  windows[0].incognito = false;
   chrome.permissions.onRemoved.emit({ origins: ['https://*/*'] });
   assert.ok((await call('A', 'screenshot', { tabId })).error);
   assert.equal(attached, false);
 });
 
-for (const interruption of ['focus', 'selection', 'release', 'capture error', 'navigation', 'pending URL',
+for (const interruption of ['release', 'capture error', 'navigation', 'pending URL',
   'cancel', 'stop', 'block', 'disconnect', 'detach']) {
   test('screenshot discarded and debugger detached after ' + interruption, { timeout: 2000 }, async t => {
-    const { chrome, windows, tabs, call, open, panel, port } = await fixture(t);
+    const { chrome, tabs, call, open, panel, port } = await fixture(t);
     const first = await open('A', 'https://alpha.test');
     const tabId = await open('B', 'https://beta.test');
-    const third = await open('C', 'https://gamma.test');
     let started = false;
     chrome.debugger.sendCommand = async () => {
       started = true;
-      if (interruption === 'focus') chrome.windows.onFocusChanged.emit(windows[0].id);
-      if (interruption === 'selection') await chrome.tabs.update(third, { active: true });
       if (interruption === 'release') await panel('release', { tabId });
       if (interruption === 'capture error') throw Error('Access denied: https://beta.test/private');
       if (interruption === 'pending URL') {
@@ -284,7 +310,7 @@ for (const interruption of ['focus', 'selection', 'release', 'capture error', 'n
       assert.doesNotMatch(reply.error, /beta|private/);
     }
     assert.equal(reply?.image, undefined);
-    assert.ok(tabs.get(interruption === 'selection' ? third : first).active);
+    assert.ok(tabs.get(first).active);
   });
 }
 

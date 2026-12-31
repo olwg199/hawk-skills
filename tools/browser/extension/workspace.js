@@ -181,12 +181,6 @@ export function createWorkspace(clients, decisions) {
     return { text: JSON.stringify(rows.filter(row => client.tabs.get(row.tabId) === row.origin)) };
   }
 
-  chrome.windows.onFocusChanged.addListener(id => {
-    if (capture?.windowId === id) capture.cancel();
-  });
-  chrome.tabs.onActivated.addListener(({ windowId }) => {
-    if (capture?.windowId === windowId) capture.cancel();
-  });
   chrome.debugger.onDetach.addListener(({ tabId }) => {
     if (capture && capture.tabId === tabId) {
       capture.detached = true;
@@ -304,7 +298,7 @@ export function createWorkspace(clients, decisions) {
     const cancel = () => controller.abort();
     timeout.onabort = cancel;
     client.pending.cancelled.then(cancel);
-    const state = { ...target, groupId: tab.groupId, windowId: tab.windowId, cancel, detached: false };
+    const state = { ...target, groupId: tab.groupId, cancel, detached: false };
     capture = state;
     const current = () => !controller.signal.aborted && live() && windowId === tab.windowId &&
       client.tabs.get(tab.id) === origin && !client.isBlocked(origin);
@@ -313,9 +307,9 @@ export function createWorkspace(clients, decisions) {
     async function ready() {
       if (!current() || !await permitted(client, origin, current)) return false;
       const [win, latest] = await Promise.all([chrome.windows.get(tab.windowId), chrome.tabs.get(tab.id)]);
-      return current() && win.focused === false && !win.incognito && win.state !== 'minimized' &&
-        latest?.windowId === tab.windowId && latest.groupId === client.group && latest.active === tab.active &&
-        latest.url === tab.url && !latest.pendingUrl && latest.status === 'complete';
+      if (!current() || win.incognito || latest?.windowId !== tab.windowId || latest.groupId !== client.group ||
+          latest.url !== tab.url || latest.pendingUrl || latest.status !== 'complete') return false;
+      return { active: latest.active, focused: win.focused };
     }
     let stage = 'check tab';
     try {
@@ -340,10 +334,11 @@ export function createWorkspace(clients, decisions) {
         }
       }
       stage = 'verify capture';
-      if (!result || !await ready() || !current()) return interrupted();
+      const status = result && await ready();
+      if (!status || !current()) return interrupted();
       if (typeof result.data !== 'string' || !result.data) return { error: 'Screenshot unavailable.' };
       return { image: result.data, mimeType: 'image/jpeg',
-        diagnostics: { active: tab.active, focused: false, detached: true } };
+        diagnostics: { ...status, detached: true } };
     } catch (error) {
       return { error: `Screenshot failed (${stage}): ${screenshotFailure(error)}.` };
     } finally {
