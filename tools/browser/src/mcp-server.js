@@ -22,7 +22,10 @@ function tool(name, description, inputSchema) {
     const label = agentLabel(agent || client?.title || client?.name, 64);
     const response = await request(name, args, mcpReq.signal, label);
     if (response.error !== undefined) return { content: [{ type: 'text', text: response.error }], isError: true };
-    if (name === 'screenshot') return { content: [{ type: 'image', data: response.image, mimeType: response.mimeType }] };
+    if (name === 'screenshot') return {
+      content: [{ type: 'image', data: response.image, mimeType: response.mimeType }],
+      _meta: { 'hawk/screenshot': response.diagnostics }
+    };
     return { content: [{ type: 'text', text: response.text }] };
   });
 }

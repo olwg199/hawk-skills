@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { useTabGroups } from '../extension/workspace.js';
 
 function event() {
   const listeners = [];
@@ -47,6 +48,25 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
   };
   const chrome = {
     runtime, permissions,
+    debugger: {
+      onDetach: event(),
+      attached: new Set(),
+      async attach({ tabId }) {
+        if (this.attached.has(tabId)) throw Error('Another debugger is already attached');
+        this.attached.add(tabId);
+      },
+      async detach({ tabId }) {
+        if (!this.attached.delete(tabId)) throw Error('Debugger is not attached');
+      },
+      async sendCommand({ tabId }, command, params) {
+        assert.ok(this.attached.has(tabId));
+        assert.equal(command, 'Page.captureScreenshot');
+        assert.equal(params.format, 'jpeg');
+        assert.equal(params.fromSurface, true);
+        assert.equal(params.captureBeyondViewport, false);
+        return { data: 'AAAA' };
+      }
+    },
     storage: { local: {
       async get(key) { return structuredClone(key === null ? storage : { [key]: storage[key] }); },
       async set(data) { Object.assign(storage, structuredClone(data)); },
@@ -65,7 +85,7 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
     tabs: {
       onRemoved: event(), onUpdated: event(), onReplaced: event(), onDetached: event(), onActivated: event(),
       async create(options) {
-        const tab = { id: nextTabId++, status: 'complete', title: 'Example', ...options };
+        const tab = { id: nextTabId++, groupId: -1, status: 'complete', title: 'Example', ...options };
         tabs.set(tab.id, tab);
         return chrome.tabs.update(tab.id, options);
       },
@@ -95,6 +115,7 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
       }
     },
     tabGroups: {
+      TAB_GROUP_ID_NONE: -1,
       onRemoved: event(),
       async update(id, data) { groups.set(id, data); }
     },
@@ -133,64 +154,123 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
   return { open, call, chrome, panel, tabs, groups, windows, advance, get port() { return port; } };
 }
 
-test('screenshots serialize across sessions and restore the selected tab without focusing the window', async t => {
+test('screenshots target only the session tab without activating it or focusing the window', async t => {
   const { chrome, windows, tabs, call, open } = await fixture(t);
   const first = await open('A', 'https://alpha.test');
   const second = await open('B', 'https://beta.test');
   const image = 'AAAA'.repeat(50000);
-  chrome.tabs.captureVisibleTab = async (windowId, options) => {
-    assert.equal(windowId, windows[0].id);
-    assert.equal(windows[0].focused, false);
-    assert.equal(options.format, 'jpeg');
-    const active = [...tabs.values()].find(tab => tab.active);
-    await new Promise(resolve => setImmediate(resolve));
-    assert.ok(active.active);
-    return 'data:image/jpeg;base64,' + (active.id === second ? image : 'BBBB');
+  const commands = [];
+  chrome.tabs.onActivated.addListener(event => commands.push(event));
+  const send = chrome.debugger.sendCommand.bind(chrome.debugger);
+  chrome.debugger.sendCommand = async (target, command, params) => {
+    const reply = await send(target, command, params);
+    assert.deepEqual([...chrome.debugger.attached], [target.tabId]);
+    return target.tabId === second ? { data: image } : reply;
   };
   const [b, a] = await Promise.all([call('B', 'screenshot', { tabId: second }), call('A', 'screenshot', { tabId: first })]);
   assert.equal(b.error, undefined);
   assert.equal(b.image?.length, image.length);
   assert.equal(b.mimeType, 'image/jpeg');
-  assert.equal(a.image, 'BBBB');
+  assert.deepEqual(b.diagnostics, { active: false, focused: false, detached: true });
+  assert.equal(a.image, 'AAAA');
+  assert.deepEqual(commands, []);
   assert.ok(tabs.get(first).active);
   assert.equal(windows[0].focused, false);
+  assert.equal(chrome.debugger.attached.size, 0);
 });
 
-test('screenshots refuse a foreign tab, a foreground window and a revoked grant before capture', async t => {
+test('a timed out capture detaches before the next screenshot', { timeout: 2000 }, async t => {
+  const { chrome, call, open } = await fixture(t);
+  const tabId = await open('A', 'https://alpha.test');
+  const controller = new AbortController();
+  const timeout = t.mock.method(AbortSignal, 'timeout', () => controller.signal);
+  const send = chrome.debugger.sendCommand;
+  chrome.debugger.sendCommand = () => {
+    controller.abort();
+    return new Promise(() => {});
+  };
+  assert.match((await call('A', 'screenshot', { tabId })).error, /timed out/);
+  assert.equal(chrome.debugger.attached.size, 0);
+  chrome.debugger.sendCommand = send;
+  timeout.mock.restore();
+  assert.equal((await call('A', 'screenshot', { tabId })).image, 'AAAA');
+  assert.equal(chrome.debugger.attached.size, 0);
+});
+
+test('failed attach leaves an existing debugger alone', async t => {
+  const { chrome, call, open } = await fixture(t);
+  const tabId = await open('A', 'https://alpha.test');
+  chrome.debugger.attached.add(tabId);
+  assert.match((await call('A', 'screenshot', { tabId })).error, /already attached/);
+  assert.ok(chrome.debugger.attached.has(tabId));
+});
+
+test('a transient detach error triggers cleanup and discards the screenshot', async t => {
+  const { chrome, call, open } = await fixture(t);
+  const tabId = await open('A', 'https://alpha.test');
+  const detach = chrome.debugger.detach;
+  chrome.debugger.detach = async () => {
+    chrome.debugger.detach = detach;
+    throw Error('Unavailable');
+  };
+  assert.ok((await call('A', 'screenshot', { tabId })).error);
+  assert.equal(chrome.debugger.attached.size, 0);
+});
+
+test('screenshots refuse a foreign tab, a foreground window and a revoked grant before attach', async t => {
   const { chrome, windows, call, open } = await fixture(t);
   const tabId = await open('A', 'https://alpha.test');
-  let captured = false;
-  chrome.tabs.captureVisibleTab = async () => { captured = true; return 'data:image/jpeg;base64,AAAA'; };
+  let attached = false;
+  chrome.debugger.attach = async () => { attached = true; };
   assert.ok((await call('B', 'screenshot', { tabId })).error);
   windows[0].focused = true;
   assert.ok((await call('A', 'screenshot', { tabId })).error);
   windows[0].focused = false;
-  chrome.permissions.onRemoved.emit({ origins: ['<all_urls>'] });
+  chrome.permissions.onRemoved.emit({ origins: ['https://*/*'] });
   assert.ok((await call('A', 'screenshot', { tabId })).error);
-  assert.equal(captured, false);
+  assert.equal(attached, false);
 });
 
-for (const interruption of ['focus', 'selection', 'release', 'capture error', 'navigation', 'pending URL']) {
-  test('screenshot discarded after ' + interruption, async t => {
-    const { chrome, windows, tabs, call, open, panel } = await fixture(t);
+for (const interruption of ['focus', 'selection', 'release', 'capture error', 'navigation', 'pending URL',
+  'cancel', 'stop', 'block', 'disconnect', 'detach']) {
+  test('screenshot discarded and debugger detached after ' + interruption, { timeout: 2000 }, async t => {
+    const { chrome, windows, tabs, call, open, panel, port } = await fixture(t);
     const first = await open('A', 'https://alpha.test');
     const tabId = await open('B', 'https://beta.test');
     const third = await open('C', 'https://gamma.test');
-    chrome.tabs.captureVisibleTab = async () => {
+    let started = false;
+    chrome.debugger.sendCommand = async () => {
+      started = true;
       if (interruption === 'focus') chrome.windows.onFocusChanged.emit(windows[0].id);
       if (interruption === 'selection') await chrome.tabs.update(third, { active: true });
       if (interruption === 'release') await panel('release', { tabId });
-      if (interruption === 'capture error') throw Error('Unavailable');
-      if (interruption === 'pending URL') tabs.get(tabId).pendingUrl = 'https://gamma.test';
+      if (interruption === 'capture error') throw Error('Access denied: https://beta.test/private');
+      if (interruption === 'pending URL') {
+        tabs.get(tabId).pendingUrl = 'https://gamma.test';
+        return { data: 'AAAA' };
+      }
       if (interruption === 'navigation') chrome.tabs.onUpdated.emit(tabId, { status: 'loading' }, tabs.get(tabId));
-      return 'data:image/jpeg;base64,AAAA';
+      if (interruption === 'block') await panel('block', { origin: 'https://beta.test' });
+      if (interruption === 'stop') await panel('stop');
+      if (interruption === 'cancel') port.onMessage.emit({ session: 'B', event: 'cancel', id: 'shot' });
+      if (interruption === 'disconnect') port.onDisconnect.emit();
+      if (interruption === 'detach') {
+        chrome.debugger.attached.delete(tabId);
+        chrome.debugger.onDetach.emit({ tabId }, 'canceled_by_user');
+      }
+      return new Promise(() => {});
     };
-    const reply = await call('B', 'screenshot', { tabId });
-    assert.ok(reply.error);
-    assert.equal(reply.image, undefined);
-    const expected = interruption === 'selection' ? third :
-      ['focus', 'release'].includes(interruption) ? tabId : first;
-    assert.ok(tabs.get(expected).active);
+    const reply = await call('B', 'screenshot', { tabId }, 'shot');
+    assert.ok(started);
+    assert.equal(chrome.debugger.attached.size, 0);
+    if (['stop', 'cancel', 'disconnect'].includes(interruption)) assert.equal(reply, undefined);
+    else assert.ok(reply.error);
+    if (interruption === 'capture error') {
+      assert.match(reply.error, /capture.*access denied/);
+      assert.doesNotMatch(reply.error, /beta|private/);
+    }
+    assert.equal(reply?.image, undefined);
+    assert.ok(tabs.get(interruption === 'selection' ? third : first).active);
   });
 }
 
@@ -268,7 +348,7 @@ test('failed launches back off up to 20 seconds and a successful connection rese
   assert.equal((await panel('refresh')).status, 'Connecting');
 });
 
-test('concurrent agents share one unfocused window and disjoint groups, detached tabs stay released', async t => {
+test('concurrent agents share one unfocused window with optional groups, detached tabs stay released', async t => {
   const { open, call, chrome, tabs, groups, windows, advance } = await fixture(t);
   const [a, b] = await Promise.all([open('Codex', 'https://alpha.test'), open('Claude', 'https://alpha.test')]);
   assert.equal(windows.length, 1);
@@ -278,8 +358,9 @@ test('concurrent agents share one unfocused window and disjoint groups, detached
   assert.equal(tabs.size, 2);
   assert.equal([...tabs.values()].filter(tab => tab.active).length, 1);
   assert.equal(windows[0].tabs[0].active, true);
-  assert.notEqual(tabs.get(a).groupId, tabs.get(b).groupId);
-  assert.equal(groups.size, 2);
+  assert.equal(groups.size, useTabGroups ? 2 : 0);
+  if (useTabGroups) assert.notEqual(tabs.get(a).groupId, tabs.get(b).groupId);
+  else assert.deepEqual([tabs.get(a).groupId, tabs.get(b).groupId], [-1, -1]);
   advance(1000);
   assert.ok((await call('Claude', 'read', { tabId: a })).error);
   const second = await open('Codex', 'https://alpha.test/path');
@@ -316,16 +397,32 @@ test('a late blank page completion cannot release a newly opened agent tab', asy
   assert.deepEqual(JSON.parse((await call('A', 'tabs')).text).map(row => row.tabId), [id]);
 });
 
-test('tabs excludes personal tabs added to the group and tabs owned by another agent', async t => {
+test('tabs excludes personal tabs in the same window and tabs owned by another agent', async t => {
   const { open, call, chrome, tabs } = await fixture(t);
   const origin = 'https://alpha.test';
   const a = await open('A', origin + '/a');
   const b = await open('B', origin + '/b');
   const { windowId, groupId } = tabs.get(a);
   const personal = await chrome.tabs.create({ windowId, url: origin + '/personal', active: false });
-  await chrome.tabs.group({ tabIds: [personal.id], groupId });
+  if (useTabGroups) await chrome.tabs.group({ tabIds: [personal.id], groupId });
   assert.deepEqual(JSON.parse((await call('A', 'tabs')).text).map(row => row.tabId), [a]);
   assert.deepEqual(JSON.parse((await call('B', 'tabs')).text).map(row => row.tabId), [b]);
+  assert.ok((await call('A', 'screenshot', { tabId: personal.id })).error);
+  assert.ok((await call('A', 'close_tab', { tabId: personal.id })).error);
+  assert.ok(tabs.has(personal.id));
+});
+
+test('moving a tab into a different group permanently releases it', async t => {
+  const { open, call, chrome, tabs } = await fixture(t);
+  const tabId = await open('A', 'https://alpha.test');
+  const tab = tabs.get(tabId);
+  const original = tab.groupId;
+  await chrome.tabs.group({ tabIds: [tabId] });
+  chrome.tabs.onUpdated.emit(tabId, { groupId: tab.groupId }, tab);
+  tab.groupId = original;
+  chrome.tabs.onUpdated.emit(tabId, { groupId: original }, tab);
+  assert.equal((await call('A', 'tabs')).text, '[]');
+  assert.ok((await call('A', 'read', { tabId })).error);
 });
 
 test('tabs still returns the first tab when the second closes during the first permission check', async t => {
@@ -538,7 +635,7 @@ test('cancelling a running script lets another agent read before the late reply'
   assert.match((await call('B', 'read', { tabId: b })).text, /\nok$/);
 });
 
-test('new-window links open only approved destinations in the same session group', async t => {
+test('new-window links open only approved destinations in the same session', async t => {
   const { open, call, chrome, tabs, advance, panel } = await fixture(t);
   await panel('block', { origin: 'https://other.test' });
   const tabId = await open('A', 'https://alpha.test');
@@ -619,7 +716,8 @@ test('one request allows every agent without sharing tabs or repeating prompts',
   assert.equal(env.windows.length, count);
   const a = await env.open('A', 'https://alpha.test');
   const b = await env.open('B', 'https://alpha.test');
-  assert.notEqual(env.tabs.get(a).groupId, env.tabs.get(b).groupId);
+  assert.notEqual(a, b);
+  assert.deepEqual(JSON.parse((await env.call('B', 'tabs')).text).map(row => row.tabId), [b]);
   env.advance(1000);
   assert.ok((await env.call('B', 'read', { tabId: a })).error);
   await env.port.onMessage.emit({ event: 'leave', session: 'A' });

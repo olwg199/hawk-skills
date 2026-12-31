@@ -1,6 +1,6 @@
 # Hawk Browser Extension
 
-Hawk lets local MCP clients work in dedicated tabs in your Chrome profile on macOS with Apple silicon. It runs without a CDP debugger or open network ports.
+Hawk lets local MCP clients work in dedicated tabs in your Chrome profile on macOS with Apple silicon. It uses no open network ports. Only screenshots use the Chrome debugger.
 
 [Installation and client setup](AGENT_INSTALL.md) · [Agent instructions](../../environment/tools/browser.md) · [MIT license](LICENSE)
 
@@ -10,7 +10,7 @@ Hawk lets local MCP clients work in dedicated tabs in your Chrome profile on mac
 |---|---|---|
 | MCP server | `src/mcp-server.js`, `src/rpc.js` | Each client runs a separate stdio process without OpenTelemetry. The server validates arguments with Zod, accepts one active request per client, and requires `tabs` as the first call. |
 | Local connection | `src/channel.js`, `src/bridge.js` | The Unix socket at `~/.beatbrowser-local/control.sock` uses a directory with mode `0700` and a fixed frame size limit. Chrome starts the installed `native-host` launcher through Native Messaging. The bridge checks `chrome-extension://<ID>/`, assigns each client a session UUID, and forwards `cancel` and `leave`. |
-| Extension and popup | `extension/background.js`, `extension/sessions.js`, `extension/permissions.js`, `extension/workspace.js`, `extension/popup.js` | The Manifest V3 extension uses no `tabs` or `debugger` permission and no persistent `content_scripts`. Chrome requires `<all_urls>` for background screenshots. Hawk accepts only HTTPS sites on the default port. Hawk checks a shared local blocklist before acting. Clients run commands independently. Writes to saved decisions for the same site run in sequence. |
+| Extension and popup | `extension/background.js`, `extension/sessions.js`, `extension/permissions.js`, `extension/workspace.js`, `extension/popup.js` | The Manifest V3 extension uses the `debugger` permission for screenshots and has no persistent `content_scripts`. Hawk accepts only HTTPS sites on the default port. Hawk checks a shared local blocklist before acting. Clients run commands independently. Writes to saved decisions for the same site run in sequence. |
 | Content script | `extension/content.js` | Runs in an isolated world in the top-level document. It checks for masking and verifies the document and element again before reading. |
 | Read requests | `extension/decisions.js`, `extension/decision.html`, `extension/decision.js` | The prompt shows the field name or JSON path without its value. It displays Unicode formatting characters as escape sequences. Buttons become available after 400 ms of focus. Closing the prompt, losing site access, or reaching the 25-second timeout cancels the request. |
 
@@ -18,8 +18,8 @@ Hawk lets local MCP clients work in dedicated tabs in your Chrome profile on mac
 
 1. The host starts with your Chrome profile and whenever Hawk reloads or updates. After first installation, click **Start** if needed. Call `tabs` first. A new session returns `[]`.
 2. All current and future local clients can use HTTPS sites on the default port with your signed-in profile, including webmail. To block a domain, type it into **Block domain** and press **+** or Enter. Blocking `example.org` also blocks `mail.example.org`. Internationalized domains use Punycode.
-3. The first `open` creates a shared Chrome window with `focused: false` and waits for the initial `about:blank` tab to load. Each session has its own colored tab group. Commands target a `tabId`. Additional tabs open in the background without changing the selected tab.
-4. The popup lists connected agents and their tabs by domain. Hover over a row for the tab ID. Click **Take back tab** to release it. Tabs also leave the session when they leave its group or window or navigate to a blocked site. Agents cannot access your personal tabs.
+3. The first `open` creates a shared Chrome window with `focused: false` and waits for the initial `about:blank` tab to load. Sessions track their own tabs by ID. The `useTabGroups` flag in `extension/workspace.js` optionally creates a colored group per session. Commands target a `tabId`. Additional tabs open in the background without changing the selected tab.
+4. The popup lists connected agents and their tabs by domain. Hover over a row for the tab ID. Click **Take back tab** to release it. Tabs also leave the session when they change groups or leave the agent window or navigate to a blocked site. Agents cannot access your personal tabs.
 5. Blocking releases matching tabs from every session without closing them. Click **×** to remove a block. Separate blocks on subdomains remain in effect. Released tabs stay yours.
 6. Closing a client ends its session. **Stop all** disconnects every client and pauses retries until you restart Chrome, reload or update Hawk, or click **Start**. Tabs stay open. Blocks survive these actions.
 
@@ -30,15 +30,15 @@ If the host disconnects unexpectedly, Hawk retries after 1 second and doubles th
 | Tools | Behavior |
 |---|---|
 | `request_access` | Use only if Chrome withholds site access. Pass a bare domain such as `x.com`. Allowed sites return immediately. Hawk blocks cannot be overridden. Requests expire after 25 seconds. |
-| `tabs`, `open`, `close_tab` | List the session’s tabs, open an unblocked HTTPS URL in the session group, or close a session tab with no pending navigation (`pendingUrl`). Paths that appear to contain credentials are rejected. |
+| `tabs`, `open`, `close_tab` | List the session’s tabs, open an unblocked HTTPS URL in the agent window, or close a session tab with no pending navigation (`pendingUrl`). Paths that appear to contain credentials are rejected. |
 | `read`, `snapshot`, `find` | Read visible text and controls, get a JSON snapshot of interactive elements with roles and states, or search by role and partial name. `read` reserves space for `Controls:` and uses the remaining response budget for text. |
-| `screenshot` | Returns a JPEG of the visible area of one session tab. Hawk briefly selects it in the background agent window and restores the previous selection. Keep that window unfocused and unminimized. Changing focus to it or switching tabs there interrupts capture. Visible content, including embedded frames, is sent without redaction. |
+| `screenshot` | Returns a JPEG of the visible area of one session tab. Hawk attaches the debugger to that tab, calls `Page.captureScreenshot` without activating it and detaches before returning the image. If capture fails or is cancelled, Hawk still attempts to detach. On cancellation, MCP ends the request without waiting for Chrome to confirm detachment. Chrome may display a debugging notice across the profile. Keep that window unfocused and unminimized. Changing focus to it or switching tabs there interrupts capture. Visible content, including embedded frames, is sent without redaction. |
 | `click`, `type`, `select`, `press` | Hover and click at a random point within an element using screen coordinates and a brief hold. Replace text in fields, including numbers, dates, times, and `contenteditable` elements. Choose a native `select` option or press `Enter` or `Escape`. `Enter` requires a `selector` and checks the destination origin for forms. |
 | `scroll`, `wait` | Scroll the document, a specific container, or the largest scrollable panel selected automatically. The result includes `top` and `delta`. For `wait`, provide exactly one of `selector` or `text`. It waits for the tab to load and the requested element or text to become visible. |
 | `hidden` | Read a hidden field by its exact `name`. The name must be unique across all `input`, `textarea`, and `select` elements in the document. |
 | `json` | Read a JSON or JSON-LD block by zero-based index and key path. Omitting the path requests the entire block. The command rejects results containing integers outside JavaScript’s safe range or numbers that overflow to infinity. A path can have up to 64 keys of up to 256 UTF-16 code units each. The serialized JSON array must fit within 2,048 UTF-8 bytes. |
 
-- `tabs` and the first line of `read` return the origin, URL without query or fragment, and page title. HTTPS links with `target="_blank"` or a different unblocked domain open in a new tab in the same group.
+- `tabs` and the first line of `read` return the origin, URL without query or fragment, and page title. HTTPS links with `target="_blank"` or a different unblocked domain open in a new tab in the same session.
 - Short `@` selectors from `read`, `snapshot`, and `find` persist across reads. Before acting, the extension checks the DOM node, tree position, role, name, and `href`. Arbitrary CSS selectors skip this check.
 - After `open`, `click`, `type`, `select`, `press`, or `scroll`, a one-second delay applies to that client. During the delay, `tabs` and `request_access` start immediately, `read`, `screenshot` and `wait` wait, and other commands are rejected.
 - The MCP client waits up to 45 seconds for `request_access`, `hidden` and `json` and 30 seconds for other commands. A timeout cancels only the request. The browser may already have performed the action. The client never retries automatically.
@@ -55,4 +55,4 @@ If the host disconnects unexpectedly, Hawk retries after 1 second and doubles th
 - Sessions share the sign-ins of one Chrome profile. The MCP client and its model provider can access the data it reads. Processes running under the same macOS user ID share access to `~/.beatbrowser-local`.
 - In hidden tabs, the extension skips artificial delays between mouse and keyboard events. Chrome can throttle background tabs, and sites may pause until visible. You can select the tab manually if needed.
 - DOM commands work only in the top-level document. It cannot interact with iframes, even on the same site.
-- You handle file selection, passwords, masked fields, cross-origin form submissions, and prompts marked `Manual verification required` yourself. The extension cannot intercept network traffic, traverse shadow DOM, or attach a CDP debugger.
+- You handle file selection, passwords, masked fields, cross-origin form submissions, and prompts marked `Manual verification required` yourself. Hawk exposes no general debugger commands, traffic interception or shadow DOM traversal.

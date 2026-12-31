@@ -4,8 +4,8 @@
   "description": "Agents work in separate tabs. Block HTTPS domains and their subdomains for all agents.",
   "version": "0.1.0",
   "minimum_chrome_version": "116",
-  "permissions": ["scripting", "nativeMessaging", "tabGroups", "storage"],
-  "host_permissions": ["<all_urls>"],
+  "permissions": ["scripting", "nativeMessaging", "tabGroups", "storage", "debugger"],
+  "host_permissions": ["https://*/*"],
   "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": {
     "default_popup": "popup.html",

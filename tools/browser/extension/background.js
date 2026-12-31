@@ -7,7 +7,7 @@ import { createWorkspace } from './workspace.js';
 const clients = new Map();
 const decisions = createDecisions();
 const workspace = createWorkspace(clients, decisions);
-const access = createAccess(clients, decisions);
+const access = createAccess(clients, decisions, workspace.release);
 const { dispatch, reset } = createSessions(clients, workspace, access);
 let port;
 let status = 'Off';

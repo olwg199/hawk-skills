@@ -127,10 +127,13 @@ test('MCP returns large screenshots as image content and capture errors as text'
   assert.equal(frame.name, 'screenshot');
   assert.deepEqual(frame.args, { tabId: 7 });
   const image = Buffer.alloc(1024 * 1024, 73).toString('base64');
-  const response = { image, mimeType: 'image/jpeg' };
+  const diagnostics = { active: false, focused: false, detached: true };
+  const response = { image, mimeType: 'image/jpeg', diagnostics };
   assert.throws(() => send(socket, { id: frame.id, response }), /limit/);
   send(socket, { id: frame.id, response }, maxReplyBytes);
-  assert.deepEqual((await result(id)).content, [{ type: 'image', data: image, mimeType: 'image/jpeg' }]);
+  const captured = await result(id);
+  assert.deepEqual(captured.content, [{ type: 'image', data: image, mimeType: 'image/jpeg' }]);
+  assert.deepEqual(captured._meta['hawk/screenshot'], diagnostics);
   const denied = call('screenshot', { tabId: 8 });
   send(socket, { id: (await nextFrame()).id, response: { error: 'Capture denied' } });
   const failure = await result(denied);

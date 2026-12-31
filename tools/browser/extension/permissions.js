@@ -40,7 +40,7 @@ export function approvedUrl(client, value) {
       !client.isBlocked(url.origin) && !isCredentialPath(url.pathname)) return url;
 }
 
-export function createAccess(clients, decisions) {
+export function createAccess(clients, decisions, releaseTab) {
   const blocked = new Set();
   const requests = new Set();
   const prefix = 'domain:';
@@ -60,7 +60,7 @@ export function createAccess(clients, decisions) {
 
   function release(matches) {
     for (const client of clients.values()) {
-      for (const [tabId, site] of client.tabs) if (matches(site)) client.tabs.delete(tabId);
+      for (const [tabId, site] of client.tabs) if (matches(site)) releaseTab(tabId);
     }
     decisions.dismissStale();
   }

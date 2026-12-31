@@ -1,6 +1,18 @@
 import { actOnPage } from './content.js';
 import { approvedUrl, pathRules, permitted } from './permissions.js';
 
+export const useTabGroups = false;
+
+function screenshotFailure(error) {
+  const message = error?.message ?? '';
+  if (/another debugger|already attached/i.test(message)) return 'debugger already attached';
+  if (/not attached|detached/i.test(message)) return 'debugger disconnected';
+  if (/permission|all_urls|activeTab|access denied|disabled/i.test(message)) return 'access denied';
+  if (/No (tab|window) with id/i.test(message)) return 'tab or window closed';
+  if (/cannot be edited|dragging/i.test(message)) return 'tab unavailable';
+  return 'Chrome API error';
+}
+
 function untouchedBlank(tab, destination, fresh = false) {
   return tab.windowId === destination && !tab.pinned && (tab.url === 'about:blank' || (fresh && !tab.url)) &&
     (!tab.pendingUrl || tab.pendingUrl === 'about:blank');
@@ -15,7 +27,6 @@ export function createWorkspace(clients, decisions) {
   let creatingWindow;
   let spareTab;
   let captures = Promise.resolve();
-  let nextCapture = 0;
   let capture;
   const preparing = new Map();
 
@@ -72,13 +83,16 @@ export function createWorkspace(clients, decisions) {
         await new Promise(resolve => setTimeout(resolve, 25));
       }
       candidate.loadObserved = true;
-      candidate.group = undefined;
-      const group = await chrome.tabs.group(client.group === undefined
-        ? { tabIds: [tab.id], createProperties: { windowId: destination } }
-        : { tabIds: [tab.id], groupId: client.group });
-      candidate.group = group;
-      if (preparing.get(tab.id) === candidate && allowed() && client.group === undefined) {
-        await chrome.tabGroups.update(group, { title: client.label + ' · ' + client.id.slice(0, 4), color: client.color });
+      let group = chrome.tabGroups.TAB_GROUP_ID_NONE;
+      if (useTabGroups) {
+        candidate.group = undefined;
+        group = await chrome.tabs.group(client.group === undefined
+          ? { tabIds: [tab.id], createProperties: { windowId: destination } }
+          : { tabIds: [tab.id], groupId: client.group });
+        candidate.group = group;
+        if (preparing.get(tab.id) === candidate && allowed() && client.group === undefined) {
+          await chrome.tabGroups.update(group, { title: client.label + ' · ' + client.id.slice(0, 4), color: client.color });
+        }
       }
       const grouped = await chrome.tabs.get(tab.id);
       const canNavigate = await permitted(client, url.origin, allowed);
@@ -137,69 +151,81 @@ export function createWorkspace(clients, decisions) {
   }
 
   chrome.windows.onFocusChanged.addListener(id => {
-    if (capture && id === capture.windowId) capture.interrupted = true;
+    if (capture?.windowId === id) capture.cancel();
   });
-  chrome.tabs.onActivated.addListener(({ windowId, tabId }) => {
-    if (capture && windowId === capture.windowId && tabId !== capture.expected) capture.interrupted = true;
+  chrome.tabs.onActivated.addListener(({ windowId }) => {
+    if (capture?.windowId === windowId) capture.cancel();
+  });
+  chrome.debugger.onDetach.addListener(({ tabId }) => {
+    if (capture && capture.tabId === tabId) {
+      capture.detached = true;
+      capture.cancel();
+    }
   });
 
   async function screenshot(client, tab, origin, live) {
-    const destination = tab.windowId;
-    const state = { windowId: destination, interrupted: false, navigated: false };
-    const current = () => live() && !state.interrupted && !state.navigated && windowId === destination &&
-      client.tabs.get(tab.id) === origin && !client.isBlocked(origin);
-    const background = async () => {
-      const win = await chrome.windows.get(destination);
-      return win.focused === false && !win.incognito && win.state !== 'minimized' &&
-        !state.interrupted && windowId === destination;
-    };
-    async function ready(active) {
-      if (!current() || !await permitted(client, origin, current)) return false;
-      const [unfocused, target] = await Promise.all([background(), chrome.tabs.get(tab.id)]);
-      return unfocused && current() && target?.windowId === destination && target.groupId === client.group &&
-        target.url === tab.url && !target.pendingUrl && target.status === 'complete' && target.active === active;
-    }
-
-    const delay = nextCapture - performance.now();
-    if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
-    if (!current()) return { error: 'Tab released.' };
-    const interrupted = { error: 'Screenshot cancelled. Leave the agent window in the background and check the tab.' };
-    let previous;
-    let switched = false;
-    let data;
+    if (!live()) return { error: 'Session ended' };
+    const target = { tabId: tab.id };
+    const controller = new AbortController();
+    const timeout = AbortSignal.timeout(10000);
+    const cancel = () => controller.abort();
+    timeout.onabort = cancel;
+    client.pending.cancelled.then(cancel);
+    const state = { ...target, groupId: tab.groupId, windowId: tab.windowId, cancel, detached: false };
     capture = state;
-    try {
-      [previous] = await chrome.tabs.query({ windowId: destination, active: true });
-      state.previous = previous?.id;
-      if (!previous || !await ready(previous.id === tab.id)) return interrupted;
-      state.expected = tab.id;
-      if (previous.id !== tab.id) {
-        await chrome.tabs.update(tab.id, { active: true });
-        switched = true;
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-      if (!await ready(true)) return interrupted;
-      nextCapture = performance.now() + 550;
-      data = await chrome.tabs.captureVisibleTab(destination, { format: 'jpeg', quality: 85 });
-      if (!await ready(true)) return interrupted;
-    } finally {
-      try {
-        if (switched && !state.interrupted && windowId === destination) {
-          const [unfocused, tabs] = await Promise.all([background(), chrome.tabs.query({ windowId: destination })]);
-          if (unfocused && !state.interrupted && tabs.some(item => item.id === previous.id) &&
-              tabs.some(item => item.id === tab.id && item.active)) {
-            state.expected = previous.id;
-            await chrome.tabs.update(previous.id, { active: true });
-          }
-        }
-      } finally {
-        capture = undefined;
-      }
+    const current = () => !controller.signal.aborted && live() && windowId === tab.windowId &&
+      client.tabs.get(tab.id) === origin && !client.isBlocked(origin);
+    const interrupted = () => ({ error: timeout.aborted ? 'Screenshot timed out.' : 'Screenshot cancelled. Check the tab.' });
+    const cancelled = new Promise(resolve => { controller.signal.onabort = () => resolve(null); });
+    async function ready() {
+      if (!current() || !await permitted(client, origin, current)) return false;
+      const [win, latest] = await Promise.all([chrome.windows.get(tab.windowId), chrome.tabs.get(tab.id)]);
+      return current() && win.focused === false && !win.incognito && win.state !== 'minimized' &&
+        latest?.windowId === tab.windowId && latest.groupId === client.group && latest.active === tab.active &&
+        latest.url === tab.url && !latest.pendingUrl && latest.status === 'complete';
     }
-    if (!current() || !await permitted(client, origin, current)) return interrupted;
-    const prefix = 'data:image/jpeg;base64,';
-    if (!data?.startsWith(prefix) || data.length === prefix.length) return { error: 'Screenshot unavailable.' };
-    return { image: data.slice(prefix.length), mimeType: 'image/jpeg' };
+    let stage = 'check tab';
+    try {
+      if (!await ready() || !current()) return interrupted();
+      stage = 'attach';
+      await chrome.debugger.attach(target, '1.3');
+      let result;
+      try {
+        stage = 'verify tab';
+        if (!await Promise.race([ready(), cancelled]) || !current()) return interrupted();
+        stage = 'capture';
+        result = await Promise.race([
+          chrome.debugger.sendCommand(target, 'Page.captureScreenshot', {
+            format: 'jpeg', quality: 85, fromSurface: true, captureBeyondViewport: false
+          }),
+          cancelled
+        ]);
+      } finally {
+        if (!state.detached) {
+          const prior = stage;
+          stage = 'detach';
+          try {
+            await chrome.debugger.detach(target);
+          } catch (error) {
+            if (!state.detached && !/not attached|No tab with id/i.test(error.message)) {
+              await chrome.debugger.detach(target);
+            }
+            cancel();
+          }
+          stage = prior;
+        }
+      }
+      stage = 'verify capture';
+      if (!result || !await ready() || !current()) return interrupted();
+      if (typeof result.data !== 'string' || !result.data) return { error: 'Screenshot unavailable.' };
+      return { image: result.data, mimeType: 'image/jpeg',
+        diagnostics: { active: tab.active, focused: false, detached: true } };
+    } catch (error) {
+      return { error: `Screenshot failed (${stage}): ${screenshotFailure(error)}.` };
+    } finally {
+      timeout.onabort = null;
+      capture = undefined;
+    }
   }
 
   async function pageCommand(client, name, args, live) {
@@ -283,7 +309,7 @@ export function createWorkspace(clients, decisions) {
   }
 
   function release(tabId) {
-    if (capture && (tabId === capture.previous || tabId === capture.expected)) capture.interrupted = true;
+    if (capture?.tabId === tabId) capture.cancel();
     preparing.delete(tabId);
     if (spareTab?.id === tabId) spareTab = undefined;
     for (const client of clients.values()) client.tabs.delete(tabId);
@@ -294,6 +320,7 @@ export function createWorkspace(clients, decisions) {
   chrome.tabs.onReplaced.addListener((added, removed) => release(removed));
   chrome.windows.onRemoved.addListener(id => {
     if (id !== windowId) return;
+    capture?.cancel();
     windowId = undefined;
     spareTab = undefined;
     preparing.clear();
@@ -304,6 +331,7 @@ export function createWorkspace(clients, decisions) {
     decisions.dismissStale();
   });
   chrome.tabGroups.onRemoved.addListener(group => {
+    if (capture?.groupId === group.id) capture.cancel();
     for (const client of clients.values()) {
       if (client.group !== group.id) continue;
       client.tabs.clear();
@@ -312,7 +340,8 @@ export function createWorkspace(clients, decisions) {
     decisions.dismissStale();
   });
   chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
-    if (capture?.expected === tabId && (change.url || change.status === 'loading')) capture.navigated = true;
+    if (capture?.tabId === tabId && (change.url || change.status === 'loading' || tab.pendingUrl ||
+        tab.groupId !== capture.groupId)) capture.cancel();
     const candidate = preparing.get(tabId);
     if (candidate) {
       const restarted = change.status === 'loading' && candidate.loadObserved;
