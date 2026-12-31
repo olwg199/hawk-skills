@@ -112,13 +112,13 @@ async function update(action, fields = {}) {
     data = await chrome.runtime.sendMessage({ action, ...fields });
   } catch {
     if (request !== revision) return;
-    generalError = 'Reload Hawk in chrome://extensions.';
+    generalError = 'Reload HawkBrowser in chrome://extensions.';
     showError();
     return;
   }
   if (request !== revision) return;
   if (!data || !Array.isArray(data.sessions) || !Array.isArray(data.blocked)) {
-    generalError = 'Reload Hawk in chrome://extensions.';
+    generalError = 'Reload HawkBrowser in chrome://extensions.';
     showError();
     return;
   }

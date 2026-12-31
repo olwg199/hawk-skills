@@ -37,7 +37,7 @@ function start() {
   status = 'Connecting';
   let connection;
   try {
-    connection = chrome.runtime.connectNative('local.beatbrowser');
+    connection = chrome.runtime.connectNative('local.hawkbrowser');
   } catch {
     reconnect('Host unavailable');
     return;
@@ -79,9 +79,7 @@ function start() {
 }
 
 chrome.runtime.onStartup.addListener(start);
-chrome.runtime.onInstalled.addListener(({ reason }) => {
-  if (reason === 'update') start();
-});
+chrome.runtime.onInstalled.addListener(start);
 
 function panelState() {
   return {

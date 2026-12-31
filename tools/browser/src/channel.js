@@ -1,10 +1,18 @@
-import { lstatSync, mkdirSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { maxMessageBytes } from '../extension/protocol.js';
 
+const dir = join(homedir(), '.hawkbrowser');
+export const pipeFile = join(dir, 'control.pipe');
+
+export function recordedPipe() {
+  if (!existsSync(pipeFile)) return null;
+  const pipe = readFileSync(pipeFile, 'utf8');
+  return /^\\\\\.\\pipe\\hawkbrowser-[\da-f-]{36}$/.test(pipe) ? pipe : null;
+}
+
 export function socketPath(create = false) {
-  const dir = join(homedir(), '.beatbrowser-local');
   if (create) mkdirSync(dir, { recursive: true, mode: 0o700 });
   const stat = lstatSync(dir);
   if (!stat.isDirectory() || stat.uid !== process.getuid() || (stat.mode & 0o077)) throw Error('Unsafe socket directory');

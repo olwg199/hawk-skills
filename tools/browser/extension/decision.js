@@ -13,11 +13,11 @@ async function showDecision() {
   el('client').textContent = 'Client · ' + label + ' · ' + code;
   const [kind, index, path] = target;
   if (kind === 'site') {
-    document.title = 'Hawk Browser Extension · Site access';
+    document.title = 'HawkBrowser · Site access';
     el('question').textContent = 'Allow all agents to use this site?';
     el('target').hidden = true;
     el('scope').textContent = 'Current and future agents can read and interact with this site using your signed-in profile. Each agent has separate tabs.';
-    el('duration').textContent = 'Chrome has restricted this site. You can block it in Hawk at any time.';
+    el('duration').textContent = 'Chrome has restricted this site. You can block it in HawkBrowser at any time.';
     el('deny').textContent = 'Not now';
     el('allow').textContent = 'Allow for all agents';
   } else {
@@ -61,7 +61,7 @@ async function showDecision() {
 try {
   await showDecision();
 } catch {
-  console.warn('Hawk Browser Extension: lost connection to the confirmation window.');
+  console.warn('HawkBrowser: lost connection to the confirmation window.');
 } finally {
   window.close();
 }

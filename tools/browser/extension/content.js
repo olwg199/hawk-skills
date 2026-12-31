@@ -21,7 +21,7 @@ export async function actOnPage(command, args = {}, expectedOrigin, approved = f
   const normalize = (value) => (value || '').replace(/\s+/g, ' ').trim();
   const labelledBy = element => normalize(element.getAttribute('aria-labelledby')).split(' ')
     .filter(Boolean).map(id => document.getElementById(id)).filter(Boolean);
-  const maskedFields = globalThis.beatBrowserMaskedFields ??= new WeakSet();
+  const maskedFields = globalThis.hawkBrowserMaskedFields ??= new WeakSet();
   const masked = element => {
     if (maskedFields.has(element)) return true;
     const privateInput = element.matches('input[type="password"], input[type="file"]');
@@ -214,11 +214,11 @@ export async function actOnPage(command, args = {}, expectedOrigin, approved = f
       if (command === 'hidden' && (!args.name || (field.type !== 'hidden' && visible(field)) || masked(field) ||
           (field.parentElement && protectedTarget(field.parentElement)))) return fail('Hidden field unavailable');
       if (!approved) {
-        globalThis.beatBrowserReadTarget = { field: new WeakRef(field), url: location.href };
+        globalThis.hawkBrowserReadTarget = { field: new WeakRef(field), url: location.href };
         return { ready: true };
       }
-      const previous = globalThis.beatBrowserReadTarget;
-      delete globalThis.beatBrowserReadTarget;
+      const previous = globalThis.hawkBrowserReadTarget;
+      delete globalThis.hawkBrowserReadTarget;
       if (previous?.field.deref() !== field || previous.url !== location.href) return fail(changed);
       const readResult = (text, sizeError) => text.length <= 12000 ? { text } : { sizeError };
       if (command === 'hidden') {
@@ -246,7 +246,7 @@ export async function actOnPage(command, args = {}, expectedOrigin, approved = f
       return readResult(text, 'Select a smaller JSON path');
     }
     if (args.selector !== undefined && (typeof args.selector !== 'string' || !args.selector.trim())) return fail('Invalid selector');
-    const registry = globalThis.beatBrowserTargets ??= {
+    const registry = globalThis.hawkBrowserTargets ??= {
       targets: new Map(), selectors: new WeakMap(), next: 0, prefix: '@' + crypto.randomUUID().slice(0, 8) + '-'
     };
     const byReference = args.selector?.startsWith('@');
@@ -561,7 +561,7 @@ export async function actOnPage(command, args = {}, expectedOrigin, approved = f
       }
       const initialLink = checkLink(element);
       if (initialLink) return initialLink;
-      const cursor = globalThis.beatBrowserCursor ??= {
+      const cursor = globalThis.hawkBrowserCursor ??= {
         x: Math.round(window.innerWidth * (0.3 + Math.random() * 0.4)),
         y: Math.round(window.innerHeight * (0.25 + Math.random() * 0.4)),
         target: null

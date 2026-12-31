@@ -25,7 +25,7 @@ mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.local/share/pki/nssdb" "$HOME/.pki/nssdb" "$
 chmod 700 "$XDG_RUNTIME_DIR"
 chmod 1777 /tmp/.X11-unix
 cp /lab/lab.txt "$HOME/Sample.txt"
-cp /lab/local.beatbrowser.json "$HOME/.config/chromium/NativeMessagingHosts/"
+cp /lab/local.hawkbrowser.json "$HOME/.config/chromium/NativeMessagingHosts/"
 chown -R guest "$XDG_RUNTIME_DIR" "$HOME"
 sed -i '/^guest:/s|:/dev/null:|:/home/guest:|' /etc/passwd
 dbus-uuidgen --ensure

@@ -1,27 +1,48 @@
 #!/usr/bin/env node
 import { randomUUID } from 'node:crypto';
 import { createConnection, createServer } from 'node:net';
-import { lstatSync, unlinkSync } from 'node:fs';
-import { receive, send, socketPath } from './channel.js';
+import { lstatSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { pipeFile, receive, recordedPipe, send, socketPath } from './channel.js';
 import { maxReplyBytes } from '../extension/protocol.js';
 
 if (!/^chrome-extension:\/\/[a-p]{32}\/$/.test(process.argv[2] || '')) process.exit(1);
 process.umask(0o077);
-const path = socketPath(true);
-const previous = lstatSync(path, { throwIfNoEntry: false });
-if (previous) {
-  if (!previous.isSocket() || previous.uid !== process.getuid()) process.exit(1);
-  const stale = await new Promise(resolve => {
+const windows = process.platform === 'win32';
+
+function isStale(path, closedCode) {
+  return new Promise(resolve => {
     const probe = createConnection(path);
     probe.setTimeout(1000);
     probe.once('connect', () => { probe.destroy(); resolve(false); });
     probe.once('timeout', () => { probe.destroy(); resolve(false); });
-    probe.once('error', error => resolve(error.code === 'ECONNREFUSED'));
+    probe.once('error', error => resolve(error.code === closedCode));
   });
-  const current = lstatSync(path, { throwIfNoEntry: false });
-  if (!stale || !current?.isSocket() || current.dev !== previous.dev || current.ino !== previous.ino) process.exit(1);
-  unlinkSync(path);
 }
+
+async function claimSocket() {
+  const path = socketPath(true);
+  const previous = lstatSync(path, { throwIfNoEntry: false });
+  if (previous) {
+    if (!previous.isSocket() || previous.uid !== process.getuid()) process.exit(1);
+    const stale = await isStale(path, 'ECONNREFUSED');
+    const current = lstatSync(path, { throwIfNoEntry: false });
+    if (!stale || !current?.isSocket() || current.dev !== previous.dev || current.ino !== previous.ino) process.exit(1);
+    unlinkSync(path);
+  }
+  return path;
+}
+
+async function claimPipe() {
+  mkdirSync(dirname(pipeFile), { recursive: true });
+  const previous = recordedPipe();
+  if (previous && !await isStale(previous, 'ENOENT')) process.exit(1);
+  if (recordedPipe() !== previous) process.exit(1);
+  rmSync(pipeFile, { force: true });
+  return '\\\\.\\pipe\\hawkbrowser-' + randomUUID();
+}
+
+const path = windows ? await claimPipe() : await claimSocket();
 const sessions = new Map();
 let stopping = false;
 const server = createServer(socket => {
@@ -50,6 +71,7 @@ server.maxConnections = 12;
 const stop = () => {
   if (stopping) return;
   stopping = true;
+  if (windows && recordedPipe() === path) rmSync(pipeFile, { force: true });
   for (const { socket } of sessions.values()) socket.destroy();
   server.close(() => process.exit(0));
 };
@@ -68,4 +90,7 @@ receive(process.stdin, ({ session, id, response }) => {
   }
 }, maxReplyBytes);
 server.on('error', () => process.exit(1));
-server.listen(path, () => send(process.stdout, { event: 'ready' }));
+server.listen(path, () => {
+  if (windows) writeFileSync(pipeFile, path, { flag: 'wx' });
+  send(process.stdout, { event: 'ready' });
+});

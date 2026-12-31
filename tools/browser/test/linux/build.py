@@ -35,7 +35,7 @@ for f in sorted(P('media').rglob('*')):
 eid=''.join(chr(97+int(c,16)) for c in hashlib.sha256(b'/lab/extension').hexdigest()[:32])
 entry('lab/id',0o100644,eid.encode())
 entry('lab/native',0o100755,b'#!/bin/sh\nexec /usr/bin/node /lab/src/bridge.js "$@"\n')
-entry('lab/local.beatbrowser.json',0o100644,json.dumps(dict(name='local.beatbrowser',description='Isolated test',path='/lab/native',type='stdio',allowed_origins=['chrome-extension://'+eid+'/'])).encode())
+entry('lab/local.hawkbrowser.json',0o100644,json.dumps(dict(name='local.hawkbrowser',description='Isolated test',path='/lab/native',type='stdio',allowed_origins=['chrome-extension://'+eid+'/'])).encode())
 entry('TRAILER!!!',0)
 out.write(b'\0'*(-out.tell()%512))
 out.close()

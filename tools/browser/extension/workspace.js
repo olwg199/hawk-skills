@@ -31,7 +31,9 @@ export function createWorkspace(clients, decisions) {
   const preparing = new Map();
 
   async function createWindow() {
-    const win = await chrome.windows.create({ url: 'about:blank', focused: false, type: 'normal' });
+    const win = await chrome.windows.create({
+      url: 'about:blank', focused: false, type: 'normal', width: 1280, height: 800
+    });
     if (!Number.isInteger(win?.id) || win.incognito) throw Error('Agent window unavailable');
     windowId = win.id;
     spareTab = win.tabs?.[0];

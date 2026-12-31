@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { EventEmitter, on, once } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { PassThrough } from 'node:stream';
@@ -11,9 +13,12 @@ import { fileURLToPath } from 'node:url';
 import { receive, send } from '../src/channel.js';
 import { maxMessageBytes, maxReplyBytes } from '../extension/protocol.js';
 
+const windows = process.platform === 'win32';
+
 async function startSession(t, ...options) {
-  const home = mkdtempSync('/tmp/beat-mcp-');
-  const dir = join(home, '.beatbrowser-local');
+  const home = mkdtempSync(windows ? join(tmpdir(), 'hawk-mcp-') : '/tmp/hawk-mcp-');
+  const dir = join(home, '.hawkbrowser');
+  const endpoint = windows ? '\\\\.\\pipe\\hawkbrowser-' + randomUUID() : join(dir, 'control.sock');
   const events = new EventEmitter();
   const frames = on(events, 'frame', { signal: t.signal });
   const sockets = new Set();
@@ -38,10 +43,11 @@ async function startSession(t, ...options) {
     }
   });
   mkdirSync(dir, { mode: 0o700 });
-  bridge.listen(join(dir, 'control.sock'));
+  bridge.listen(endpoint);
   await once(bridge, 'listening');
+  if (windows) writeFileSync(join(dir, 'control.pipe'), endpoint);
   child = spawn(process.execPath, [fileURLToPath(new URL('../src/mcp-server.js', import.meta.url)), ...options], {
-    env: { HOME: home }, stdio: ['pipe', 'pipe', 'inherit'],
+    env: windows ? { USERPROFILE: home, SystemRoot: process.env.SystemRoot } : { HOME: home }, stdio: ['pipe', 'pipe', 'inherit'],
   });
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   let sequence = 0;

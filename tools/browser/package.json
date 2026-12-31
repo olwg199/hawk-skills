@@ -1,5 +1,5 @@
 {
-  "name": "beatbrowser-local",
+  "name": "hawkbrowser",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,9 @@
     "src/mcp-server.js",
     "src/rpc.js",
     "src/bridge.js",
+    "scripts/host-files.mjs",
     "scripts/install-host.mjs",
+    "scripts/windows-host.mjs",
     "src/channel.js",
     "extension/manifest.json",
     "extension/background.js",
@@ -35,6 +37,6 @@
     "zod": "4.6.7"
   },
   "scripts": {
-    "test": "node --test test/local-content.test.js test/local-mcp.test.js test/local-workspace.test.js"
+    "test": "node --test test/local-content.test.js test/local-mcp.test.js test/local-workspace.test.js test/windows-host.test.js"
   }
 }

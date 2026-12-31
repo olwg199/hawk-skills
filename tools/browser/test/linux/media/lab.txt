@@ -1,1 +1,1 @@
-BeatBrowser local synthetic file
+HawkBrowser local synthetic file

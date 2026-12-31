@@ -1,7 +1,7 @@
 import { maxMessageBytes, maxReplyBytes } from '../extension/protocol.js';
 import { randomUUID } from 'node:crypto';
 import { createConnection } from 'node:net';
-import { receive, send, socketPath } from './channel.js';
+import { receive, recordedPipe, send, socketPath } from './channel.js';
 
 let socket;
 let pending;
@@ -31,7 +31,9 @@ export function request(name, args, signal, label) {
   if (!socket) {
     if (name !== 'tabs') return { error: 'Call tabs first to request a new session. Do not repeat a previous action automatically.' };
     try {
-      socket = createConnection(socketPath());
+      const path = process.platform === 'win32' ? recordedPipe() : socketPath();
+      if (!path) return { error: 'Start the local extension first.' };
+      socket = createConnection(path);
     } catch {
       return { error: 'Start the local extension first.' };
     }

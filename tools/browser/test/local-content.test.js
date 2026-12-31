@@ -6,8 +6,8 @@ function page(t) {
   const nodes = [];
   const origin = 'https://alpha.test';
   const previous = new Map();
-  for (const key of ['window', 'location', 'document', 'Node', 'NodeFilter', 'getComputedStyle', 'beatBrowserReadTarget', 'beatBrowserMaskedFields',
-    'HTMLFormElement', 'KeyboardEvent', 'PointerEvent', 'MouseEvent', 'beatBrowserTargets', 'beatBrowserCursor']) {
+  for (const key of ['window', 'location', 'document', 'Node', 'NodeFilter', 'getComputedStyle', 'hawkBrowserReadTarget', 'hawkBrowserMaskedFields',
+    'HTMLFormElement', 'KeyboardEvent', 'PointerEvent', 'MouseEvent', 'hawkBrowserTargets', 'hawkBrowserCursor']) {
     previous.set(key, globalThis[key]);
   }
   t.after(() => {

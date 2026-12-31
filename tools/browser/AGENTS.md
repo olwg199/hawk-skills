@@ -1,3 +1,3 @@
-# Hawk Browser Extension
+# HawkBrowser
 
 [Local version](README.md)
