@@ -127,6 +127,30 @@ export async function actOnPage(command, args = {}, expectedOrigin, approved = f
     const style = getComputedStyle(option);
     return style.display !== 'none' && style.visibility === 'visible';
   };
+  const editorText = (element) => {
+    const contents = element.querySelector('[data-contents="true"]');
+    if (!contents || !contents.children.length || contents.textContent !== element.textContent) return;
+    const lines = [];
+    for (const block of contents.children) {
+      if (!block.matches('[data-block="true"]') || !visible(block) || protectedTarget(block)) return;
+      const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+      let line = '';
+      let breaks = 0;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          if (node.localName === 'br') breaks++;
+          else if (!node.matches('div, span, a') || protectedTarget(node)) return;
+        } else {
+          if (!visible(node.parentElement) || protectedTarget(node.parentElement)) return;
+          line += node.nodeValue;
+        }
+      }
+      if (breaks > 1 || (breaks && line)) return;
+      lines.push(line);
+    }
+    const text = lines.join('\n');
+    if (text.length <= 2400 && lines.join('') === contents.textContent) return text;
+  };
   const stateOf = (element) => {
     const state = {};
     if (element.matches(':disabled, [aria-disabled="true"]')) state.disabled = true;
@@ -134,6 +158,9 @@ export async function actOnPage(command, args = {}, expectedOrigin, approved = f
       state.value = element.value.slice(0, 1000);
     } else if (element.isContentEditable) {
       state.value = visibleText(element, 1000);
+      if (command === 'snapshot' && location.origin === 'https://x.com' && element.matches('[role="textbox"]')) {
+        state.editorText = editorText(element);
+      }
     }
     if (element.required) state.required = true;
     if (element.readOnly) state.readonly = true;
