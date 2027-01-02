@@ -17,8 +17,11 @@
 
 ## Ask first
 
-3. **Commits and history.** Never commit, amend, push, rebase, tag or rewrite history without my explicit approval of
-   that commit (stage, propose the message, wait for yes; prior approval never covers the next commit). **Branches are
+3. **Commits and history.** An explicit commit command (`commit`, `коммить`, `закоммить`) is sufficient approval for
+   one commit. Stage only changes from the current chat unless I specify otherwise. Use the proposed commit message
+   or generate one if missing. Never ask for reconfirmation. Ask only when the scope is ambiguous. Push, amend,
+   rebase, tag and history rewrites require separate explicit approval.
+   **Branches are
    mine:** stay on the current branch; create/switch a branch or worktree only when I ask (ask me if needed). (2026-10-06, 2026-11-04)
 4. **Rules.** Add or change a rule (instruction files, docs, memory) only when I ask directly, showing the wording
    first; put rule ideas in the report as suggestions.
