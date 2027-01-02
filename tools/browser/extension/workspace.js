@@ -460,12 +460,9 @@ export function createWorkspace(clients, decisions) {
     if (!live()) return { error: 'Session ended' };
     client.pending.audit.domain = url.hostname;
     if (name === 'close_tab') {
-      const latest = await chrome.tabs.get(id);
-      if (!live() || !latest || track(client, latest)?.origin !== url.origin) return { error: 'Tab released.' };
-      if (tab.pendingUrl || latest.pendingUrl || latest.url !== tab.url) return { error: 'Page is loading.' };
-      await chrome.tabs.remove(id);
-      client.tabs.delete(id);
-      return { text: 'Tab closed' };
+      if (tab.pendingUrl) return { error: 'Page is loading.' };
+      const reason = await removeSessionTab(client, tab, url.origin, live);
+      return reason ? { error: reason } : { text: 'Tab closed' };
     }
     if (name === 'screenshot') {
       const target = { ...tab, url: navigationUrl(tab) };
@@ -534,6 +531,78 @@ export function createWorkspace(clients, decisions) {
     return result ?? { error: 'Page did not respond.' };
   }
 
+  function removeSessionTab(client, { id, url }, origin, live) {
+    const owned = () => live() && client.tabs.get(id) === origin && windowId !== undefined && !client.isBlocked(origin);
+    const unchanged = tab => owned() && tab.windowId === windowId && tab.groupId === client.group &&
+      !tab.pinned && !tab.pendingUrl && tab.url === url;
+    return withDebugger(async () => {
+      if (!owned()) return 'Tab changed';
+      const target = { tabId: id };
+      await chrome.debugger.attach(target, '1.3');
+      let detached = false;
+      const onDetach = source => {
+        if (source.tabId === id) detached = true;
+      };
+      chrome.debugger.onDetach.addListener(onDetach);
+      const current = () => owned() && !detached;
+      let timer;
+      try {
+        if (!current()) return 'Tab changed';
+        const enabled = chrome.debugger.sendCommand(target, 'Page.enable');
+        const timeout = new Promise((_, reject) => {
+          timer = setTimeout(() => reject(Error('Debugger timed out')), 2000);
+        });
+        await Promise.race([enabled, timeout]);
+        if (!await permitted(client, origin, current)) return 'Access ended';
+        const latest = await chrome.tabs.get(id);
+        if (!current() || !latest || !unchanged(latest)) return 'Tab changed';
+        return await removeAndVerify(client, id, origin, current, unchanged);
+      } finally {
+        clearTimeout(timer);
+        chrome.debugger.onDetach.removeListener(onDetach);
+        if (!detached) await releaseDebugger(target);
+      }
+    });
+  }
+
+  async function removeAndVerify(client, id, origin, current, unchanged) {
+    const target = { tabId: id };
+    let dialog;
+    let accepted = false;
+    let failure;
+    const onDialog = (source, event, params) => {
+      if (source.tabId !== id || source.sessionId) return;
+      if (event === 'Page.javascriptDialogOpening') dialog = params;
+      if (event === 'Page.javascriptDialogClosed') dialog = undefined;
+    };
+    chrome.debugger.onEvent.addListener(onDialog);
+    try {
+      const failed = error => { failure = error; };
+      chrome.tabs.remove(id).catch(failed);
+      for (let attempt = 0; attempt <= 40; attempt++) {
+        const pending = !accepted && dialog?.type === 'beforeunload' ? dialog : undefined;
+        if (pending && !await permitted(client, origin, current)) return 'Access ended';
+        const tab = await chrome.tabs.get(id).catch(error => {
+          if (!/No tab with id/i.test(error.message)) throw error;
+        });
+        if (!tab) {
+          client.tabs.delete(id);
+          return;
+        }
+        if (!unchanged(tab)) return 'Tab changed';
+        if (failure) throw failure;
+        if (pending && pending === dialog && current()) {
+          accepted = true;
+          chrome.debugger.sendCommand(target, 'Page.handleJavaScriptDialog', { accept: true }).catch(failed);
+        }
+        if (attempt < 40) await pause(50);
+      }
+      throw Error('Tab remained open');
+    } finally {
+      chrome.debugger.onEvent.removeListener(onDialog);
+    }
+  }
+
   async function closeOwnedTab(client, tabId, origin) {
     const owned = () => closing.has(client) && client.tabs.get(tabId) === origin && windowId !== undefined;
     for (let attempt = 0; attempt <= 4; attempt++) {
@@ -543,8 +612,7 @@ export function createWorkspace(clients, decisions) {
       if (tab.pinned) return 'Pinned tab';
       if (!tab.pendingUrl) {
         if (approvedUrl(client, tab.url)?.origin !== origin) return 'Tab changed';
-        await chrome.tabs.remove(tabId);
-        return;
+        return removeSessionTab(client, tab, origin, owned);
       }
       if (attempt === 4 || approvedUrl(client, tab.pendingUrl)?.origin !== origin) return 'Navigation pending';
       await pause(250);

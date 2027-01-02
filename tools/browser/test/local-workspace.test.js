@@ -191,6 +191,131 @@ test('cleanup after an error bypasses the action delay and verifies ownership', 
   assert.equal((await call('A', 'tabs')).text, '[]');
 });
 
+for (const action of ['close_tab', 'leave']) {
+  test(action + ' accepts only the owned beforeunload and waits for removal', async t => {
+    const { chrome, call, open, tabs, port } = await fixture(t);
+    const tabId = await open('A', 'https://alpha.test');
+    const other = await open('B', 'https://beta.test');
+    const remove = chrome.tabs.remove;
+    const get = chrome.tabs.get;
+    chrome.tabs.get = async id => {
+      if (!tabs.has(id)) throw Error('No tab with id: ' + id + '.');
+      return get(id);
+    };
+    const accepted = [];
+    let enabled = false;
+    chrome.debugger.sendCommand = async ({ tabId: id }, command, params) => {
+      if (command === 'Page.enable') enabled = true;
+      if (command === 'Page.handleJavaScriptDialog' && params.accept) {
+        accepted.push(id);
+        setTimeout(() => remove(id), 50);
+      }
+    };
+    chrome.tabs.remove = async id => {
+      if (!enabled) return;
+      const dialog = 'Page.javascriptDialogOpening';
+      chrome.debugger.onEvent.emit({ tabId: other }, dialog, { type: 'beforeunload' });
+      chrome.debugger.onEvent.emit({ tabId: id }, dialog, { type: 'beforeunload' });
+      return new Promise(() => {});
+    };
+    if (action === 'leave') {
+      let report;
+      port.postMessage = message => { report = message; };
+      await port.onMessage.emit({ event: 'leave', session: 'A' });
+      assert.equal(report.result, 'closed');
+    } else {
+      assert.equal((await call('A', action, { tabId })).text, 'Tab closed');
+    }
+    assert.deepEqual(accepted, [tabId]);
+    assert.equal(tabs.has(tabId), false);
+    assert.ok(tabs.has(other));
+    assert.equal(chrome.debugger.attached.size, 0);
+  });
+}
+
+test('take back during cleanup revokes permission to accept beforeunload', async t => {
+  const { chrome, open, tabs, port, panel } = await fixture(t);
+  const tabId = await open('A', 'https://alpha.test');
+  let report;
+  port.postMessage = message => { report = message; };
+  const remove = chrome.tabs.remove;
+  chrome.debugger.sendCommand = async (_, command, params) => {
+    if (command === 'Page.handleJavaScriptDialog' && params.accept) await remove(tabId);
+  };
+  chrome.tabs.remove = async () => {
+    chrome.debugger.onEvent.emit({ tabId }, 'Page.javascriptDialogOpening', { type: 'beforeunload' });
+    await panel('release', { tabId });
+  };
+  await port.onMessage.emit({ event: 'leave', session: 'A' });
+  assert.ok(tabs.has(tabId));
+  assert.equal(report.result, 'skipped');
+  assert.equal(chrome.debugger.attached.size, 0);
+});
+
+test('an unexpected lookup error does not prove removal', async t => {
+  const { chrome, call, open, tabs } = await fixture(t);
+  const tabId = await open('A', 'https://alpha.test');
+  const get = chrome.tabs.get;
+  chrome.tabs.remove = async () => {
+    chrome.tabs.get = async () => { throw Error('Chrome unavailable'); };
+  };
+  assert.ok((await call('A', 'close_tab', { tabId })).error);
+  chrome.tabs.get = get;
+  assert.ok(tabs.has(tabId));
+  assert.deepEqual(JSON.parse((await call('A', 'tabs')).text).map(tab => tab.tabId), [tabId]);
+});
+
+test('an unresponsive debugger prevents removal and is detached', { timeout: 2000 }, async t => {
+  const { chrome, call, open, tabs } = await fixture(t, {}, true);
+  const tabId = await open('A', 'https://alpha.test');
+  chrome.debugger.sendCommand = () => new Promise(() => {});
+  const pending = call('A', 'close_tab', { tabId });
+  await nextTurn();
+  t.mock.timers.tick(3000);
+  assert.ok((await pending).error);
+  assert.ok(tabs.has(tabId));
+  assert.equal(chrome.debugger.attached.size, 0);
+});
+
+test('an ignored removal keeps the tab available for retry and fails cleanup', async t => {
+  const { chrome, call, open, tabs, port } = await fixture(t);
+  const tabId = await open('A', 'https://alpha.test');
+  chrome.tabs.remove = async () => {};
+  assert.ok((await call('A', 'close_tab', { tabId })).error);
+  assert.deepEqual(JSON.parse((await call('A', 'tabs')).text).map(tab => tab.tabId), [tabId]);
+  let report;
+  port.postMessage = message => { report = message; };
+  await port.onMessage.emit({ event: 'leave', session: 'A' });
+  assert.equal(report.result, 'failed');
+  assert.ok(tabs.has(tabId));
+  assert.equal(chrome.debugger.attached.size, 0);
+});
+
+for (const change of ['release', 'pin', 'navigate', 'confirm', 'another tab', 'child target', 'dialog dismissal']) {
+  test('does not accept a dialog after ' + change, async t => {
+    const { chrome, call, open, tabs, panel } = await fixture(t);
+    const tabId = await open('A', 'https://alpha.test');
+    let accepted = false;
+    chrome.debugger.sendCommand = async (_, command, params) => {
+      if (command === 'Page.handleJavaScriptDialog') accepted = params.accept;
+    };
+    chrome.tabs.remove = async () => {
+      const type = change === 'confirm' ? 'confirm' : 'beforeunload';
+      const source = { tabId: change === 'another tab' ? tabId + 1 : tabId };
+      if (change === 'child target') source.sessionId = 'child';
+      chrome.debugger.onEvent.emit(source, 'Page.javascriptDialogOpening', { type });
+      if (change === 'dialog dismissal') chrome.debugger.onEvent.emit(source, 'Page.javascriptDialogClosed', {});
+      if (change === 'release') await panel('release', { tabId });
+      if (change === 'pin') tabs.get(tabId).pinned = true;
+      if (change === 'navigate') tabs.get(tabId).url += '/next';
+    };
+    assert.ok((await call('A', 'close_tab', { tabId })).error);
+    assert.equal(accepted, false);
+    assert.ok(tabs.has(tabId));
+    assert.equal(chrome.debugger.attached.size, 0);
+  });
+}
+
 test('leaving closes only owned stable tabs and reports individual failures', async t => {
   const { open, advance, tabs, panel, port, chrome } = await fixture(t);
   const ids = [];
@@ -426,6 +551,7 @@ for (const interruption of ['release', 'capture error', 'navigation', 'pending U
     const first = await open('A', 'https://alpha.test');
     const tabId = await open('B', 'https://beta.test');
     let started = false;
+    const send = chrome.debugger.sendCommand;
     chrome.debugger.sendCommand = async () => {
       started = true;
       if (interruption === 'release') await panel('release', { tabId });
@@ -438,7 +564,10 @@ for (const interruption of ['release', 'capture error', 'navigation', 'pending U
       if (interruption === 'block') await panel('block', { origin: 'https://beta.test' });
       if (interruption === 'stop') await panel('stop');
       if (interruption === 'cancel') port.onMessage.emit({ session: 'B', event: 'cancel', id: 'shot' });
-      if (interruption === 'disconnect') port.onDisconnect.emit();
+      if (interruption === 'disconnect') {
+        chrome.debugger.sendCommand = send;
+        port.onDisconnect.emit();
+      }
       if (interruption === 'detach') {
         chrome.debugger.attached.delete(tabId);
         chrome.debugger.onDetach.emit({ tabId }, 'canceled_by_user');
@@ -446,6 +575,7 @@ for (const interruption of ['release', 'capture error', 'navigation', 'pending U
       return new Promise(() => {});
     };
     const reply = await call('B', 'screenshot', { tabId }, 'shot');
+    if (interruption === 'disconnect') await nextTurn();
     assert.ok(started);
     assert.equal(chrome.debugger.attached.size, 0);
     if (['stop', 'cancel', 'disconnect'].includes(interruption)) assert.equal(reply, undefined);
