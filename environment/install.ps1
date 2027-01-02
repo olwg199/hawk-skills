@@ -2,6 +2,7 @@
 param(
     [ValidateSet("apply", "check")]
     [string]$Mode = "apply",
+    [switch]$BrowserLocal,
     [switch]$Replace,
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$Items
@@ -20,6 +21,7 @@ foreach ($candidate in @("py", "python", "python3")) {
 if (-not $Python) { Write-Error "Python 3.9 or later is required (the agent hooks run on it too). Install it and run again."; exit 1 }
 
 $Arguments = @($Script, $Mode)
+if ($BrowserLocal) { $Arguments += "--browser-local" }
 if ($Replace) { $Arguments += "--replace"; if ($Items) { $Arguments += $Items } }
 if ((Split-Path $Python -Leaf) -eq "py.exe") { & $Python -3 @Arguments } else { & $Python @Arguments }
 exit $LASTEXITCODE

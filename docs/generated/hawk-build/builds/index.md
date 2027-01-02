@@ -1,5 +1,7 @@
 # Hawk Build history
 
+- **[bld-20261231-hawkbrowser-cdp](bld-20261231-hawkbrowser-cdp.md#plan)** — 2026-12-31 — HawkBrowser CDP input, Shadow DOM and stability.
+
 - **bld-20261230-hawkbrowser-files** — 2026-12-30 — File upload and download in HawkBrowser — `complete` — The owner asked for uploads and downloads without confirmation windows, plus simple extras; `history` and full-page screenshots were chosen. `upload` intercepts the file picker through the debugger and passes paths, because Chrome accepts files only that way and large videos are not copied. `download` follows Chrome's own download events. Screenshots of hidden tabs stalled about every second time in a headless Chrome, so capture now runs a small screencast that keeps the tab drawing. `contentSettings` was rejected: it would lift Chrome's limit on several downloads per site but needs another permission. `npm test` passed on Windows and Linux; end-to-end runs passed in a separate Chrome and in the owner’s Chrome on Windows. Unresolved: not run on macOS. Builds on [HawkBrowser on Windows](bld-20261230-hawkbrowser-windows.md). Keywords: file picker, `DOM.setFileInputFiles`, downloads, full page, screencast. Paths: `tools/browser/`, `environment/tools/browser.md`.
 
 - **[bld-20261230-hawkbrowser-windows](bld-20261230-hawkbrowser-windows.md)** — 2026-12-30 — HawkBrowser on Windows and the new name. Keywords: browser extension, BeatBrowser, named pipe, native messaging, registry. Paths: `tools/browser/`.

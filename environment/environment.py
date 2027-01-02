@@ -2,7 +2,7 @@
 """Install the owner's agent environment (the hawk-skills environment/ folder) into the home folder, or check it.
 Python 3.9 or later, standard library only.
 
-  apply    (default) install rules and hooks, sync the managed Codex Auto-review policy and set Git defaults
+  apply    (default) install rules and hooks, sync the managed Codex Auto-review policy, Git defaults and installed HawkBrowser
   check    report the state of every item and scan environment/ for private data; change nothing
 
 Every home file this script manages is a plain copy, never a link:
@@ -28,6 +28,7 @@ only when --replace names it (--replace alone names all), after the old one is m
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import re
@@ -38,6 +39,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent
@@ -549,9 +551,187 @@ def git_autocrlf(dry, replace, state):
     return git_setting(AUTOCRLF, "input", lambda cur: cur.lower() == "input", dry, replace, state)
 
 
+BROWSER = ".local/share/hawk-tools/browser"
+BROWSER_METADATA = ("package.json", "package-lock.json", "LICENSE")
+
+
+class BrowserUpdateError(Exception):
+    pass
+
+
+def browser_path(name):
+    return name in BROWSER_METADATA or (
+        name.startswith(("src/", "extension/")) and
+        all(re.fullmatch(r"[a-zA-Z0-9_.-]+", part) and part not in (".", "..") for part in name.split("/"))
+    )
+
+
+def browser_source(local):
+    root = REPO.parent / "tools/browser"
+    if local:
+        paths = (path.relative_to(root).as_posix() for folder in ("src", "extension")
+                 for path in (root / folder).rglob("*") if path.is_file())
+
+        def read(name):
+            path = root / name
+            if not path.resolve().is_relative_to(root.resolve()):
+                raise ValueError("Invalid HawkBrowser source path")
+            return path.read_bytes()
+    else:
+        archive = subprocess.run(
+            ["git", "archive", "--format=zip", "HEAD:tools/browser", "src", "extension", *BROWSER_METADATA],
+            cwd=REPO.parent, check=True, capture_output=True)
+        snapshot = zipfile.ZipFile(io.BytesIO(archive.stdout))
+        paths = snapshot.namelist()
+        read = snapshot.read
+    files = {name: read(name) for name in BROWSER_METADATA}
+    package = json.loads(files["package.json"])
+    if package["name"] != "hawkbrowser":
+        raise ValueError("Unexpected package")
+    for name in package["files"]:
+        if name.startswith("scripts/"):
+            continue
+        if not browser_path(name):
+            raise ValueError("Invalid package file")
+        files[name] = read(name)
+    if not {"src/mcp-server.js", "src/bridge.js", "extension/manifest.json"} <= files.keys():
+        raise ValueError("Incomplete HawkBrowser package")
+    missing = sorted(name for name in paths if name.lower().endswith((".js", ".mjs", ".cjs")) and name not in files)
+    if missing:
+        raise BrowserUpdateError("Missing modules in package.json files: " + ", ".join(missing))
+    return files
+
+
+def browser_dependencies_current(root, lock):
+    for name, info in json.loads(lock)["packages"].items():
+        if not name:
+            continue
+        if not re.fullmatch(r"node_modules/(?:@[\w.-]+/)?[\w.-]+(?:/node_modules/(?:@[\w.-]+/)?[\w.-]+)*", name) or ".." in name:
+            raise ValueError("Invalid dependency path")
+        try:
+            installed = json.loads((root / name / "package.json").read_bytes())
+        except (OSError, ValueError):
+            return False
+        if not isinstance(installed, dict) or installed.get("version") != info["version"]:
+            return False
+    return True
+
+
+def replace_browser_files(root, stage, updates, dependencies, conflicts, saved):
+    moved = []
+    names = set(updates)
+    if dependencies:
+        names.add("node_modules")
+    try:
+        for name in sorted(names):
+            target = root / name
+            incoming = stage / name
+            previous = stage / "previous" / name
+            if any(is_link(path) for path in (target, *target.parents) if path.is_relative_to(HOME) and path != HOME):
+                raise BrowserUpdateError(f"Link appeared during update: {name}")
+            if name in updates and target.exists() and not target.is_file():
+                raise BrowserUpdateError(f"File changed during update: {name}. Run check again.")
+            previous.parent.mkdir(parents=True, exist_ok=True)
+            installing = incoming.exists()
+            moved.append((target, previous, incoming, installing))
+            if target.exists():
+                target.replace(previous)
+            if name in updates and read_bytes(previous) != updates[name]:
+                raise BrowserUpdateError(f"File changed during update: {name}. Run check again.")
+            if name in conflicts:
+                (saved / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(previous, saved / name)
+            if installing:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                incoming.replace(target)
+    except (OSError, KeyboardInterrupt, BrowserUpdateError):
+        for target, previous, incoming, installing in reversed(moved):
+            if installing and not incoming.exists() and target.exists():
+                target.replace(incoming)
+            if previous.exists():
+                previous.replace(target)
+        raise
+
+
+def install_browser(root, files, updates, dependencies, conflicts, stamp):
+    with tempfile.TemporaryDirectory(dir=root.parent) as folder:
+        stage = Path(folder)
+        for name in updates.keys() | {"package.json", "package-lock.json"}:
+            if name in files:
+                (stage / name).parent.mkdir(parents=True, exist_ok=True)
+                (stage / name).write_bytes(files[name])
+        if dependencies:
+            npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
+            if not npm:
+                raise OSError("npm unavailable")
+            subprocess.run([npm, "ci", "--ignore-scripts", "--no-fund", "--no-audit"], cwd=stage,
+                           capture_output=True, check=True)
+            if not browser_dependencies_current(stage, files["package-lock.json"]):
+                raise ValueError("Incomplete dependency installation")
+        replace_browser_files(root, stage, updates, dependencies, conflicts, BACKUPS / stamp / BROWSER)
+
+
+def sync_browser(dry, local, replace, state, stamp):
+    root = HOME / BROWSER
+    label = f"~/{BROWSER}"
+    source = "working tree" if local else "HEAD"
+    if not root.exists():
+        return ["ok         HawkBrowser not installed, skipped"], False
+    if any(is_link(path) for path in (root, *root.parents) if path.is_relative_to(HOME) and path != HOME):
+        return ["SETTINGS   HawkBrowser runtime path contains a link, skipped"], True
+    if not (root / "package.json").is_file():
+        if state.get("browser") or (root / "src/bridge.js").is_file():
+            return ["SETTINGS   Incomplete HawkBrowser installation: restore package.json and retry."], True
+        return ["ok         HawkBrowser not installed, skipped"], False
+    files = browser_source(local)
+    previous = state.get("browser", {})
+    if not isinstance(previous, dict):
+        raise ValueError("Invalid HawkBrowser state")
+    updates, conflicts = {}, set()
+    for name in sorted(files.keys() | previous.keys() | {"node_modules"}):
+        if name != "node_modules" and not browser_path(name):
+            raise ValueError("Invalid managed path")
+        target = root / name
+        if any(is_link(path) for path in (target, *target.parents) if path.is_relative_to(root)):
+            return [f"SETTINGS   HawkBrowser link at {name}, skipped"], True
+        if name == "node_modules":
+            if target.exists() and not target.is_dir():
+                return ["SETTINGS   HawkBrowser node_modules is not a directory, skipped"], True
+            continue
+        if target.exists() and not target.is_file():
+            return [f"SETTINGS   HawkBrowser expected a file at {name}, skipped"], True
+        have = read_bytes(target)
+        if have == files.get(name):
+            continue
+        updates[name] = have
+        if have is not None and previous.get(name) != digest(have):
+            conflicts.add(name)
+    if json.loads((root / "package.json").read_bytes())["name"] != "hawkbrowser":
+        return ["SETTINGS   Unrecognized HawkBrowser installation, skipped"], True
+    dependencies = "package-lock.json" in updates or not browser_dependencies_current(root, files["package-lock.json"])
+    if conflicts and not replace:
+        return [f"CHANGED    {label} (HawkBrowser vs {source}: {', '.join(sorted(conflicts))}). "
+                f"apply --replace {label} backs up and replaces these files"], True
+    lines = []
+    if updates or dependencies:
+        if dry:
+            detail = " including npm ci" if dependencies else ""
+            return [f"outdated   HawkBrowser ({source}, apply updates it{detail})"], False
+        install_browser(root, files, updates, dependencies, conflicts, stamp)
+        if conflicts:
+            lines.append(f"backed up  {label} -> ~/.hawk-environment-backups/{stamp}/{BROWSER}")
+        lines.append(f"installed  HawkBrowser ({source}). Reload HawkBrowser in chrome://extensions and restart MCP clients.")
+    else:
+        lines.append(f"ok         HawkBrowser ({source})")
+    if not dry:
+        state["browser"] = {name: digest(data) for name, data in files.items()}
+    return lines, False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("mode", nargs="?", default="apply", choices=("apply", "check"))
+    parser.add_argument("--browser-local", action="store_true", help="use the working tree instead of HEAD for HawkBrowser")
     parser.add_argument("--replace", nargs="*", metavar="ITEM",
                         help="apply: also replace these CHANGED items (~/<path>, core.hooksPath or core.autocrlf; none listed: all), "
                              "backed up first")
@@ -636,6 +816,17 @@ def main():
     line, problem = git_autocrlf(dry, chosen(AUTOCRLF), state)
     lines.append(line)
     problems += problem
+    known.add(f"~/{BROWSER}")
+    try:
+        browser_lines, problem = sync_browser(dry, args.browser_local, chosen(f"~/{BROWSER}"), state, stamp)
+        lines.extend(browser_lines)
+        problems += problem
+    except BrowserUpdateError as error:
+        lines.append(f"SETTINGS   HawkBrowser {args.mode} failed. {error}")
+        problems += 1
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
+        lines.append(f"SETTINGS   HawkBrowser {args.mode} failed ({type(error).__name__}). Check the source, runtime and npm.")
+        problems += 1
     for name in sorted(listed - known):
         problems += 1
         lines.append(f"UNKNOWN    --replace {name}: no such item (use ~/<path> as printed, {HOOKS_PATH} or {AUTOCRLF})")

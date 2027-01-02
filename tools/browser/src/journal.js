@@ -20,7 +20,7 @@ const denied = new Set([
   'Manual verification required', 'Manual control required', 'External form destination', 'Link is not allowed',
   'Origin or frame mismatch', 'Sensitive or file controls require manual interaction', 'Target is unavailable or sensitive'
 ]);
-const cancelled = new Set(['Cancelled', 'Wait cancelled', 'Click cancelled', 'Input cancelled', 'Screenshot cancelled. Check the tab.']);
+const cancelled = new Set(['Cancelled', 'Wait cancelled', 'Click cancelled', 'Input cancelled', 'Screenshot cancelled. Check the tab.', 'Upload cancelled.']);
 const errors = new Set([
   'Provide an exact domain without a path or port.', 'Invalid arguments', 'Invalid JSON index or path',
   'Invalid wait arguments', 'Provide a role or name', 'Unknown command', 'Invalid key', 'Provide a selector for Enter',
@@ -35,7 +35,7 @@ const errors = new Set([
   'Field exceeds size limit', 'JSON exceeds size limit', 'Invalid JSON', 'JSON path not found', 'Select a smaller JSON path',
   'JSON contains a number outside the safe range. Select a smaller JSON path.', 'Invalid selector', 'Visible element not found',
   'Select one unique target', 'Select one available option', 'Target is read-only', 'Invalid field value',
-  'Editor rejected input', 'Target is not a text field', 'Unable to perform command',
+  'Target is not a text field', 'Target cannot receive focus', 'File input not found.', 'Unable to perform command',
   'No page to go back to on this site', 'No page to go forward to on this site'
 ]);
 
@@ -50,6 +50,10 @@ function outcome(error) {
     const capture = /^Screenshot failed \(([^)]+)\): (debugger already attached|debugger disconnected|access denied|tab or window closed|tab unavailable|Chrome API error)\.$/.exec(error);
     if (capture && stages.has(capture[1])) {
       return { result: capture[2] === 'access denied' ? 'denied' : 'error', stage: capture[1], reason: capture[2] };
+    }
+    const cdpFailure = /^(?:Upload|Action|Download) failed: (debugger already attached|debugger disconnected|access denied|tab or window closed|tab unavailable|Chrome API error)\.$/.exec(error);
+    if (cdpFailure) {
+      return { result: cdpFailure[1] === 'access denied' ? 'denied' : 'error', reason: cdpFailure[1] };
     }
     if (error.startsWith('Ask the owner to turn on "Allow access to file URLs"')) return { result: 'denied', reason: 'File access disabled' };
     if (error.startsWith('Download failed: ')) return { result: 'error', reason: 'Download interrupted' };

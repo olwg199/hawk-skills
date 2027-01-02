@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate as nextTurn } from 'node:timers/promises';
-import { useTabGroups } from '../extension/workspace.js';
+import { idleDetachMs, useTabGroups } from '../extension/workspace.js';
 import { createJournal, startRequest } from '../src/journal.js';
 
 function eventJournal(t) {
@@ -38,6 +38,7 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
   const runtime = {
     onStartup: event(), onInstalled: event(), onMessage: event(),
     getURL: file => 'chrome-extension://local/' + file,
+    getPlatformInfo: async () => ({ os: 'mac' }),
     connectNative: () => (port = createPort())
   };
   let now = 10000;
@@ -45,10 +46,21 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
   t.mock.method(performance, 'now', () => now);
   const advance = ms => { now += ms; };
   if (manualClock) t.mock.timers.enable({ apis: ['setTimeout'] });
-  else t.mock.method(globalThis, 'setTimeout', (callback, ms) => {
-    advance(ms);
-    queueMicrotask(callback);
-  });
+  else {
+    const timers = new Map();
+    let nextTimer = 1;
+    t.mock.method(globalThis, 'setTimeout', (callback, ms) => {
+      const id = nextTimer++;
+      timers.set(id, callback);
+      if (ms === idleDetachMs) return id;
+      advance(ms);
+      queueMicrotask(() => {
+        if (timers.delete(id)) callback();
+      });
+      return id;
+    });
+    t.mock.method(globalThis, 'clearTimeout', id => { timers.delete(id); });
+  }
   const permissions = {
     onRemoved: event(),
     async request({ origins }) { grants.add(origins[0]); return true; },
@@ -148,7 +160,7 @@ async function fixture(t, storage = {}, manualClock = false, grants = new Set(['
     scripting: {
       async executeScript({ args, target }) {
         const tab = tabs.get(target.tabId);
-        if (tab.status !== 'complete' || tab.pendingUrl) return [{ result: { error: 'Page still loading' } }];
+        if (tab.status !== 'complete' || tab.pendingUrl) return [{ result: { error: 'Page is loading.' } }];
         if (new URL(tab.url).origin !== args[2]) return [{ result: { error: 'Wrong site' } }];
         if (['hidden', 'json'].includes(args[0])) {
           if (!args[3]) return [{ documentId: 'original', result: { ready: true } }];
@@ -355,20 +367,21 @@ test('screenshots target only the session tab without activating it or focusing 
   const send = chrome.debugger.sendCommand.bind(chrome.debugger);
   chrome.debugger.sendCommand = async (target, command, params) => {
     const reply = await send(target, command, params);
-    assert.deepEqual([...chrome.debugger.attached], [target.tabId]);
+    assert.ok(chrome.debugger.attached.has(target.tabId));
     return target.tabId === second ? { data: image } : reply;
   };
   const [b, a] = await Promise.all([call('B', 'screenshot', { tabId: second }), call('A', 'screenshot', { tabId: first })]);
   assert.equal(b.error, undefined);
   assert.equal(b.image?.length, image.length);
   assert.equal(b.mimeType, 'image/jpeg');
-  assert.deepEqual(b.diagnostics, { active: false, focused: false, detached: true });
+  assert.deepEqual(b.diagnostics, { active: false, focused: false, detached: false });
   assert.deepEqual(b.audit, { domain: 'beta.test', stage: 'complete', fullPage: false, ...b.diagnostics });
   assert.equal(a.image, 'AAAA');
   assert.deepEqual(commands, []);
   assert.ok(tabs.get(first).active);
   assert.equal(windows[0].focused, false);
-  assert.equal(chrome.debugger.attached.size, 0);
+  assert.equal(chrome.debugger.attached.has(first), true);
+  assert.equal(chrome.debugger.attached.has(second), true);
 });
 
 test('a reload discards the old frame and retries once after the same page settles', async t => {
@@ -386,8 +399,8 @@ test('a reload discards the old frame and retries once after the same page settl
   const reply = await call('A', 'screenshot', { tabId });
   assert.equal(reply.image, 'AAAA');
   assert.equal(reply.audit.retried, true);
-  assert.equal(reply.audit.detached, true);
-  assert.equal(chrome.debugger.attached.size, 0);
+  assert.equal(reply.audit.detached, false);
+  assert.equal(chrome.debugger.attached.has(tabId), true);
 });
 
 for (const reloads of [1, 2]) {
@@ -421,11 +434,13 @@ for (const reloads of [1, 2]) {
     const reply = await call('A', 'screenshot', { tabId });
     assert.equal(frames, 2);
     assert.equal(reply.audit.retried, true);
-    assert.equal(chrome.debugger.attached.size, 0);
-    if (reloads === 1) assert.equal(reply.image, 'AAAA');
-    else {
+    if (reloads === 1) {
+      assert.equal(reply.image, 'AAAA');
+      assert.equal(chrome.debugger.attached.has(tabId), true);
+    } else {
       assert.equal(reply.image, undefined);
       assert.match(reply.error, /page loading/);
+      assert.equal(chrome.debugger.attached.size, 0);
     }
   });
 }
@@ -451,11 +466,12 @@ for (const outcome of ['complete', 'redirect', 'revoked', 'timeout']) {
     if (outcome === 'complete') {
       assert.equal(reply.image, 'AAAA');
       assert.ok(performance.now() - start >= 500);
+      assert.equal(chrome.debugger.attached.has(tabId), true);
     } else {
       assert.equal(reply.image, undefined);
       assert.match(reply.error, { redirect: /URL changed/, revoked: /access ended/, timeout: /did not settle/ }[outcome]);
+      assert.equal(chrome.debugger.attached.size, 0);
     }
-    assert.equal(chrome.debugger.attached.size, 0);
   });
 }
 
@@ -478,7 +494,7 @@ test('a timed out capture detaches before the next screenshot', { timeout: 2000 
   chrome.debugger.sendCommand = send;
   timeout.mock.restore();
   assert.equal((await call('A', 'screenshot', { tabId })).image, 'AAAA');
-  assert.equal(chrome.debugger.attached.size, 0);
+  assert.equal(chrome.debugger.attached.has(tabId), true);
 });
 
 test('failed attach leaves an existing debugger alone', async t => {
@@ -489,11 +505,18 @@ test('failed attach leaves an existing debugger alone', async t => {
   assert.ok(chrome.debugger.attached.has(tabId));
 });
 
-test('a transient detach error triggers cleanup and discards the screenshot', async t => {
-  const { chrome, call, open } = await fixture(t);
+test('a transient detach error during an interrupted capture triggers cleanup and discards the screenshot', async t => {
+  const { chrome, tabs, call, open } = await fixture(t);
   const tabId = await open('A', 'https://alpha.test');
+  const send = chrome.debugger.sendCommand.bind(chrome.debugger);
+  chrome.debugger.sendCommand = async (target, command, params) => {
+    if (command === 'Page.captureScreenshot') {
+      tabs.get(tabId).pendingUrl = 'https://gamma.test';
+    }
+    return send(target, command, params);
+  };
   const detach = chrome.debugger.detach;
-  chrome.debugger.detach = async () => {
+  chrome.debugger.detach = async target => {
     chrome.debugger.detach = detach;
     throw Error('Unavailable');
   };
@@ -525,8 +548,8 @@ for (const scenario of ['focused', 'minimized', 'focus change', 'tab switch']) {
     };
     const result = await call('A', 'screenshot', { tabId });
     assert.equal(result.image, 'AAAA');
-    assert.deepEqual(result.diagnostics, { active: scenario !== 'tab switch', focused: win.focused, detached: true });
-    assert.equal(chrome.debugger.attached.size, 0);
+    assert.deepEqual(result.diagnostics, { active: scenario !== 'tab switch', focused: win.focused, detached: false });
+    assert.equal(chrome.debugger.attached.has(tabId), true);
   });
 }
 
@@ -619,37 +642,78 @@ async function clickFixture(t, onClick) {
   const { chrome } = client;
   const tabId = await client.open('A', 'https://alpha.test');
   client.advance(2000);
-  chrome.scripting.executeScript = async () => [{ result: await onClick(client, tabId) ?? { text: 'Clicked' } }];
+  chrome.scripting.executeScript = async ({ args }) => {
+    if (args[0] === 'verifyClick') return [{ result: { ok: true } }];
+    if (args[0] === 'cleanupUpload') return [{ result: { ok: true } }];
+    const custom = await onClick(client, tabId, args[0]);
+    if (custom !== undefined) return [{ result: custom }];
+    return [{ result: { cdp: 'click', x: 80, y: 120, token: 'tok' } }];
+  };
   const attached = [];
+  const cdpCalls = [];
   const send = chrome.debugger.sendCommand.bind(chrome.debugger);
   chrome.debugger.sendCommand = async (target, command, params) => {
+    cdpCalls.push({ command, params });
     if (command === 'DOM.setFileInputFiles') attached.push(params);
     return send(target, command, params);
   };
-  return { ...client, tabId, attached };
+  return { ...client, tabId, attached, cdpCalls };
 }
 
 function uploadFixture(t, chooser) {
   return clickFixture(t, ({ chrome }, tabId) => {
-    assert.ok(chrome.debugger.attached.has(tabId));
-    if (chooser) chrome.debugger.onEvent.emit({ tabId }, 'Page.fileChooserOpened', { frameId: 'main', backendNodeId: 7, ...chooser });
+    const prev = chrome.debugger.sendCommand;
+    chrome.debugger.sendCommand = async (target, command, params) => {
+      const reply = await prev(target, command, params);
+      if (command === 'Input.dispatchMouseEvent' && params.type === 'mouseReleased') {
+        assert.ok(chrome.debugger.attached.has(tabId));
+        if (chooser) chrome.debugger.onEvent.emit({ tabId }, 'Page.fileChooserOpened', { frameId: 'main', backendNodeId: 7, ...chooser });
+      }
+      return reply;
+    };
   });
 }
 
-test('upload attaches every file to the picker opened by the click and detaches the debugger', async t => {
-  const { chrome, call, tabId, attached } = await uploadFixture(t, { mode: 'selectMultiple' });
+test('upload attaches every file to the picker opened by CDP click without Runtime.evaluate', async t => {
+  const { chrome, call, tabId, attached, cdpCalls } = await uploadFixture(t, { mode: 'selectMultiple' });
   const files = ['C:\\media\\one.mp4', 'C:\\media\\two.mp4'];
   const reply = await call('A', 'upload', { tabId, selector: '#pick', files });
   assert.match(reply.text, /attached: 2/);
   assert.deepEqual(attached, [{ files, backendNodeId: 7 }]);
-  assert.equal(chrome.debugger.attached.size, 0);
+  assert.equal(cdpCalls.some(entry => entry.command.startsWith('Runtime.')), false);
+  assert.equal(chrome.debugger.attached.has(tabId), true);
+});
+
+test('upload attaches files directly to a hidden input via DOM.getDocument piercing Shadow DOM', async t => {
+  const { chrome, call, tabId, attached, cdpCalls } = await clickFixture(t, (client, id, cmd) => {
+    if (cmd === 'upload') return { cdp: 'uploadInput', token: 'tok-file', multiple: true };
+  });
+  const prev = chrome.debugger.sendCommand;
+  chrome.debugger.sendCommand = async (target, command, params) => {
+    if (command === 'DOM.getDocument') {
+      return {
+        root: {
+          shadowRoots: [{
+            children: [{ backendNodeId: 42, attributes: ['type', 'file', 'data-hawk-upload', 'tok-file'] }]
+          }]
+        }
+      };
+    }
+    return prev(target, command, params);
+  };
+  const files = ['C:\\media\\one.mp4', 'C:\\media\\two.mp4'];
+  const reply = await call('A', 'upload', { tabId, selector: 'input[type="file"]', files });
+  assert.match(reply.text, /attached: 2/);
+  assert.deepEqual(attached, [{ files, backendNodeId: 42 }]);
+  assert.equal(cdpCalls.some(entry => entry.command.startsWith('Runtime.')), false);
+  assert.equal(chrome.debugger.attached.has(tabId), true);
 });
 
 for (const [reason, chooser, files] of [
   ['two files for a single-file field', { mode: 'selectSingle' }, ['C:\\a', 'C:\\b']],
   ['no picker', undefined, ['C:\\a']],
   ['a picker without a file field', { mode: 'selectSingle', backendNodeId: undefined }, ['C:\\a']],
-  ['a picker in an embedded frame', { mode: 'selectSingle', frameId: 'embedded' }, ['C:\\a']],
+  ['a picker in an embedded cross-origin frame', { mode: 'selectSingle', frameId: 'embedded' }, ['C:\\a']],
 ]) {
   test('upload attaches nothing for ' + reason, async t => {
     const { chrome, call, tabId, attached } = await uploadFixture(t, chooser);
@@ -659,10 +723,36 @@ for (const [reason, chooser, files] of [
   });
 }
 
+test('upload accepts a picker inside a same-origin iframe', async t => {
+  const { chrome, call, tabId, attached } = await uploadFixture(t, { mode: 'selectSingle', frameId: 'child-same' });
+  const prev = chrome.debugger.sendCommand;
+  chrome.debugger.sendCommand = async (target, command, params) => {
+    if (command === 'Page.getFrameTree') {
+      return {
+        frameTree: {
+          frame: { id: 'main', securityOrigin: 'https://alpha.test' },
+          childFrames: [{ frame: { id: 'child-same', securityOrigin: 'https://alpha.test' } }],
+        }
+      };
+    }
+    return prev(target, command, params);
+  };
+  const reply = await call('A', 'upload', { tabId, selector: '#pick', files: ['C:\\a'] });
+  assert.match(reply.text, /attached: 1/);
+  assert.deepEqual(attached, [{ files: ['C:\\a'], backendNodeId: 7 }]);
+});
+
 test('upload attaches nothing after the owner takes the tab back', async t => {
-  const { chrome, call, tabId, attached } = await clickFixture(t, async ({ chrome, panel }, tabId) => {
-    await panel('release', { tabId });
-    chrome.debugger.onEvent.emit({ tabId }, 'Page.fileChooserOpened', { frameId: 'main', backendNodeId: 7, mode: 'selectSingle' });
+  const { chrome, call, tabId, attached } = await clickFixture(t, ({ chrome, panel }, id) => {
+    const prev = chrome.debugger.sendCommand;
+    chrome.debugger.sendCommand = async (target, command, params) => {
+      const reply = await prev(target, command, params);
+      if (command === 'Input.dispatchMouseEvent' && params.type === 'mouseReleased') {
+        await panel('release', { tabId: id });
+        chrome.debugger.onEvent.emit({ tabId: id }, 'Page.fileChooserOpened', { frameId: 'main', backendNodeId: 7, mode: 'selectSingle' });
+      }
+      return reply;
+    };
   });
   assert.match((await call('A', 'upload', { tabId, selector: '#pick', files: ['C:\\a'] })).error, /released/);
   assert.deepEqual(attached, []);
@@ -683,7 +773,7 @@ test('download waits for the file from this site and ignores other downloads', a
   const { call, tabId } = await clickFixture(t, ({ chrome, downloads }) => {
     downloads.set(1, { ...finished, filename: 'C:\\Downloads\\personal.pdf' });
     downloads.set(2, { ...finished, state: 'in_progress' });
-    chrome.downloads.onCreated.emit({ id: 1, url: 'https://beta.test/personal.pdf', referrer: 'https://beta.test/' });
+    chrome.downloads.onCreated.emit({ id: 1, url: 'https://cdn.alpha.test/personal.pdf', referrer: 'https://beta.test/' });
     chrome.downloads.onCreated.emit({ id: 2, url: finished.url, referrer: '' });
     chrome.downloads.search = async ({ id }) => {
       const item = downloads.get(id);
@@ -718,6 +808,135 @@ test('download saves a link to another site unless the owner blocked it', async 
   await panel('block', { origin: 'https://files.test' });
   advance(2000);
   assert.match((await call('A', 'download', { tabId, selector: 'a' })).error, /not allowed/);
+});
+
+test('download matches subdomain and CDN redirects while rejecting blocked origins', async t => {
+  let nextDownload = { id: 10, url: 'https://cdn.other.net/export.csv', referrer: 'https://alpha.test/', filename: 'C:\\Downloads\\cdn.csv' };
+  const { call, panel, tabId, advance, chrome } = await clickFixture(t, ({ chrome, downloads }) => {
+    downloads.set(nextDownload.id, { ...finished, ...nextDownload });
+    chrome.downloads.onCreated.emit({ ...nextDownload });
+  });
+  const send = chrome.debugger.sendCommand.bind(chrome.debugger);
+  chrome.debugger.sendCommand = async (target, command, params) => {
+    const result = await send(target, command, params);
+    if (command === 'Input.dispatchMouseEvent' && params.type === 'mouseReleased') {
+      chrome.debugger.onEvent.emit(target, 'Page.downloadWillBegin', { url: nextDownload.url });
+    }
+    return result;
+  };
+  assert.equal(JSON.parse((await call('A', 'download', { tabId, selector: '#csv' })).text).file, 'C:\\Downloads\\cdn.csv');
+  nextDownload = { id: 11, url: 'https://cdn.alpha.test/sub.csv', referrer: 'https://other.net/', filename: 'C:\\Downloads\\sub.csv' };
+  advance(2000);
+  assert.equal(JSON.parse((await call('A', 'download', { tabId, selector: '#csv' })).text).file, 'C:\\Downloads\\sub.csv');
+  await panel('block', { origin: 'https://cdn.alpha.test' });
+  advance(2000);
+  assert.match((await call('A', 'download', { tabId, selector: '#csv' })).error, /No download started/);
+});
+
+test('same-document navigation gets a short rendering window without activating the tab or clicking twice', async t => {
+  const { chrome, open, call, advance, tabs } = await fixture(t);
+  const first = await open('A', 'https://alpha.test');
+  advance(1000);
+  const tabId = await open('A', 'https://alpha.test/dashboard');
+  let navigated = true;
+  chrome.scripting.executeScript = async ({ args }) => {
+    if (args[0] === 'verifyClick') return [{ result: { ok: true, guarded: true } }];
+    if (args[0] === 'disarmSubmitGuard') return [{ result: { ok: true, navigated } }];
+    return [{ result: { cdp: 'click', x: 20, y: 40, token: 'link' } }];
+  };
+  let started;
+  let durations = [];
+  let clicks = 0;
+  const send = chrome.debugger.sendCommand.bind(chrome.debugger);
+  chrome.debugger.sendCommand = async (target, command, params) => {
+    if (params?.type === 'mouseReleased') clicks++;
+    if (command === 'Page.startScreencast') started = performance.now();
+    if (command === 'Page.stopScreencast') {
+      durations.push(performance.now() - started);
+      started = undefined;
+    }
+    return send(target, command, params);
+  };
+  for (const changed of [true, false]) {
+    navigated = changed;
+    advance(1000);
+    assert.equal((await call('A', 'click', { tabId, selector: 'a' })).text, 'Clicked');
+    assert.equal(started, undefined);
+    assert.equal(durations.length, 1);
+    assert.ok(durations[0] > 0 && durations[0] < idleDetachMs);
+    assert.ok(tabs.get(first).active);
+    assert.equal(tabs.get(tabId).active, false);
+  }
+  assert.equal(clicks, 2);
+});
+
+test('a stalled wheel event releases the debugger before the request deadline', async t => {
+  const { chrome, open, call, advance } = await fixture(t);
+  const tabId = await open('A', 'https://alpha.test');
+  advance(1000);
+  chrome.scripting.executeScript = async () => [{ result: { cdp: 'scroll', x: 40, y: 60, deltaY: 100, token: 's' } }];
+  const send = chrome.debugger.sendCommand.bind(chrome.debugger);
+  chrome.debugger.sendCommand = (target, command, params) =>
+    params?.type === 'mouseWheel' ? new Promise(() => {}) : send(target, command, params);
+  const start = performance.now();
+  const result = await call('A', 'scroll', { tabId, direction: 'down', pixels: 100 });
+  assert.match(result.error, /Page did not respond/);
+  assert.ok(performance.now() - start < 30000);
+  assert.equal(chrome.debugger.attached.has(tabId), false);
+});
+
+test('CDP actions use OS selectAll modifiers, avoid Runtime.enable and auto-detach after 10 seconds idle', async t => {
+  for (const [os, expectedModifier] of [['mac', 4], ['win', 2]]) {
+    await t.test(os, async child => {
+      const client = await fixture(child, {}, true);
+      const { chrome, open, call, advance } = client;
+      chrome.runtime.getPlatformInfo = async () => ({ os });
+      const tabId = await open('A', 'https://alpha.test');
+      advance(1000);
+      const calls = [];
+      const prev = chrome.debugger.sendCommand.bind(chrome.debugger);
+      chrome.debugger.sendCommand = async (target, command, params) => {
+        calls.push({ command, params });
+        return prev(target, command, params);
+      };
+      chrome.scripting.executeScript = async ({ args }) => {
+        if (['verifyClick', 'verifyType', 'verifyPress'].includes(args[0])) return [{ result: { ok: true } }];
+        if (args[0] === 'finishScroll') return [{ result: { text: JSON.stringify({ top: 300, delta: 300 }) } }];
+        if (args[0] === 'type') return [{ result: { cdp: 'type', x: 80, y: 120, text: args[1].text, clear: true, token: 't1' } }];
+        if (args[0] === 'press') return [{ result: { cdp: 'press', key: args[1].key, token: 'p1' } }];
+        if (args[0] === 'scroll') return [{ result: { cdp: 'scroll', x: 400, y: 300, deltaY: 300, before: 0, token: 's1' } }];
+        return [{ result: { text: 'ok' } }];
+      };
+      const tickUntil = async promise => {
+        let done = false;
+        promise.finally(() => { done = true; });
+        for (let step = 0; step < 40 && !done; step++) {
+          child.mock.timers.tick(50);
+          await nextTurn();
+        }
+        return promise;
+      };
+      assert.equal((await tickUntil(call('A', 'type', { tabId, selector: '#q', text: 'hello' }))).text, 'Text replaced');
+      assert.equal(chrome.debugger.attached.has(tabId), true);
+      const selectAll = calls.find(entry => entry.command === 'Input.dispatchKeyEvent' && entry.params.commands?.includes('selectAll'));
+      assert.equal(selectAll?.params.modifiers, expectedModifier);
+      assert.ok(calls.some(entry => entry.command === 'Input.insertText' && entry.params.text === 'hello'));
+      assert.equal(calls.some(entry => /^(?:Runtime|Debugger|Network|Console)\./.test(entry.command)), false);
+      advance(1000);
+      assert.equal((await tickUntil(call('A', 'press', { tabId, key: 'Tab' }))).text, 'Pressed Tab');
+      assert.ok(calls.some(entry => entry.command === 'Input.dispatchKeyEvent' && entry.params.type === 'rawKeyDown' && entry.params.key === 'Tab' && entry.params.windowsVirtualKeyCode === 9));
+      assert.ok(calls.some(entry => entry.command === 'Input.dispatchKeyEvent' && entry.params.type === 'keyUp' && entry.params.key === 'Tab'));
+      advance(1000);
+      assert.equal(JSON.parse((await tickUntil(call('A', 'scroll', { tabId, direction: 'down', pixels: 300 }))).text).delta, 300);
+      assert.ok(calls.some(entry => entry.command === 'Input.dispatchMouseEvent' && entry.params.type === 'mouseWheel' && entry.params.x === 400 && entry.params.y === 300 && entry.params.deltaY === 300));
+      child.mock.timers.tick(idleDetachMs - 1);
+      await nextTurn();
+      assert.equal(chrome.debugger.attached.has(tabId), true);
+      child.mock.timers.tick(1);
+      await nextTurn();
+      assert.equal(chrome.debugger.attached.has(tabId), false);
+    });
+  }
 });
 
 test('reconnection journals each offline cleanup once with its original session and time', async t => {

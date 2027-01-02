@@ -144,6 +144,7 @@
     - **React Native forms with a keyboard** (before writing or changing one): `{tools}/react-native-keyboards.md`.
     - **Marketing.** You MUST read and follow `{tools}/marketing-playbook.md` before planning, writing or reviewing marketing content for any product.
     - **App Store marketing and ASO** (before working on App Store marketing materials or search optimization): `{tools}/app-store-playbook.md`.
+    - **Google Play graphics** — read `{tools}/google-play-playbook.md` before creating or reviewing feature graphics.
     - **Website SEO and AI discovery.** You MUST read and follow `{tools}/seo-playbook.md` before researching search demand, writing or reviewing search-focused web content, changing technical SEO, or assessing visibility in search engines and AI answers.
     - **Image processing** (before processing images or rendering SVG): `{tools}/image-processing.md`.
     - **Paid image generation** (bills money or plan limit): cheapest capable model with low reasoning; several assets

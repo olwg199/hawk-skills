@@ -2,8 +2,8 @@
 name: hawk-environment-setup
 description: >-
   Set up or update the owner's personal agent environment (global Claude, Codex and Antigravity rules, the
-  no-AI-in-commits, PR and secret hooks, agent hook settings, git hooks) from the hawk-skills environment
-  folder, on this computer. Use only when the user asks to set up, sync, update, check or repair their environment or
+  no-AI-in-commits, PR and secret hooks, agent hook settings, git hooks) and an existing HawkBrowser installation
+  on this computer. Use only when the user asks to set up, sync, update, check or repair their environment or
   global rules, or invokes `$hawk-environment-setup` or `/hawk-environment-setup`. Do not use for updating the skill set
   (that is hawk-skills-update) or for project-level rules (that is hawk-project-rules-review).
 ---
@@ -17,6 +17,10 @@ Strip the skill name only when it starts the request as a command.
 For `check` or a request to inspect without changes, run only steps 1 and 3 and report.
 Update and apply only for a bare skill command or a request to set up, update or repair the environment.
 
+For HawkBrowser, use the current branch's HEAD by default. Only on an explicit request to use the working tree
+(`--browser-local` or equivalent wording), skip the pull and pass `--browser-local` on macOS/Linux or
+`-BrowserLocal` on Windows to every check and apply, before the replacement options.
+
 The hawk-skills repository keeps the owner's environment in `environment/`. `environment/install.ps1` (Windows) and
 `environment/install.sh` (macOS, Linux) call `environment/environment.py`, which does all the work: it copies the rule
 files, subagent roles and hooks, merges `~/.claude/settings.json`, `~/.codex/hooks.json` and `~/.gemini/config/hooks.json` and sets git settings. This skill
@@ -27,7 +31,7 @@ applies the environment, so other users of these skills are not affected unless 
 
 1. **Find the repository.** Read `~/.hawk-skills-repo` (saved by the hawk-skills installer). If it is missing, ask the user
    where hawk-skills is cloned.
-2. **Update.** Pull only on `main` (`git branch --show-current`) with an empty `git status --short -- environment`:
+2. **Update.** Skip this step for `--browser-local`. Pull only on `main` (`git branch --show-current`) with an empty `git status --short -- environment`:
    `git pull --ff-only`. On another branch, with uncommitted changes there, or when the pull cannot fast-forward, do not
    pull, switch, merge or rebase: say so and continue with the files as they are. Do not run the hawk-skills installer here.
 3. **Check.** Run the environment installer with `check` (`environment/install.ps1 -Mode check` or
@@ -42,6 +46,8 @@ applies the environment, so other users of these skills are not affected unless 
      worth keeping.
    - A kept item is not replaced; plain apply still updates every other item, and `check` keeps reporting it.
    Never replace a home item without this confirmation.
+   Treat HawkBrowser as one item. Compare the listed files with the selected source. Keep the installation intact
+   if the user declines.
 5. **Local rules and tool instructions for this computer.** Each home rule file is the shared rules, then the agent's
    rules, then this computer's own rules from `~/.hawk-environment/local/common.md` (shared across all agents here) and
    `claude.md`, `codex.md`, `antigravity.md` (installed apps, MCP servers, rules that always apply here). Instructions needed only before using one tool (its
@@ -75,13 +81,16 @@ applies the environment, so other users of these skills are not affected unless 
      `cp -R`), then edit the local files.
    - Check every removed rule against the shared and agent rules read above, name the rule that covers it, and put back
      any that nothing covers.
-7. **Apply.** Run the environment installer with no argument (`apply`). For the items the user chose to replace, add
+7. **Apply.** If HawkBrowser is outdated or approved for replacement, have the owner finish active browser sessions,
+   use Stop all and close browser MCP clients as described in `tools/browser/AGENT_INSTALL.md`.
+   Run the environment installer in `apply` mode. For the items the user chose to replace, add
    `-Replace` followed by exactly those items as `check` printed them (`install.ps1 -Replace ~/.claude/CLAUDE.md
    core.hooksPath`, or `install.sh apply --replace ...`); never `-Replace` alone unless the user chose to replace every
    `CHANGED` item. Note every `backed up` line and the `old file backed up` paths of `settings.json` and `hooks.json`.
    Then run `check` again: no `missing`, `outdated`, `SETTINGS`, `UNKNOWN`, `CLASH`, `MISSING` or `PRIVATE` line may remain, and `CHANGED`
    only for items the user chose to keep.
 8. **Add back what is worth keeping.** Go through every backup from step 7:
+   - **HawkBrowser:** report the backup of the modified files. Leave Chrome registration and client settings alone.
    - **Rule files:** list the rules the installed version does not already cover (skip duplicates and rules the
      repository rules contradict; name any contradiction). For each one propose where it goes: shared
      (`environment/rules.md`, or `environment/<agent>/rules.md` when only one agent needs it) or this computer only
@@ -105,7 +114,8 @@ applies the environment, so other users of these skills are not affected unless 
    - **Done:** what was installed, replaced, removed or added back, by name, and the backup folder once.
    - **Checked:** the final `check` and the unit tests, each pass or fail.
    - **Open:** items kept as `CHANGED`, a commit or push waiting for approval, and that new sessions pick the rules up
-     on their next start.
+     on their next start. After a HawkBrowser update, remind the owner to reload HawkBrowser in
+     `chrome://extensions` and restart the browser MCP clients.
    Do not repeat the step 6 findings.
 
 Ask the questions of steps 4 and 6 in one round: write the findings of each, then put all their questions into one

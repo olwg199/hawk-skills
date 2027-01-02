@@ -18,6 +18,12 @@ If you use these skills yourself, ignore `environment/` or replace its rules wit
 - Pulls on `main` (otherwise uses the files as they are), checks the home folder, applies and reports. Home files are
   copies, so a branch switch never breaks a running session.
 - A home file edited at home is replaced only after you agree, and the old one is backed up first.
+- An existing [HawkBrowser installation](../../tools/browser/AGENT_INSTALL.md) receives the extension and MCP server
+  from the current branch's `HEAD`. Use `/hawk-environment-setup --browser-local` to skip the pull and use the working
+  tree for HawkBrowser. Add `check` to preview either source without writing files. A changed lockfile or missing
+  or mismatched packages trigger a staged dependency install. After an update, reload the extension and restart
+  the browser MCP clients. Both modes stop the browser update if a JavaScript module in `src` or `extension`
+  is missing from `package.json`’s `files` list. Add the reported paths to the list before retrying.
 - [Claude Code](../../environment/claude/agents/) and [Codex](../../environment/codex/agents/) each receive
   their own subagent roles. Your main model stays local.
 - After a Codex update, run setup to refresh the existing Auto-review policy from `codex debug models --bundled`

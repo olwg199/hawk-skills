@@ -20,6 +20,7 @@ const localFile = string.refine(
   file => isAbsolute(file) && !/^[\\/]{2}/.test(file) && statSync(file, { throwIfNoEntry: false })?.isFile(),
   'Provide the absolute path of an existing file on a local drive',
 ).transform(file => resolve(file));
+const pressKeys = ['Enter', 'Escape', 'Tab', 'Backspace', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 const scope = { tabId, selector: selector.optional() };
 
 function tool(name, description, inputSchema) {
@@ -47,15 +48,15 @@ tool('screenshot', 'Capture the visible area of a session tab as a JPEG, or with
   tabId, fullPage: z.boolean().optional(),
 }));
 tool('click', 'Click an element. Use upload for file pickers and download for files.', z.strictObject({ tabId, selector }));
-tool('type', 'Replace text in a field. Use press for Enter or Escape and upload for file pickers.', z.strictObject({ tabId, selector, text }));
+tool('type', 'Replace text in a field. Use press for special keys and upload for file pickers.', z.strictObject({ tabId, selector, text }));
 tool('upload', 'Attach local files. Only for files the owner asked for. Select the button that opens the file picker or the file input itself, for example input[type="file"].', z.strictObject({
   tabId, selector, files: z.array(localFile).min(1).max(10),
 }));
 tool('download', 'Click a link or button that downloads a file. Returns the state and local path of the saved file.', z.strictObject({ tabId, selector }));
 tool('history', 'Go back or forward within the current site.', z.strictObject({ tabId, direction: z.enum(['back', 'forward']) }));
-tool('press', 'Press Enter to submit a field or Escape to dismiss an open menu or dialog. Selector is required for Enter and optional for Escape.', z.strictObject({
-  ...scope, key: z.enum(['Enter', 'Escape']),
-}).refine(args => args.key === 'Escape' || args.selector !== undefined, 'Provide a selector for Enter'));
+tool('press', 'Press a key such as Enter, Escape, Tab, Backspace or an arrow key. Selector is required for Enter and optional for other keys.', z.strictObject({
+  ...scope, key: z.enum(pressKeys),
+}).refine(args => args.key !== 'Enter' || args.selector !== undefined, 'Provide a selector for Enter'));
 tool('hidden', 'Request a hidden form field by unique exact name. The owner decides per site and field.', z.strictObject({
   tabId, name: z.string().min(1).max(maxKeyLength),
 }));
