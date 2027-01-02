@@ -97,6 +97,84 @@ class EnvironmentTest(unittest.TestCase):
             self.assertFalse(is_link(target))
             self.assertEqual(list(self.home.rglob(role)), [target])
 
+    def auto_review_fixture(self):
+        catalog = self.path("catalog.json")
+        if os.name == "nt":
+            self.path("codex.cmd").write_bytes(b'@type "%~dp0catalog.json"\r\n')
+        else:
+            cli = self.path("codex")
+            cli.write_bytes(b'#!/bin/sh\n[ "$*" = "debug models --bundled" ] || exit 2\ncat catalog.json\n')
+            cli.chmod(0o700)
+        self.env["PATH"] = str(self.home) + os.pathsep + self.env["PATH"]
+        config = self.path(".codex/config.toml")
+        config.parent.mkdir()
+        extra = (ENV / "codex/auto-review.md").read_text(encoding="utf-8").strip()
+
+        def set_base(base):
+            model = {"slug": "codex-auto-review", "model_messages": {"auto_review": {"policy": base}}}
+            catalog.write_text(json.dumps({"models": [model]}), encoding="utf-8")
+
+        def settings(base):
+            return (f"model = 'local'\n[auto_review]\npolicy = '''\n{base}\n\n{extra}\n'''\n"
+                    "[other]\nkeep = true # preserved\n").encode()
+
+        set_base("original")
+        config.write_bytes(settings("original"))
+        return config, set_base, settings
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "TOML support")
+    def test_auto_review_check_and_apply_preserve_other_settings(self):
+        config, set_base, settings = self.auto_review_fixture()
+        self.assertEqual(self.run_env("apply")[0], 0)
+        state = self.path(".hawk-environment-state.json")
+        previous = state.read_bytes()
+        for base in ("updated", "updated again"):
+            original = config.read_bytes()
+            set_base(base)
+            code, out = self.run_env("check")
+            self.assertEqual(code, 0, out)
+            self.assertIn("outdated   Codex auto_review.policy", out)
+            self.assertEqual(config.read_bytes(), original)
+            self.assertEqual(state.read_bytes(), previous)
+            for _ in range(2):
+                code, out = self.run_env("apply")
+                self.assertEqual(code, 0, out)
+                self.assertEqual(config.read_bytes(), settings(base))
+            previous = state.read_bytes()
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "TOML support")
+    def test_auto_review_preserves_crlf(self):
+        config, set_base, settings = self.auto_review_fixture()
+        config.write_bytes(settings("original").replace(b"\n", b"\r\n"))
+        self.assertEqual(self.run_env("apply")[0], 0)
+        set_base("updated")
+        self.assertEqual(self.run_env("apply")[0], 0)
+        self.assertEqual(config.read_bytes(), settings("updated").replace(b"\n", b"\r\n"))
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "TOML support")
+    def test_auto_review_keeps_manual_changes_even_with_replace(self):
+        config, set_base, settings = self.auto_review_fixture()
+        self.assertEqual(self.run_env("apply")[0], 0)
+        set_base("updated")
+        edited = settings("local edit")
+        config.write_bytes(edited)
+        code, out = self.run_env("apply", "--replace")
+        self.assertEqual(code, 1, out)
+        self.assertIn("custom or edited policy", out)
+        self.assertNotIn("local edit", out)
+        self.assertEqual(config.read_bytes(), edited)
+
+    @unittest.skipUnless(sys.version_info >= (3, 11), "TOML support")
+    def test_auto_review_keeps_config_when_base_is_unavailable(self):
+        config, set_base, settings = self.auto_review_fixture()
+        self.assertEqual(self.run_env("apply")[0], 0)
+        for base in (None, " ", "invalid ''' delimiter", "## Social media publishing"):
+            set_base(base)
+            code, out = self.run_env("apply")
+            self.assertEqual(code, 1, out)
+            self.assertIn("SETTINGS   Codex auto_review.policy", out)
+            self.assertEqual(config.read_bytes(), settings("original"))
+
     def test_apply_preserves_edited_and_unrelated_roles(self):
         code, out = self.run_env("apply")
         self.assertEqual(code, 0, out)

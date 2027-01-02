@@ -20,6 +20,9 @@ If you use these skills yourself, ignore `environment/` or replace its rules wit
 - A home file edited at home is replaced only after you agree, and the old one is backed up first.
 - [Claude Code](../../environment/claude/agents/) and [Codex](../../environment/codex/agents/) each receive
   their own subagent roles. Your main model stays local.
+- After a Codex update, run setup to refresh the existing Auto-review policy from `codex debug models --bundled`
+  with the [publishing rules](../../environment/codex/auto-review.md). This step needs Python 3.11+ and the Codex CLI.
+  Missing policies stay unset. Custom policies and manual edits are preserved.
 - Rules for one computer live outside git; the skill proposes them and offers to drop what the shared rules already
   cover.
 - Instructions for one tool are separate files, shared or for one computer, copied into every agent's own folder; the

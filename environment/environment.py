@@ -2,8 +2,7 @@
 """Install the owner's agent environment (the hawk-skills environment/ folder) into the home folder, or check it.
 Python 3.9 or later, standard library only.
 
-  apply    (default) write the rule files and hook copies home, merge agent hook settings, set the git
-           hooks path and core.autocrlf input
+  apply    (default) install rules and hooks, sync the managed Codex Auto-review policy and set Git defaults
   check    report the state of every item and scan environment/ for private data; change nothing
 
 Every home file this script manages is a plain copy, never a link:
@@ -37,6 +36,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -70,6 +70,7 @@ COPY_FOLDERS = [dst for _, dst, _ in COPIES] + [tools_dir for _, _, tools_dir in
 CLAUDE_HOOK_FOLDER = ".claude/hooks/hawk"
 CODEX_HOOK_FOLDER = ".codex/hooks/hawk"
 CODEX_HOOKS = ("no_ai_in_pr.py", "no_secret_output.py")
+INITIAL_AUTO_REVIEW_DIGEST = "8c07688842729a0efa8044b6ae30af1a1447227ded840730995d2bfc39a0377f"
 HOOK_RUNNER = "import os,runpy,sys; p=sys.argv[1]; os.path.isfile(p) and runpy.run_path(p, run_name='__main__')"
 AGY_HOOK_FOLDER = ".gemini/config/hooks/hawk"
 # Hooks this script registers: (script, Claude Code matcher) for each event, and (named hook, script, Antigravity tools).
@@ -460,6 +461,69 @@ def merge_antigravity_hooks(dry, stamp):
     )
 
 
+def bundled_auto_review():
+    cli = shutil.which("codex")
+    if not cli:
+        raise FileNotFoundError("Codex CLI unavailable")
+    result = subprocess.run([cli, "debug", "models", "--bundled"], cwd=HOME, capture_output=True,
+                            check=True, timeout=15)
+    models = json.loads(result.stdout)["models"]
+    reviewer, = [model for model in models if model["slug"] == "codex-auto-review"]
+    policy = reviewer["model_messages"]["auto_review"]["policy"]
+    if not isinstance(policy, str) or not policy.strip() or "## Social media publishing" in policy:
+        raise ValueError("Unexpected Auto-review policy")
+    return policy
+
+
+def sync_auto_review(dry, state, extra):
+    path = HOME / ".codex/config.toml"
+    label = "Codex auto_review.policy"
+    skipped = f"ok         {label} not configured"
+    if is_link(path) or (path.exists() and (not path.is_file() or path.stat().st_nlink != 1)):
+        return f"SETTINGS   {label}: expected a regular config file, left untouched", True
+    try:
+        raw = read_bytes(path)
+        if raw is None or b"auto_review" not in raw or b"policy" not in raw:
+            return skipped, False
+        import tomllib
+        config = tomllib.loads(raw.decode("utf-8"))
+        current = config.get("auto_review", {}).get("policy")
+        if current is None:
+            return skipped, False
+        if not extra or not isinstance(current, str):
+            raise ValueError("Invalid Auto-review policy")
+        wanted = bundled_auto_review() + "\n\n" + extra + "\n"
+        if current == wanted:
+            state["auto_review"] = digest(current.encode())
+            return f"ok         {label}", False
+        if digest(current.encode()) != state.get("auto_review", INITIAL_AUTO_REVIEW_DIGEST):
+            return f"SETTINGS   {label}: custom or edited policy, left untouched", True
+        newline = b"\r\n" if b"'''\r\n" in raw else b"\n"
+        old = ("'''\n" + current + "'''").encode().replace(b"\n", newline)
+        if raw.count(old) != 1 or "'''" in wanted:
+            raise ValueError("Unsupported policy format")
+        new = ("'''\n" + wanted + "'''").encode().replace(b"\n", newline)
+        updated = raw.replace(old, new)
+        config["auto_review"]["policy"] = wanted
+        if tomllib.loads(updated.decode("utf-8")) != config:
+            raise ValueError("Unexpected settings change")
+        if dry:
+            return f"outdated   {label} (apply updates it)", False
+        with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+            temp = Path(folder) / path.name
+            temp.write_bytes(updated)
+            temp.chmod(stat.S_IMODE(path.stat().st_mode))
+            if is_link(path) or path.read_bytes() != raw:
+                return f"SETTINGS   {label}: config changed during sync, left untouched", True
+            temp.replace(path)
+        state["auto_review"] = digest(wanted.encode())
+        return f"installed  {label}", False
+    except ImportError:
+        return f"SETTINGS   {label}: Python 3.11+ required for TOML, left untouched", True
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+        return f"SETTINGS   {label}: cannot safely sync config and bundled policy, left untouched", True
+
+
 def git_setting(name, want, same, dry, replace, state):
     """Set a global git setting. Return (report line, True when another value is set and needs --replace)."""
     cur = subprocess.run(["git", "config", "--global", "--get", name], capture_output=True, text=True).stdout.strip()
@@ -499,6 +563,10 @@ def main():
     # The wanted files first, so an unreadable rules file stops the run before anything is written; then the settings,
     # because the hook command they register is safe even while its script is not copied yet.
     all_files, tool_problems = wanted()
+    try:
+        publishing_rules = read_rules(REPO / "codex/auto-review.md").strip()
+    except OSError:
+        publishing_rules = None
     settings_line, settings_problem = merge_settings(dry, stamp)
     agy_hooks_line, agy_hooks_problem = merge_antigravity_hooks(dry, stamp)
     link_lines, link_problems, blocked = guard_links(dry, chosen, stamp)
@@ -537,6 +605,11 @@ def main():
 
     if codex_scripts:
         line, problem = merge_codex_hooks(codex_scripts.values(), dry, stamp)
+        lines.append(line)
+        problems += problem
+
+    if ".codex" not in blocked:
+        line, problem = sync_auto_review(dry, state, publishing_rules)
         lines.append(line)
         problems += problem
 

@@ -117,6 +117,9 @@ round.
 
 - Role definitions in `environment/claude/agents/` and `environment/codex/agents/` go to `~/.claude/agents/`
   and `~/.codex/agents/` respectively. The installer leaves each host's main model and reasoning under local control.
+- For an existing managed `auto_review.policy`, `check` compares the bundled Codex policy plus
+  `environment/codex/auto-review.md`. `apply` updates only that value in `~/.codex/config.toml`.
+  Report `SETTINGS` if the policy was edited or cannot be synced safely. Even `--replace` leaves it untouched.
 - Every home file is a copy, never a link: rule files, the tool folders (`~/.claude/hawk-tools/`,
   `~/.codex/hawk-tools/`, `~/.hawk-environment/hawk-tools/`, outside `~/.gemini/` so Antigravity reads it without hitting its protection boundary),
   `~/.claude/hooks/hawk/`, `~/.codex/hooks/hawk/`, `~/.gemini/config/hooks/hawk/` and `~/.githooks/`. Edit shared files in `environment/` and
